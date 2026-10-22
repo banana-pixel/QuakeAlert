@@ -111,6 +111,17 @@ type Tracker struct {
 	// dan snapshot BUKAN transisi — tanpa state, revisi, maupun baris log.
 	prelimPending []Snapshot
 
+	// prelimCreatedPending memegang snapshot transisi UNCONFIRMED yang
+	// LAHIR dari masukan PRELIM Admin Node sendiri (penadahan pra-wujud
+	// S4 — otorisasi pemilik; lihat prelim_warning.go). Berbeda dari
+	// prelimPending: snapshot ini ADALAH transisi (advisory pembaruannya
+	// sudah diterbitkan jalur EmitTransition — FlushTransition), jadi
+	// penerimanya menilai pengangkatan + bayangan S1 SAJA dan TIDAK
+	// PERNAH menerbitkan advisory D-043 lagi. Ditetapkan di bawah t.mu;
+	// drain di publish di luarnya. Lantai 60 gal dan kesegaran heartbeat
+	// tetap dinilai di luara lock oleh gate bayangan.
+	prelimCreatedPending []Snapshot
+
 	// nearCoverage adalah fakta pembacaan durable saat boot (B1). Dilindungi
 	// t.mu; ditulis sekali oleh LoadNearConfirmed dan dibaca setiap laporan.
 	nearCoverage NearConfirmedCoverage
@@ -226,6 +237,8 @@ func (t *Tracker) publish(ctx context.Context, ts []Snapshot) {
 	t.localPending = nil
 	prelim := t.prelimPending
 	t.prelimPending = nil
+	prelimCreated := t.prelimCreatedPending
+	t.prelimCreatedPending = nil
 	t.mu.Unlock()
 
 	// Tepi-FINAL Admin Node (D-037): snapshot non-transisi diserahkan HANYA
@@ -251,6 +264,16 @@ func (t *Tracker) publish(ctx context.Context, ts []Snapshot) {
 		if edge, ok := t.emit.(adminPrelimEdgeEmitter); ok {
 			for _, s := range prelim {
 				edge.EmitAdminPrelimEdge(ctx, s)
+			}
+		}
+		// Snapshot pra-wujud S4 pada snapshot UNCONFIRMED hasil PRELIM:
+		// interface terpisah dengan pola type assertion yang sama supaya
+		// recorder replay, harness biasa, dan probe latensi tetap tuli
+		// terhadapnya. Tidak ada urutan yang dijanjikan dengan kedua tepi
+		// di atas (semuanya async di Bridge).
+		if created, ok := t.emit.(adminPrelimCreatedEmitter); ok {
+			for _, s := range prelimCreated {
+				created.EmitAdminPrelimCreated(ctx, s)
 			}
 		}
 	}
@@ -476,6 +499,23 @@ func (t *Tracker) ingestLocked(in Input) []Snapshot {
 		in.IsAdminNode && in.Phase == PhasePrelim && !wasPrelim {
 		e.adminPrelimEdgeFired = true
 		t.prelimPending = append(t.prelimPending, e.snapshot(e.State, ""))
+	}
+	// Snapshot pra-wujud S4 (pemilik menyetujui): masukan PRELIM Admin yang
+	// SENDIRI mengantarkan event ke UNCONFIRMED (jalur-pembuatan, maupun
+	// DETECTED yang naik kelas lewat ambang 16,6). Inilah titik evaluasi
+	// arsitektur doc 12 §E2: PRELIM terbit ~300 ms setelah onset — jauh
+	// sebelum detrigger/FINAL — jadi barulah di sini penadahan peringatan
+	// pra-wujud mendapat kesempatan menilai. Pendeteksian TIDAK berpegang
+	// pada adminPrelimEdgeFired: flag itu milik advisory D-043, dan dua
+	// kursor ini independen; tepat-sekali pengangkatan dijamin map pending
+	// penadahan (prelim_warning.go observePrelim) yang menolak event_id
+	// yang sudah diangkat, dan bayangan S1 dilindungi LoadOrStore per
+	// event_id. Hisab lengkap: replay obs_seq sama menempel (bukan
+	// pembuatan) — bukan transisi; PRELIM berulang dalam jendela korelasi
+	// diblok wasPrelim; PRELIM >20 s MEMBELAH event baru
+	// (isSecondEpisodeLocked) dengan spend yang terpisah.
+	if trans != nil && trans.To == StateUnconfirmed && in.IsAdminNode && in.Phase == PhasePrelim {
+		t.prelimCreatedPending = append(t.prelimCreatedPending, *trans)
 	}
 	return out
 }

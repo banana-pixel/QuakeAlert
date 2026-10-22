@@ -106,8 +106,9 @@ func shadowAttrs() []any {
 }
 
 // observePrelim mencatat BAYANGAN dispatch provisional untuk satu snapshot
-// tepi-PRELIM. Dipanggil dari emitTrustedPrelim SETELAH status operator
-// dimuat — evaluasi berjalan di atas state yang SAMA, nol I/O tambahan.
+// tepi-PRELIM. Dipanggil dari emitTrustedPrelim dan emitPrelimCreated
+// SETELAH status operator dimuat — evaluasi berjalan di atas state yang
+// SAMA, nol I/O tambahan.
 //
 // Penyaring: hanya event dengan node admin designated yang dicatat; tanpa
 // designate, kebisingan NO_ADMIN_DESIGNATED per-event negara tidak

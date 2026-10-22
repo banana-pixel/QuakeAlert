@@ -73,6 +73,16 @@ type adminPrelimEdgeEmitter interface {
 	EmitAdminPrelimEdge(ctx context.Context, s Snapshot)
 }
 
+// adminPrelimCreatedEmitter adalah kapabilitas opsional emitter untuk
+// snapshot transisi UNCONFIRMED yang LAHIR dari masukan PRELIM Admin Node
+// sendiri (penadahan pra-wujud S4 — jalur PRELIM-before-FINAL armada satu
+// node, lihat tracker.go dan prelim_warning.go): interface TERPISAH dengan
+// pola type assertion yang sama dengan kedua tepi di atas supaya recorder
+// replay, harness biasa, dan probe latensi tetap tuli.
+type adminPrelimCreatedEmitter interface {
+	EmitAdminPrelimCreated(ctx context.Context, s Snapshot)
+}
+
 // SetAdminNodeHook memasang jalur peringatan lokal: sumber status operator
 // dan sink dispatch lokal. Dipisahkan dari konstruktor seperti SetEmitter —
 // dispatcher dan sumber dibangun pada titik yang berbeda di main.go — dan
@@ -166,6 +176,21 @@ func (b *Bridge) EmitAdminPrelimEdge(ctx context.Context, s Snapshot) {
 		return
 	}
 	b.emitTrustedPrelim(ctx, s)
+}
+
+// EmitAdminPrelimCreated memenuhi adminPrelimCreatedEmitter: menyalurkan
+// snapshot transisi UNCONFIRMED yang LAHIR dari masukan PRELIM Admin Node
+// sendiri (jalur pembuatan maupun naik-kelas dari DETECTED) ke evaluator
+// pra-wujud S4. Snapshot ini memang transisi — advisory-nya sudah
+// diterbitkan jalur EmitTransition sendiri — sehingga penerimanya TIDAK
+// PERNAH mengulang advisory D-043; yang dinilai hanya pengangkatan
+// pra-wujud + bayangan S1. Ia tidak pernah menambah baris log maupun
+// revisi kedua.
+func (b *Bridge) EmitAdminPrelimCreated(ctx context.Context, s Snapshot) {
+	if b == nil {
+		return
+	}
+	b.emitPrelimCreated(ctx, s)
 }
 
 // FrameFor memetakan satu transisi ke frame yang diumumkannya, mengikuti tabel

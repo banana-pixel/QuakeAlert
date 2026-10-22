@@ -307,6 +307,47 @@ func (b *Bridge) emitTrustedPrelim(ctx context.Context, s Snapshot) {
 	}()
 }
 
+// emitPrelimCreated menilai pengangkatan pra-wujud S4 pada snapshot
+// UNCONFIRMED yang lahir dari masukan PRELIM Admin sendiri — TANPA lega
+// advisory: EmitTransition sudah menerbitkan advisory transisi itu, dan
+// advisory D-043 milik tepi non-transisi saja (dedup perilakunya terjaga).
+// Bayangan S1 tetap dicatat pada state yang sama — LoadOrStore menjamin
+// satu catatan per event_id meski tepi dan jalur pembuatan sama-sama
+// sampai. Gagal-tertutup: tanpa status tepercaya, tanpa pengangkatan; dan
+// TIDAK PERNAH menyentuh trusted_local maupun sink alarm apa pun.
+func (b *Bridge) emitPrelimCreated(ctx context.Context, s Snapshot) {
+	if s.To != StateUnconfirmed {
+		return
+	}
+	src := b.adminSource
+	if src == nil {
+		return
+	}
+	go func() {
+		tctx, cancel := context.WithTimeout(context.Background(), adminNodeLoadTimeout)
+		defer cancel()
+		state, ok := src.GetAdminNodeState(tctx)
+		if !ok {
+			return // gagal-tertutup: tanpa status tepercaya, tanpa pengangkatan
+		}
+		// Gate fase milik jalur pembuatan (doc 12 §E2: snapshot PRELIM-created
+		// / PRELIM-updated): kontribusinya WAJIB kaki PRELIM. Snapshot lahir
+		// dari FINAL tidak termasuk lingkup S4 — evaluator bersama tidak
+		// diveto di sini agar semantik tepi tidak berubah.
+		c := adminContribution(state.StationID, s.Evidence.Contributors)
+		if c == nil || c.Phase != PhasePrelim {
+			return
+		}
+		// Bayangan S1 (hanya-catat): dengan jalur pembuatan hari ini, inilah
+		// titik PERTAMA yang tercatat untuk KAPANYA event. Lihat prelim_shadow.go.
+		b.prelimShadow.observePrelim(state, s)
+		// Pengangkatan pra-wujud (S4, pemilik menyetujui): gate bayangan yang
+		// sama (lantai 60 gal, verified, designated, heartbeat); tepat-sekali
+		// per event_id dijaga map pending penadahan. Lihat prelim_warning.go.
+		b.prelimWarning.observePrelim(state, s)
+	}()
+}
+
 // reconcileTrustedLocalAllClear menutup asimetri all-clear (D-040): sebuah event
 // yang telah memancarkan alarm lokal trusted_local (membangunkan audiens 20 km
 // saat UNCONFIRMED) tetapi tidak pernah CONFIRMED tidak menerima all-clear dari

@@ -184,10 +184,11 @@ func (pw *prelimWarning) send(msg *dispatch.AlertMessage) {
 }
 
 // observePrelim menilai pengangkatan pada tepi PRELIM (dipanggil dari
-// emitTrustedPrelim SETELAH status operator dimuat — nol I/O tambahan).
-// Tepat-sekali per event: tepi berulang tidak menggandakan pengangkatan.
-// Tanpa designate: kebisingan NO_ADMIN_DESIGNATED per event negara tidak
-// bernilai riset, sama seperti kebijakan bayangan.
+// emitTrustedPrelim dan — untuk snapshot UNCONFIRMED hasil PRELIM Admin
+// sendiri — emitPrelimCreated SETELAH status operator dimuat — nol I/O
+// tambahan). Tepat-sekali per event: tepi berulang tidak menggandakan
+// pengangkatan. Tanpa designate: kebisingan NO_ADMIN_DESIGNATED per event
+// negara tidak bernilai riset, sama seperti kebijakan bayangan.
 //
 // Kembalian (would, reason) dibutuhkan bench pra-wujud (prelim_bench.go) untuk
 // melaporkan hasil gate; pemanggil emisi normal mengabaikannya.
