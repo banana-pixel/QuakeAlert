@@ -11,6 +11,8 @@ import id.web.quakealert.data.AppSettingsRepository
 import id.web.quakealert.data.network.QuakeNetwork
 import id.web.quakealert.data.network.mapper.toOperatorUpdateOrNull
 import id.web.quakealert.data.network.mapper.toWsAlertMessageOrNull
+import id.web.quakealert.domain.AlertType
+import id.web.quakealert.domain.RaiseOutcomeLog
 import id.web.quakealert.domain.resolveDisplayLanguage
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -84,10 +86,30 @@ class QuakeMessagingService : FirebaseMessagingService() {
             return
         }
 
+        // Latency stamp (research-only): the push frame enters the raise path.
+        // Captured BEFORE the coroutine launch so queueing delay stays inside
+        // the measured span, and at the parse site so every later leg is
+        // measured from here. Payload ts is the frame's declared event time,
+        // not anything position-derived (D-019 holds).
+        Log.i(
+            TAG,
+            RaiseOutcomeLog.frameArrived(
+                message.eventId,
+                channel = "fcm",
+                payloadTsMs = message.timestampMs,
+                stMs = System.currentTimeMillis()
+            )
+        )
+
         // The raise itself lives in AlertRaiser, shared with the local drill
         // test: parsing is push-specific, everything after it is not.
         network.applicationScope.launch {
+            val t0 = network.systemClock.snapshot().elapsedRealtimeMs
             AlertRaiser.raiseAlertFrame(applicationContext, message)
+            if (message.type == AlertType.EVENT_RESOLVED) {
+                val elapsed = (network.systemClock.snapshot().elapsedRealtimeMs - t0).coerceAtLeast(0L)
+                network.lifecycleCoordinator.persistTerminalLedgerBounded(elapsed)
+            }
         }
     }
 

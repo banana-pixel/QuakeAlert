@@ -46,6 +46,9 @@ class AlertSiren(private val context: Context) {
 
     private var player: MediaPlayer? = null
 
+    /** Device epoch ms when the current player was started; 0 while idle. */
+    private var startedAtMs = 0L
+
     private val handler = Handler(Looper.getMainLooper())
 
     /**
@@ -57,6 +60,15 @@ class AlertSiren(private val context: Context) {
     /** True once [start] has a prepared player, whether or not it is paused. */
     val isActive: Boolean
         get() = player != null
+
+    /**
+     * When the current sounding began (device epoch ms), or null while idle.
+     * Read by raise-path stamps so a stop line can carry the actually played
+     * duration instead of the nominal window; includes muted-but-prepared
+     * time, which any reader of a stamp must account for.
+     */
+    val activeSinceMs: Long?
+        get() = if (player != null) startedAtMs else null
 
     /**
      * Starts the siren, or does nothing if it is already running or deliberately
@@ -89,6 +101,7 @@ class AlertSiren(private val context: Context) {
         }.getOrNull()
 
         if (player != null) {
+            startedAtMs = System.currentTimeMillis()
             handler.removeCallbacks(expiry)
             handler.postDelayed(expiry, SIREN_DURATION_MS)
         }
@@ -98,10 +111,17 @@ class AlertSiren(private val context: Context) {
      * The auto-stop firing. Tears the player down rather than pausing it: a paused
      * player would leave [isActive] true, and [unmute] would then let the tone
      * resume minutes after the window closed.
+     *
+     * Logs the ACTUALLY played duration, not the nominal window: the start
+     * could have been delayed by preparation, or the tone muted part of the
+     * time; a stamp that prints the constant would quietly substitute a
+     * design value for a measurement.
      */
     private fun expire() {
         if (player == null) return
-        Log.i(TAG, "alert siren expired after ${SIREN_DURATION_MS}ms; visual alert continues")
+        val played = if (startedAtMs > 0) System.currentTimeMillis() - startedAtMs
+        else SIREN_DURATION_MS
+        Log.i(TAG, "alert siren expired after ${played}ms; visual alert continues")
         release()
     }
 

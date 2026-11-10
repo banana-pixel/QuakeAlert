@@ -34,7 +34,7 @@ object RaiseOutcomeLog {
     fun duplicateSuppressed(eventId: String): String =
         "raise $eventId duplicate-suppressed; original stands"
 
-    /** The emergency notification was posted to the shade. */
+    /** The emergency notification was posted to the shade (stamped legacy twin of [notificationPostedAt]). */
     fun notificationPosted(eventId: String): String =
         "notification posted for $eventId"
 
@@ -70,4 +70,55 @@ object RaiseOutcomeLog {
      */
     fun promotedSilent(promotedId: String): String =
         "event $promotedId promoted to selected (silent; no siren)"
+
+    // ------------------------------------------------------------------
+    // Latency stamps (research instrumentation; no decision logic reads
+    // these). Every stamp carries its own wall-clock epoch-ms value so the
+    // chain of args is correlatable offline; the functions stay pure
+    // (callers capture System.currentTimeMillis()) and position-free — the
+    // same structural guarantee the D-019 lines above get from their narrow
+    // inputs. All numbers are integers, so no decimal-degree-looking value
+    // can ever appear in a stamp line.
+    // ------------------------------------------------------------------
+
+    /**
+     * A frame entered a raise path. [channel] is a fixed provenance tag, not
+     * free text: "fcm" (push service entry), "ws" (foreground socket) or
+     * "ws-bg" (background socket bridge). [payloadTsMs] is the frame's own
+     * declared event time (`WsAlertMessage.timestampMs`); the printed age is
+     * [stMs] minus it, so server-side backlog and clock skew both surface in
+     * the same number — a stamp records, it does not diagnose.
+     */
+    fun frameArrived(eventId: String, channel: String, payloadTsMs: Long, stMs: Long): String =
+        "frame $eventId via $channel st=$stMs ts=$payloadTsMs age=${stMs - payloadTsMs}ms"
+
+    /**
+     * The gate approved the alarm. The suppress side keeps [gatedOut]; this is
+     * its proceed-side twin, so the verdict instant is stamped whichever way
+     * the gate decides.
+     */
+    fun gatePassed(eventId: String, reason: AlertGateReason, stMs: Long): String =
+        "gate $eventId verdict=alarm ($reason) st=$stMs"
+
+    /** The emergency notification reached the shade, stamped. */
+    fun notificationPostedAt(eventId: String, stMs: Long): String =
+        "notification posted for $eventId st=$stMs"
+
+    /** The full-screen alert is on top, stamped (FS-show). */
+    fun fullscreenShown(eventId: String, stMs: Long): String =
+        "fullscreen shown for $eventId st=$stMs"
+
+    /** The siren tone actually began (idempotent no-ops emit nothing). */
+    fun sirenStarted(eventId: String, stMs: Long): String =
+        "siren started for $eventId st=$stMs"
+
+    /**
+     * The siren stopped, with why it stopped. [playedMs] is the sounding
+     * duration when the sender can know it (it includes muted-but-prepared
+     * time, which the cause name says); negative means unknown, and the
+     * number is then omitted rather than printed as a fake measurement.
+     */
+    fun sirenEnded(eventId: String, cause: String, playedMs: Long, stMs: Long): String =
+        if (playedMs >= 0) "siren ended for $eventId cause=$cause played=${playedMs}ms st=$stMs"
+        else "siren ended for $eventId cause=$cause st=$stMs"
 }

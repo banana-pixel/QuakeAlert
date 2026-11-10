@@ -91,4 +91,97 @@ class RaiseOutcomeLogTest {
         assertNoPosition(declared)
         assertNoPosition(legacy)
     }
+
+    // --- Latency stamps: same privacy property, plus stamp-only invariants ---
+    // (timestamps are integers and the channel is a fixed tag, so a stamp can
+    // carry time without ever carrying place).
+
+    private fun assertTimestamp(line: String, stamp: Long) {
+        assertTrue("stamp must record st=$stamp verbatim: $line", line.contains("st=$stamp"))
+    }
+
+    /** A future-dated frame (clock skew) must not break the integer-only rule. */
+    private fun assertIntegerOnly(line: String) {
+        assertFalse(
+            "stamp line must not contain a decimal value: $line",
+            line.contains('.')
+        )
+    }
+
+    @Test
+    fun `frameArrived stamps channel and declared age`() {
+        val line = RaiseOutcomeLog.frameArrived(id, channel = "fcm", payloadTsMs = 1000L, stMs = 3750L)
+
+        assertTrue(line.contains(id))
+        assertTrue(line.contains("via fcm"))
+        assertTrue(line.contains("age=2750ms"))
+        assertTimestamp(line, 3750)
+        assertNoPosition(line)
+        assertIntegerOnly(line)
+    }
+
+    @Test
+    fun `frameArrived survives future-dated frames without decimal artifacts`() {
+        // Negative age is a real, deliberate case (server clock ahead of device).
+        val line = RaiseOutcomeLog.frameArrived(id, channel = "ws", payloadTsMs = 5000L, stMs = 3000L)
+
+        assertTrue(line.contains("age=-2000ms"))
+        assertIntegerOnly(line)
+        assertNoPosition(line)
+    }
+
+    @Test
+    fun `gatePassed stamps verdict with reason name only`() {
+        val line = RaiseOutcomeLog.gatePassed(id, AlertGateReason.LOCAL_WITHIN_RADIUS, 12345L)
+
+        assertTrue(line.contains(id))
+        assertTrue(line.contains("verdict=alarm"))
+        assertTrue(line.contains("LOCAL_WITHIN_RADIUS"))
+        assertFalse("no distance phrasing allowed: $line", line.contains("km"))
+        assertTimestamp(line, 12345)
+        assertNoPosition(line)
+    }
+
+    @Test
+    fun `notificationPostedAt and fullscreenShown stamp the instant`() {
+        val posted = RaiseOutcomeLog.notificationPostedAt(id, 100L)
+        val shown = RaiseOutcomeLog.fullscreenShown(id, 200L)
+
+        assertTrue(posted.contains(id) && shown.contains(id))
+        assertTimestamp(posted, 100)
+        assertTimestamp(shown, 200)
+        assertNoPosition(posted)
+        assertNoPosition(shown)
+    }
+
+    @Test
+    fun `sirenStarted stamps begin instant`() {
+        val line = RaiseOutcomeLog.sirenStarted(id, 42L)
+
+        assertTrue(line.contains(id))
+        assertTimestamp(line, 42)
+        assertNoPosition(line)
+    }
+
+    @Test
+    fun `sirenEnded carries cause and played duration when known`() {
+        val line = RaiseOutcomeLog.sirenEnded(id, cause = "resolve", playedMs = 90_500L, stMs = 100_000L)
+
+        assertTrue(line.contains(id))
+        assertTrue(line.contains("cause=resolve"))
+        assertTrue(line.contains("played=90500ms"))
+        assertTimestamp(line, 100_000)
+        assertIntegerOnly(line)
+        assertNoPosition(line)
+    }
+
+    @Test
+    fun `sirenEnded omits played rather than inventing it`() {
+        val line = RaiseOutcomeLog.sirenEnded(id, cause = "activity-ended", playedMs = -1L, stMs = 777L)
+
+        assertTrue(line.contains(id))
+        assertFalse("unknown duration must be absent, not fabricated: $line", line.contains("played"))
+        assertTimestamp(line, 777)
+        assertNoPosition(line)
+    }
 }

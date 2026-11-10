@@ -20,6 +20,7 @@ import id.web.quakealert.device.DeviceCountry
 import id.web.quakealert.device.TorchController
 import id.web.quakealert.device.canPostNotifications
 import id.web.quakealert.domain.ActiveAlertBoard
+import id.web.quakealert.domain.AlertDedup
 import id.web.quakealert.domain.AlertGate
 import id.web.quakealert.domain.AlertType
 import id.web.quakealert.domain.DisplayLanguage
@@ -231,8 +232,14 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
                 }
             }
             try {
+                network.lifecycleCoordinator.ensureHydrated()
                 when (val outcome = fetchWarning()) {
-                    is LoadOutcome.Emergency -> raise(outcome.alert)
+                    is LoadOutcome.Emergency -> raise(
+                        alert = outcome.alert,
+                        eventRevision = outcome.eventRevision,
+                        semanticRank = outcome.semanticRank,
+                        lang = outcome.lang,
+                    )
                     is LoadOutcome.DistantEmergency -> _uiState.update { state ->
                         if (state is WarningUiState.Idle) {
                             state.copy(
@@ -341,7 +348,16 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
                 )
             )
         }
-        return LoadOutcome.Emergency(latest.toActiveAlert(userLocation, locale))
+        val revisionOrNull = latest.eventRevision.takeIf { it > 0 }
+        val rankOrNull = latest.eventState
+            ?.let { AlertDedup.semanticRank(it, trustedLocal = false) }
+            ?.takeIf { it > 0 }
+        return LoadOutcome.Emergency(
+            alert = latest.toActiveAlert(userLocation, locale),
+            eventRevision = revisionOrNull,
+            semanticRank = rankOrNull,
+            lang = lang,
+        )
     }
 
     /**
@@ -438,9 +454,22 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
      * window otherwise.
      */
     fun onAlertReceived(message: WsAlertMessage) {
+        // Latency stamp (research-only): the socket frame entered this raise
+        // path. Same stamped shape as the push service's entry, so the two
+        // channels' legs compare line-for-line. No decision reads it.
+        Log.i(
+            TAG,
+            RaiseOutcomeLog.frameArrived(
+                message.eventId,
+                channel = "ws",
+                payloadTsMs = message.timestampMs,
+                stMs = System.currentTimeMillis()
+            )
+        )
         viewModelScope.launch {
             when (message.type) {
                 AlertType.EARTHQUAKE_ALERT -> {
+                    network.lifecycleCoordinator.ensureHydrated()
                     if (message.isActionable()) raiseAlert(message)
                     else Log.i(
                         TAG,
@@ -469,7 +498,13 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
                 // Both RESOLVED and CANCELLED arrive as this one type; the state is
                 // what tells an all-clear from a withdrawn report, and it changes
                 // nothing about the stand-down itself — only what the user is told.
-                AlertType.EVENT_RESOLVED -> standDown(message.eventId, message.eventState)
+                AlertType.EVENT_RESOLVED -> {
+                    val t0 = network.systemClock.snapshot().elapsedRealtimeMs
+                    network.lifecycleCoordinator.ensureHydrated()
+                    standDown(message.eventId, message.eventState)
+                    val elapsed = (network.systemClock.snapshot().elapsedRealtimeMs - t0).coerceAtLeast(0L)
+                    network.lifecycleCoordinator.persistTerminalLedgerBounded(elapsed)
+                }
             }
         }
     }
@@ -519,33 +554,24 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
             return
         }
 
-        // Cross-channel de-duplication. A false result means this exact event was
-        // already acted on — by the push handler (so WarningActivity is up with its
-        // own siren) or by an earlier instance of this ViewModel (so the socket is
-        // replaying its last frame to a re-entered screen). Either way the visual
-        // alert is still correct and still raised; what must not happen is a second
-        // siren starting over the first, or an old alert becoming audible again.
-        val alreadyRaised = !network.alertDedup.markIfNew(message)
+        // Latency stamp (research-only): gate approved on the foreground
+        // socket path — proceed-side twin of the gatedOut branch above, same
+        // shape as AlertRaiser's, so both raise paths stamp identically.
+        Log.i(TAG, RaiseOutcomeLog.gatePassed(message.eventId, decision.reason, System.currentTimeMillis()))
 
-        // Coexistence (D-020, U-011): register on the shared board before
-        // rendering. A newer event takes focus (and the siren, unless this exact
-        // event was already acted on); older live events persist silently and are
-        // counted on the card rather than overwritten without a trace.
-        val board = network.activeAlerts
-        val slot = board.upsert(message.eventId, sounded = !alreadyRaised)
+        val coordinator = network.lifecycleCoordinator
+        val posted = WarningNotifier.notify(
+            getApplication(),
+            message,
+            decision,
+            lang
+        )
+
         liveCards[message.eventId] = message.toActiveAlert(userLocation, locale)
-        if (slot.collapsedId != null) {
-            Log.i(TAG, RaiseOutcomeLog.collapsedIntoCount(slot.collapsedId))
-        }
-        if (slot.supersededIds.isNotEmpty()) {
-            Log.i(TAG, RaiseOutcomeLog.superseded(message.eventId, slot.supersededIds))
-        }
-
-        // ActiveAlert.proximityLabel already renders "Distance unknown" when the gate
-        // failed open on a missing position, so nothing extra is needed for that case.
-        renderSelected(board)
-        if (!alreadyRaised) {
-            raiseSound(board)
+        val snap = coordinator.currentSnapshot()
+        renderSelected(snap)
+        if (posted && !snap.boardState.isMuted(message.eventId)) {
+            raiseSound(message.eventId)
         }
     }
 
@@ -555,16 +581,16 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
      * this ViewModel never disagrees about one event. Torch state stays local
      * to this screen: it describes hardware, not the quake.
      */
-    private fun renderSelected(board: ActiveAlertBoard) {
-        val selectedId = board.selectedId() ?: return
+    private fun renderSelected(snap: id.web.quakealert.service.CoordinatorSnapshot) {
+        val selectedId = snap.boardState.selectedId() ?: return
         if (!liveCards.containsKey(selectedId)) return
         val current = _uiState.value as? WarningUiState.ActiveAlert
         _uiState.update { state ->
             liveCards.getValue(selectedId).copy(
-                isMuted = board.isMuted(selectedId),
+                isMuted = snap.boardState.isMuted(selectedId),
                 isSosLightOn = current?.isSosLightOn ?: torch.isOn,
                 isSosLightUnavailable = current?.isSosLightUnavailable ?: false,
-                extraActiveCount = board.extraActiveCount(),
+                extraActiveCount = snap.boardState.extraActiveCount(),
                 unitSystem = state.unitSystem
             )
         }
@@ -574,13 +600,13 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
      * Starts the siren for the selected event unless its per-event mute says
      * otherwise, and logs the outcome (D-019): event_id and outcome only.
      */
-    private fun raiseSound(board: ActiveAlertBoard) {
-        val selectedId = board.selectedId() ?: return
-        // Idempotent, and a no-op while a carried-over mute is in effect.
-        val sirenStarted = !board.isMuted(selectedId)
+    private fun raiseSound(selectedId: String) {
+        val snap = network.lifecycleCoordinator.currentSnapshot()
+        val sirenStarted = !snap.boardState.isMuted(selectedId)
         Log.i(TAG, RaiseOutcomeLog.shown(selectedId, sirenStarted))
         if (sirenStarted) {
             siren.start()
+            stampSirenStarted(selectedId)
         }
     }
 
@@ -597,33 +623,62 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
      * A genuinely new `event_id` starts audible again, because the previous
      * quake's mute says nothing about this one.
      */
-    private fun raise(alert: WarningUiState.ActiveAlert, startSiren: Boolean = true) {
+    private fun raise(
+        alert: WarningUiState.ActiveAlert,
+        eventRevision: Int? = null,
+        semanticRank: Int? = null,
+        lang: DisplayLanguage = DisplayLanguage.EN,
+        startSiren: Boolean = true,
+    ) {
         if (alert.eventId.isBlank()) return
-        val board = network.activeAlerts
-        val slot = board.upsert(alert.eventId, sounded = startSiren)
+        val coordinator = network.lifecycleCoordinator
+        val sirenShouldStart = if (
+            eventRevision != null && eventRevision > 0 &&
+            semanticRank != null && semanticRank > 0
+        ) {
+            val acceptedAlert = id.web.quakealert.domain.AcceptedAlert(
+                eventId = alert.eventId,
+                eventRevision = eventRevision,
+                semanticRank = semanticRank,
+                intensityValue = alert.intensityValue,
+                locationName = alert.locationName,
+                distanceKm = alert.distanceKm,
+                isTest = alert.isTest,
+                isLocalWarning = alert.isLocalWarning,
+                lang = lang
+            )
+            coordinator.raiseColdStartAlert(acceptedAlert, sounded = startSiren)
+        } else {
+            coordinator.raiseNonAuthoritativeColdStartAlert(
+                eventId = alert.eventId,
+                isTest = alert.isTest,
+                sounded = startSiren,
+            )
+        }
         liveCards[alert.eventId] = alert
-        if (slot.collapsedId != null) {
-            Log.i(TAG, RaiseOutcomeLog.collapsedIntoCount(slot.collapsedId))
-        }
-        if (slot.supersededIds.isNotEmpty()) {
-            Log.i(TAG, RaiseOutcomeLog.superseded(alert.eventId, slot.supersededIds))
-        }
-        // Mute carries per event (D-020): a stored mute survives re-raise of the
-        // same event, while a new event starts audible.
-        val muted = board.isMuted(alert.eventId)
-        renderSelected(board)
-        // Logged so a raised alarm and a silently gated-out one are never
-        // indistinguishable in logcat again (D-019, U-013): event_id and outcome
-        // only, never position.
-        val sirenStarted = startSiren && !muted
+        val snap = coordinator.currentSnapshot()
+        renderSelected(snap)
+        val sirenStarted = sirenShouldStart && !snap.boardState.isMuted(alert.eventId)
         Log.i(TAG, RaiseOutcomeLog.shown(alert.eventId, sirenStarted))
         if (sirenStarted) {
             siren.start()
+            stampSirenStarted(alert.eventId)
         }
     }
 
     /**
-     * Stands down one event (D-020): routes once through [WarningNotifier.clear],
+     * Latency stamp (research-only): the siren tone actually began. Emitted
+     * only AFTER [AlertSiren.start] returned with a prepared player — a
+     * silently-failed start emits nothing here, which is itself the finding
+     * the stamp is for.
+     */
+    private fun stampSirenStarted(eventId: String) {
+        if (!siren.isActive || eventId.isBlank()) return
+        Log.i(TAG, RaiseOutcomeLog.sirenStarted(eventId, System.currentTimeMillis()))
+    }
+
+    /**
+     * Stands down one event (D-020): routes once through [QuakeAlertLifecycleCoordinator],
      * which owns board mutation and notification cancellation, then renders what
      * remains. A promoted event renders SILENTLY — never auto-sounded (approved
      * D-020 edge). Siren and torch stop only when something actually ended; an
@@ -631,18 +686,28 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
      */
     private suspend fun standDown(eventId: String = "", eventState: EventState? = null) {
         val lang = currentLang()
-        val board = network.activeAlerts
-        val result = WarningNotifier.clear(getApplication(), eventId)
+        val coordinator = network.lifecycleCoordinator
+        val preSnap = coordinator.currentSnapshot()
+        val soundingId = preSnap.boardState.selectedId() ?: eventId
+        val result = coordinator.standDown(eventId, eventState)
         if (!result.removedAny) return
-        liveCards.keys.retainAll(board.fullEntries().map { it.eventId }.toSet())
+        val since = siren.activeSinceMs
+        Log.i(
+            TAG,
+            RaiseOutcomeLog.sirenEnded(
+                soundingId,
+                cause = "resolve",
+                playedMs = since?.let { System.currentTimeMillis() - it } ?: -1L,
+                stMs = System.currentTimeMillis()
+            )
+        )
+        val postSnap = coordinator.currentSnapshot()
+        liveCards.keys.retainAll(postSnap.boardState.fullEntries.keys)
         siren.release()
         torch.stop()
-        if (board.selectedId() == null) {
+        if (postSnap.boardState.selectedId() == null) {
             activeAlertDetails = null
             val snapshot = restingSnapshot(recentActivity, lang)
-            // A withdrawn report is not an ended earthquake, and the banner is the one
-            // surface that can say which happened. A build that does not recognise the
-            // state falls back to all-clear wording, exactly as before.
             val copy = standDownCopyFor(eventState, lang)
             _uiState.update { state ->
                 WarningUiState.Idle(
@@ -657,8 +722,7 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
             }
             return
         }
-        // Still live: the promoted entry renders without sound by contract.
-        renderSelected(board)
+        renderSelected(postSnap)
     }
 
     /**
@@ -670,10 +734,7 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
      */
     fun onMuteClick() {
         val current = _uiState.value as? WarningUiState.ActiveAlert ?: return
-        // Per-event mute (D-020) on the shared board: muting here agrees with
-        // the Activity and survives this ViewModel's recreation.
-        val muted = !network.activeAlerts.isMuted(current.eventId)
-        network.activeAlerts.setMuted(current.eventId, muted)
+        val muted = network.lifecycleCoordinator.toggleMute(current.eventId)
         if (muted) siren.mute() else siren.unmute()
         _uiState.update { state ->
             if (state is WarningUiState.ActiveAlert) state.copy(isMuted = muted) else state
@@ -841,7 +902,12 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
 
     /** What a REST load resolved to: an emergency, or an idle snapshot. */
     private sealed interface LoadOutcome {
-        data class Emergency(val alert: WarningUiState.ActiveAlert) : LoadOutcome
+        data class Emergency(
+            val alert: WarningUiState.ActiveAlert,
+            val eventRevision: Int?,
+            val semanticRank: Int?,
+            val lang: DisplayLanguage,
+        ) : LoadOutcome
 
         /**
          * An ongoing quake that failed the distance gate: shown as a recent-quake

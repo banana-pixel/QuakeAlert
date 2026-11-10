@@ -18,8 +18,10 @@ import id.web.quakealert.data.AppSettingsRepository
 import id.web.quakealert.data.network.QuakeNetwork
 import id.web.quakealert.data.network.mapper.intensityValueLabel
 import id.web.quakealert.device.canPostNotifications
+import id.web.quakealert.domain.AcceptedAlert
 import id.web.quakealert.domain.ActiveAlertBoard
 import id.web.quakealert.domain.AlertDecision
+import id.web.quakealert.domain.AlertDedup
 import id.web.quakealert.domain.DisplayLanguage
 import id.web.quakealert.domain.RaiseOutcomeLog
 import id.web.quakealert.domain.WsAlertMessage
@@ -58,7 +60,7 @@ object WarningNotifier {
      * *whether* something is displayed without enumerating the board.
      */
     fun activeNotificationEventId(context: Context): String =
-        QuakeNetwork.from(context).activeAlerts.selectedId() ?: ""
+        QuakeNetwork.from(context).lifecycleCoordinator.activeNotificationEventId()
 
     /** Registers the emergency channel. Safe to call repeatedly. */
     fun ensureChannel(context: Context, lang: DisplayLanguage = DisplayLanguage.EN) {
@@ -91,19 +93,11 @@ object WarningNotifier {
     }
 
     /**
-     * Posts the alert.
+     * Posts the alert through [QuakeAlertLifecycleCoordinator].
      *
-     * The full-screen intent is what turns a notification into a warning: it launches
-     * [WarningActivity] over the lock screen without the user touching anything.
-     * From API 34 that needs `canUseFullScreenIntent()` to be true — the permission is
-     * granted by default only to calling and alarm apps — so the heads-up notification
-     * is the documented fallback rather than an afterthought.
-     *
-     * Returns false when nothing could be posted (no `POST_NOTIFICATIONS` grant),
+     * Returns false when nothing could be posted (no `POST_NOTIFICATIONS` grant or rejected),
      * so the caller can log a delivery that the user will never see.
      */
-    // canPost() below is exactly the checkSelfPermission call lint asks for; it cannot
-    // see through the helper, and letting the post throw instead would drop an alert.
     @SuppressLint("MissingPermission")
     fun notify(
         context: Context,
@@ -112,139 +106,21 @@ object WarningNotifier {
         lang: DisplayLanguage = DisplayLanguage.EN
     ): Boolean {
         ensureChannel(context, lang)
-        if (!canPost(context)) {
-            Log.w(TAG, "POST_NOTIFICATIONS not granted; alert cannot be shown")
-            return false
-        }
-
-        val board = QuakeNetwork.from(context).activeAlerts
-        // Coexistence (D-020): register first so the slot exists even if the
-        // post below throws; a posted-then-unknown id would be un-clearable.
-        val slot = board.upsert(message.eventId, sounded = false)
-        for (evictedId in slot.cancelNotificationIds) {
-            NotificationManagerCompat.from(context).cancel(evictedId)
-        }
-        if (slot.collapsedId != null) {
-            android.util.Log.i(TAG, RaiseOutcomeLog.collapsedIntoCount(slot.collapsedId))
-        }
-        if (slot.supersededIds.isNotEmpty()) {
-            android.util.Log.i(
-                TAG,
-                RaiseOutcomeLog.superseded(message.eventId, slot.supersededIds)
-            )
-        }
-
-        val distanceKm = decision.distanceKm?.roundToInt()
-        val fullScreen = PendingIntent.getActivity(
-            context,
-            slot.notificationId,
-            WarningActivity.intent(
-                context = context,
-                eventId = message.eventId,
-                intensityValue = message.intensityValueLabel(lang.locale()),
-                locationName = message.locationName,
-                distanceKm = distanceKm,
-                isTest = message.isTest,
-                isLocalWarning = message.trustedLocal,
-                activeCount = board.extraActiveCount(),
-                // D-030: the chrome language is frozen with the snapshot, like the
-                // intensity label and location above — see WarningActivity.
-                langTag = lang.tag
-            ),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        return QuakeNetwork.from(context).lifecycleCoordinator.admitAndPrepareAlert(
+            message = message,
+            decision = decision,
+            lang = lang,
         )
-
-        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
-            // Small-icon optical variant (D-029): same motif, expanded to fill
-            // the status-bar glyph. Launcher/About/onboarding keep the whole
-            // transparent variant (D-023).
-            .setSmallIcon(R.drawable.ic_notification_small)
-            // A drill says so in the shade as well as on the screen. Only ever
-            // reachable on a debug build (the mapper drops an is_test frame
-            // otherwise), so this branch cannot change what a real user is told.
-            .setContentTitle(alertTitle(message, lang))
-            .setContentText(bodyText(message, distanceKm, lang))
-            .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setCategory(NotificationCompat.CATEGORY_ALARM)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            // Ongoing and non-cancelling: the user stands the alert down by acting on
-            // it, not by swiping it away.
-            .setOngoing(true)
-            .setAutoCancel(false)
-            .setContentIntent(fullScreen)
-
-        if (canUseFullScreen(context)) {
-            builder.setFullScreenIntent(fullScreen, true)
-        } else {
-            Log.w(TAG, "full-screen intents not permitted; falling back to heads-up")
-        }
-
-        NotificationManagerCompat.from(context).notify(slot.notificationId, builder.build())
-        // Success posts a line too (D-019, U-013): the failure branch below is
-        // not the only observable outcome. event_id and outcome only.
-        android.util.Log.i(TAG, RaiseOutcomeLog.notificationPosted(message.eventId))
-        // Remember what was shown, for the status notification's "Last alert" line. Here
-        // and not on arrival: the claim it feeds is that the app has alerted this user,
-        // and an alert filtered out by the distance gate or dropped by the OS never did.
-        AppSettingsRepository(context).setLastAlert(
-            summary = summaryText(message, distanceKm, lang),
-            epochMs = System.currentTimeMillis()
-        )
-        return true
     }
 
     /**
-     * Clears the emergency notification(s) on `EVENT_RESOLVED`, strictly by
-     * event identity (D-020): the resolved event's own notification id is
-     * cancelled and its board slot released, so one event's all-clear can
-     * never remove another's.
-     *
-     * Returns what was removed, so renderers (the ViewModel screen, the
-     * Activity) can promote survivors without re-sounding them. Callers that
-     * only fire and forget (push service, bridge) ignore the result.
-     *
-     * @param standDownEventId the event_id carried by the resolved/cancelled frame.
-     *   Blank (pre-Phase-3 frames, or callers that do not have an id) clears
-     *   only when exactly one event is live; with zero or several live it is
-     *   ignored and logged, since an unscoped clear cannot know what to remove.
+     * Clears the emergency notification(s) on `EVENT_RESOLVED` through [QuakeAlertLifecycleCoordinator].
      */
     fun clear(
         context: Context,
         standDownEventId: String = ""
     ): ActiveAlertBoard.StandDownResult {
-        val board = QuakeNetwork.from(context).activeAlerts
-        if (standDownEventId.isBlank()) {
-            return when (val single = board.standDownBlank()) {
-                is ActiveAlertBoard.BlankStandDown.NoneActive ->
-                    ActiveAlertBoard.StandDownResult(emptyList(), board.selectedId(), false)
-                is ActiveAlertBoard.BlankStandDown.ClearedSingle -> {
-                    single.notificationId?.let {
-                        NotificationManagerCompat.from(context).cancel(it)
-                    }
-                    ActiveAlertBoard.StandDownResult(
-                        listOfNotNull(single.notificationId),
-                        board.selectedId(),
-                        removedAny = true
-                    )
-                }
-                is ActiveAlertBoard.BlankStandDown.IgnoredAmbiguous -> {
-                    Log.d(TAG, "blank stand-down ignored; several events live")
-                    ActiveAlertBoard.StandDownResult(
-                        emptyList(),
-                        board.selectedId(),
-                        removedAny = false
-                    )
-                }
-            }
-        }
-        val result = board.standDown(standDownEventId)
-        for (nid in result.cancelledNotificationIds) {
-            NotificationManagerCompat.from(context).cancel(nid)
-        }
-        if (result.promotedId != null && result.removedAny) {
-            Log.i(TAG, RaiseOutcomeLog.promotedSilent(result.promotedId))
-        }
-        return result
+        return QuakeNetwork.from(context).lifecycleCoordinator.standDown(standDownEventId)
     }
 
     /**
@@ -310,5 +186,35 @@ object WarningNotifier {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return true
         val manager = context.getSystemService(NotificationManager::class.java) ?: return false
         return runCatching { manager.canUseFullScreenIntent() }.getOrDefault(false)
+    }
+
+    /**
+     * Alerting parameters computed for an incoming alert notification (CKPT-T04-052).
+     *
+     * @param isUpdate true when [eventId] already holds an active notification slot on [board].
+     * @param onlyAlertOnce true to prevent notification updates from re-surfacing as heads-up alerts.
+     * @param attachFullScreen true if [fullScreenIntent] should be attached (new alerts only).
+     */
+    internal data class AlertParams(
+        val isUpdate: Boolean,
+        val onlyAlertOnce: Boolean,
+        val attachFullScreen: Boolean
+    )
+
+    /**
+     * Computes whether an incoming alert is a new event or an update to an already-active
+     * notification slot, resolving alerting and full-screen intent flags (CKPT-T04-052).
+     */
+    internal fun computeAlertParams(
+        board: ActiveAlertBoard,
+        eventId: String,
+        canUseFullScreen: Boolean
+    ): AlertParams {
+        val isUpdate = eventId.isNotBlank() && board.notificationIdFor(eventId) != null
+        return AlertParams(
+            isUpdate = isUpdate,
+            onlyAlertOnce = isUpdate,
+            attachFullScreen = !isUpdate && canUseFullScreen
+        )
     }
 }

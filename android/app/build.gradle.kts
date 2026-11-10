@@ -150,6 +150,23 @@ android {
     }
 }
 
+val authoritativeProdSourceDirsProvider = providers.provider {
+    val dirs = mutableSetOf<String>()
+    for (sourceSet in android.sourceSets) {
+        if (!sourceSet.name.startsWith("test", ignoreCase = true) &&
+            !sourceSet.name.startsWith("androidTest", ignoreCase = true)
+        ) {
+            dirs.addAll(sourceSet.java.directories)
+            dirs.addAll(sourceSet.kotlin.directories)
+        }
+    }
+    dirs.map { file(it).canonicalPath }.distinct().joinToString(File.pathSeparator)
+}
+
+tasks.withType<Test>().configureEach {
+    systemProperty("quakealert.authoritativeProdSourceDirs", authoritativeProdSourceDirsProvider.get())
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

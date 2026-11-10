@@ -29,10 +29,12 @@ class QuakeAlertApp : Application() {
     private val lifecycleObserver = object : DefaultLifecycleObserver {
         override fun onStart(owner: LifecycleOwner) {
             BackgroundAlertBridge.onForeground()
+            QuakeNetwork.from(this@QuakeAlertApp).lifecycleCoordinator.retryPendingSlotCancels()
         }
 
         override fun onStop(owner: LifecycleOwner) {
             BackgroundAlertBridge.onBackground()
+            QuakeNetwork.from(this@QuakeAlertApp).lifecycleCoordinator.retryPendingSlotCancels()
         }
     }
 
@@ -42,8 +44,8 @@ class QuakeAlertApp : Application() {
         ProcessLifecycleOwner.get().lifecycle.addObserver(lifecycleObserver)
         BackgroundAlertBridge.attach(this, appScope)
 
-        // Touch QuakeNetwork early so its singletons (dedup, socket) exist before the
-        // first frame can arrive through either channel.
-        QuakeNetwork.from(this)
+        // Touch QuakeNetwork early so its singletons (dedup, socket, coordinator) exist
+        // and launch non-blocking terminal ledger startup hydration before incoming alerts arrive.
+        QuakeNetwork.from(this).lifecycleCoordinator.startStartupHydration()
     }
 }

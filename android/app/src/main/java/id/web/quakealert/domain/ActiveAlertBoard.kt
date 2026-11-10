@@ -30,7 +30,17 @@ package id.web.quakealert.domain
  * Pure Kotlin, no Android imports: fully unit-testable on the JVM. All members
  * are synchronized; concurrent FCM/WS delivery is the normal case, not an edge.
  */
-class ActiveAlertBoard(val maxFull: Int = MAX_FULL) {
+class ActiveAlertBoard(
+    val maxFull: Int = MAX_FULL,
+    private val coordinatorLock: Any? = null,
+) {
+
+    private fun checkLockOwnership() {
+        val lock = coordinatorLock ?: return
+        check(Thread.holdsLock(lock)) {
+            "ActiveAlertBoard access must occur while holding coordinatorLock"
+        }
+    }
 
     data class Slot(
         val eventId: String,
@@ -75,29 +85,83 @@ class ActiveAlertBoard(val maxFull: Int = MAX_FULL) {
 
     /** Full entries in insertion order (oldest first). */
     @Synchronized
-    fun fullEntries(): List<Slot> = entries.values.toList()
+    fun fullEntries(): List<Slot> {
+        checkLockOwnership()
+        return entries.values.toList()
+    }
 
     /** Collapsed live ids (identity retained for stand-down matching + count). */
     @Synchronized
-    fun collapsedIds(): Set<String> = collapsedIds.toSet()
+    fun collapsedIds(): Set<String> {
+        checkLockOwnership()
+        return collapsedIds.toSet()
+    }
 
     /** Every live id: full entries plus collapsed. */
     @Synchronized
-    fun totalActive(): Int = entries.size + collapsedIds.size
+    fun totalActive(): Int {
+        checkLockOwnership()
+        return entries.size + collapsedIds.size
+    }
 
     /** Newest sounded entry, else newest entry, else null. */
     @Synchronized
-    fun selectedId(): String? =
-        entries.values.lastOrNull { it.sounded }?.eventId
+    fun selectedId(): String? {
+        checkLockOwnership()
+        return entries.values.lastOrNull { it.sounded }?.eventId
             ?: entries.keys.lastOrNull()
+    }
 
     /** Live events beyond the selected one (full others + collapsed). */
     @Synchronized
-    fun extraActiveCount(): Int = (totalActive() - if (selectedId() == null) 0 else 1)
-        .coerceAtLeast(0)
+    fun extraActiveCount(): Int {
+        checkLockOwnership()
+        return (totalActive() - if (selectedId() == null) 0 else 1)
+            .coerceAtLeast(0)
+    }
 
     @Synchronized
-    fun notificationIdFor(eventId: String): Int? = entries[eventId]?.notificationId
+    fun notificationIdFor(eventId: String): Int? {
+        checkLockOwnership()
+        return entries[eventId]?.notificationId
+    }
+
+    /**
+     * Deterministic read-only projection of the notification ID that [upsert] will return
+     * for [eventId] in the current board state.
+     */
+    @Synchronized
+    fun peekNextNotificationId(eventId: String): Int {
+        checkLockOwnership()
+        require(eventId.isNotBlank()) { "eventId must be non-blank" }
+        entries[eventId]?.let { return it.notificationId }
+        if (freeIds.isNotEmpty() && entries.size < maxFull) {
+            return freeIds.first()
+        }
+        return if (entries.size >= maxFull) {
+            entries.values.first().notificationId
+        } else {
+            freeIds.first()
+        }
+    }
+
+    /**
+     * Deterministic read-only projection of [extraActiveCount] after [eventId] is upserted.
+     */
+    @Synchronized
+    fun previewExtraActiveCountAfterUpsert(eventId: String): Int {
+        checkLockOwnership()
+        require(eventId.isNotBlank()) { "eventId must be non-blank" }
+        if (entries.containsKey(eventId)) {
+            return extraActiveCount()
+        }
+        val nextTotal = if (collapsedIds.contains(eventId)) {
+            totalActive()
+        } else {
+            totalActive() + 1
+        }
+        return (nextTotal - 1).coerceAtLeast(0)
+    }
 
     /**
      * Records a live event. Idempotent per id: redelivery returns the same
@@ -105,6 +169,7 @@ class ActiveAlertBoard(val maxFull: Int = MAX_FULL) {
      */
     @Synchronized
     fun upsert(eventId: String, sounded: Boolean): UpsertResult {
+        checkLockOwnership()
         require(eventId.isNotBlank()) { "eventId must be non-blank" }
         entries[eventId]?.let { existing ->
             existing.sounded = existing.sounded || sounded
@@ -146,6 +211,7 @@ class ActiveAlertBoard(val maxFull: Int = MAX_FULL) {
      */
     @Synchronized
     fun standDown(eventId: String): StandDownResult {
+        checkLockOwnership()
         if (eventId.isBlank()) return StandDownResult(emptyList(), selectedId(), false)
         val removed = entries.remove(eventId)
         if (removed != null) {
@@ -164,29 +230,36 @@ class ActiveAlertBoard(val maxFull: Int = MAX_FULL) {
 
     /** Legacy blank-id stand-down: acts only when exactly one event is live. */
     @Synchronized
-    fun standDownBlank(): BlankStandDown = when (totalActive()) {
-        0 -> BlankStandDown.NoneActive
-        1 -> {
-            val single = entries.keys.firstOrNull() ?: collapsedIds.first()
-            val slot = entries.remove(single)
-            if (slot != null) {
-                freeIds.addLast(slot.notificationId)
-                BlankStandDown.ClearedSingle(slot.notificationId)
-            } else {
-                collapsedIds.remove(single)
-                BlankStandDown.ClearedSingle(null)
+    fun standDownBlank(): BlankStandDown {
+        checkLockOwnership()
+        return when (totalActive()) {
+            0 -> BlankStandDown.NoneActive
+            1 -> {
+                val single = entries.keys.firstOrNull() ?: collapsedIds.first()
+                val slot = entries.remove(single)
+                if (slot != null) {
+                    freeIds.addLast(slot.notificationId)
+                    BlankStandDown.ClearedSingle(slot.notificationId)
+                } else {
+                    collapsedIds.remove(single)
+                    BlankStandDown.ClearedSingle(null)
+                }
             }
+            else -> BlankStandDown.IgnoredAmbiguous
         }
-        else -> BlankStandDown.IgnoredAmbiguous
     }
 
     @Synchronized
     fun setMuted(eventId: String, muted: Boolean) {
+        checkLockOwnership()
         entries[eventId]?.muted = muted
     }
 
     @Synchronized
-    fun isMuted(eventId: String): Boolean = entries[eventId]?.muted ?: false
+    fun isMuted(eventId: String): Boolean {
+        checkLockOwnership()
+        return entries[eventId]?.muted ?: false
+    }
 
     companion object {
         /** First notification id; the pool is BASE..BASE+MAX_FULL-1. */

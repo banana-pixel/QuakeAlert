@@ -23,10 +23,10 @@ import kotlinx.coroutines.flow.first
  *
  * Extracted verbatim from `QuakeMessagingService.onMessageReceived` so there is
  * exactly one implementation of the sequence every raise must follow, in order:
- * stand-down short-circuit → advisory drop → validity (D-018) → dedup →
- * user-switch check → distance gate → [WarningNotifier.notify], with a D-019
- * log line on every outcome. A caller that reimplemented any step would drift;
- * a caller that skipped one would not be raising alerts, only noise.
+ * stand-down short-circuit → advisory drop → validity (D-018) → notification
+ * setting → distance gate → dedup → [WarningNotifier.notify], with a D-019 log
+ * line on every outcome. A caller that reimplemented any step would drift; a
+ * caller that skipped one would not be raising alerts, only noise.
  *
  * Entry points converge here rather than each owning a copy:
  *  - FCM push (`QuakeMessagingService`), the original owner of this block;
@@ -50,11 +50,22 @@ object AlertRaiser {
         val network = QuakeNetwork.from(appContext)
         val settings = AppSettingsRepository(appContext)
 
+        // Advisories are 1–2 unconfirmed nodes. They never wake the device — the app
+        // shows them as a banner when it is open. Escalating them here would train
+        // users to dismiss the real thing.
+        if (message.type == AlertType.EARTHQUAKE_ADVISORY) return
+
+        // C1: Ensure terminal ledger hydration has reached its bounded outcome and
+        // reconciled before admitting or standing down any alert on the FCM/raise path.
+        val t0 = network.systemClock.snapshot().elapsedRealtimeMs
+        network.lifecycleCoordinator.ensureHydrated()
+
         // An all-clear takes the notification down and needs no gate: the user is
         // being told something ended, and being told that too far away is harmless.
         if (message.type == AlertType.EVENT_RESOLVED) {
-            network.alertDedup.markIfNew(message)
-            WarningNotifier.clear(appContext, message.eventId)
+            network.lifecycleCoordinator.standDown(message.eventId, message.eventState)
+            val elapsed = (network.systemClock.snapshot().elapsedRealtimeMs - t0).coerceAtLeast(0L)
+            network.lifecycleCoordinator.persistTerminalLedgerBounded(elapsed)
             // CANCELLED and RESOLVED share this wire type and differ only in
             // event_state (the type enum is frozen so an un-updated install still
             // clears its alarm); both take the notification down, and only the wording
@@ -63,24 +74,8 @@ object AlertRaiser {
             return
         }
 
-        // Advisories are 1–2 unconfirmed nodes. They never wake the device — the app
-        // shows them as a banner when it is open. Escalating them here would train
-        // users to dismiss the real thing.
-        //
-        // Since server Phase 3 an advisory is not published to FCM at all, so this is
-        // now a safety net rather than a live branch. It stays: what makes an
-        // advisory banner-only is this check, not the server's send list, and a
-        // configuration change on one deployment must not be able to turn an
-        // unconfirmed tremor into a full-screen alarm.
-        if (message.type == AlertType.EARTHQUAKE_ADVISORY) return
-
         if (!message.isActionable()) {
             Log.i(TAG, RaiseOutcomeLog.expired(message.eventId, message.validityMs > 0))
-            return
-        }
-
-        if (!network.alertDedup.markIfNew(message)) {
-            Log.i(TAG, "push alert ${message.eventId} already handled; dropped")
             return
         }
 
@@ -107,12 +102,20 @@ object AlertRaiser {
             return
         }
 
-        WarningNotifier.notify(
+        // Latency stamp (research-only): the gate approved — this instant is
+        // the proceed-side twin of the gatedOut branch above, so both sides
+        // of the verdict are stamped.
+        Log.i(TAG, RaiseOutcomeLog.gatePassed(message.eventId, decision.reason, System.currentTimeMillis()))
+
+        val posted = WarningNotifier.notify(
             appContext,
             message,
             decision,
             resolveDisplayLanguage(runCatching { settings.language.first() }.getOrNull())
         )
+        if (!posted) {
+            Log.i(TAG, "push alert ${message.eventId} already handled or not posted")
+        }
     }
 
     private suspend fun AppSettingsRepository.notificationsEnabledOrDefault(): Boolean =
