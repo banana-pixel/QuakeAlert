@@ -875,3 +875,78 @@ Evidence: `docs/CHAT_DESIGN.md`, `server/internal/api/chat.go`,
 - **CP-1 status summary:** `DOC-002` and `SRV-007` are now `RESOLVED`;
   `CIT-001` and `OSS-006` are `IN PROGRESS`; `OSS-002` (`LICENSING.md`
   `docs/` + `contracts/` license choice) remains `OPEN` pending owner decision.
+
+
+### Amendment 2026-11-28 — CP-2 server/DB/ops hardening and chat moderation
+
+- **API-005 RESOLVED → commit `601790b`
+  (`contracts/fcm/alert_payload.json`, `server/internal/dispatch/fcm.go`,
+  `server/internal/dispatch/fcm_node_count_test.go`), tests:
+  `go test -race -count=1 ./internal/dispatch/...` +
+  `bash server/scripts/check_contracts.sh` (`33 PASS / 0 FAIL`),
+  verification: firsthand.** Added optional `node_count` string property to the
+  FCM data-only payload contract and emitted `strconv.Itoa(a.NodeCount)` in
+  `BuildAlertData` when `a.NodeCount > 0` (Android `FcmAlertMapper.kt:52`
+  already consumes `node_count` with `?: 0`).
+- **SRV-004 RESOLVED → commit `45c72de`
+  (`server/internal/api/api.go`, `middleware.go`, `router.go`,
+  `timeout_middleware_test.go`), tests:
+  `go test -race -count=1 ./internal/api/...`, verification: firsthand.** Added
+  `RequestTimeoutMiddleware` defaulting to `defaultRequestIOTimeout = 2s`
+  (ADR-0002 §3) across REST routes while explicitly skipping `/ws`, `Upgrade:
+  websocket`, and `/healthz` (which keeps its 500 ms probe deadline).
+- **DB-001 RESOLVED → commit `45c72de`
+  (`server/internal/store/pool_config.go`, `pool_config_test.go`,
+  `store.go`), tests: `TEST_DATABASE_URL='postgres:///quakealert_test?sslmode=disable'
+  go test -p 1 -race -count=1 ./internal/store/...`, verification: firsthand.**
+  Extracted `buildPoolConfig` enforcing `MaxConns=8`, `MinConns=2`,
+  `MaxConnIdleTime=5m`, `MaxConnLifetime=30m`, `MaxConnLifetimeJitter=5m`, and
+  default `statement_timeout=5000` ms (preserving explicit DSN overrides). Note:
+  pre-existing uncommitted `EEW-T-05` edits in `store.go` (`NodeSecret`/
+  `GetNodeSecret`) were preserved outside this commit via partial staging.
+- **CHT-001, CHT-002, CHT-003, API-009, API-010 RESOLVED (plus `DB-003` chat
+  index) → commit `3ec36e2`
+  (`contracts/db/migrations/000011_chat_moderation.{up,down}.sql`,
+  `contracts/openapi/openapi.yaml`, `THIRD_PARTY_NOTICES.md`,
+  `server/internal/store/chat.go`, `chat_moderation_test.go`,
+  `server/internal/api/chatfilter.go`, `chat_badwords.txt`, `chat_burst.go`,
+  `chat.go`, `admin_chat.go`, `router.go`, `chatfilter_test.go`, `chat_test.go`,
+  `admin_chat_test.go`, `server/scripts/check_api_drift.py`, `server/go.mod`,
+  `server/go.sum`), tests: `TEST_DATABASE_URL='postgres:///quakealert_test?sslmode=disable'
+  go test -p 1 -race -count=1 ./...` (10/10 packages ok) +
+  `bash server/scripts/check_contracts.sh` (`33 PASS / 0 FAIL`,
+  `check_api_drift: 13 PASS / 0 FAIL`, `--selftest` PASS), verification:
+  firsthand.**
+  - `CHT-001`: embedded 671 curated ID+EN profanity terms sourced from
+    MIT-licensed `drizki/indonesian-badwords` and `dsojevic/profanity-list`
+    (attributed in `THIRD_PARTY_NOTICES.md`), added Unicode `Cf`/control
+    stripping, NFKC+NFD normalization, leetspeak/repeat/spaced-token evasion
+    detection with emergency-safe allowlist, disallowed URL/domain blocking,
+    repeated-char spam guard, and invisible/whitespace-normalized duplicate
+    detection.
+  - `CHT-002`: added `user_profiles.chat_muted_until`, store helpers
+    (`DeleteChatMessage`, `SetUserChatMute`), mute enforcement (403) in
+    `HandleCreateChatMessage`, and admin routes
+    `DELETE /api/v1/admin/chat/messages/{messageID}` and
+    `POST /api/v1/admin/chat/users/{userID}/mute` behind `X-Admin-Key`.
+  - `CHT-003`: added per-IP burst limiter (`10` messages / `10s`) alongside the
+    existing `2s` per-user cooldown and `5m` duplicate brake.
+  - `API-009`: documented chat `400`/`403`/`429` reasons and admin chat routes/
+    schemas in `openapi.yaml`.
+  - `API-010` & `DB-003` (chat leg): enforced `MaxChatBodyLen` in
+    `store.InsertChatMessage` (`ErrChatMessageEmpty`/`ErrChatMessageTooLong`),
+    added Postgres `CHECK` constraint `chat_messages_length_check` and index
+    `idx_chat_messages_sender_created` in migration `000011` (`earthquake_events(status)`
+    index in `DB-003` remains optional).
+- **DEP-001, DEP-005, MQ-007 RESOLVED → commit `ec4f7ea`
+  (`server/Dockerfile`, `deploy/docker-compose.prod.yml`,
+  `server/docker-compose.yml`, `deploy/scripts/init-mqtt-users.sh`), tests:
+  `shellcheck --severity=warning deploy/scripts/*.sh server/scripts/*.sh` clean
+  + YAML parse of both compose files OK, verification: firsthand.** Pinned
+  verified multi-arch (`amd64`/`arm64`) SHA-256 digests on `golang:1.24-alpine`,
+  `distroless/static-debian12:nonroot`, `caddy:2-alpine`, `migrate/migrate:v4.17.0`,
+  `redis:7-alpine`, and `eclipse-mosquitto:2`; removed duplicate `ARG`/`LABEL`
+  block (`DEP-005`); and updated `init-mqtt-users.sh` to instruct Mosquitto
+  container recreation instead of `kill -s HUP` (`MQ-007`). Note: full
+  `docker build` / container smoke execution was not run in this environment
+  (no Docker daemon).
