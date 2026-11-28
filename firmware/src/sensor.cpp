@@ -75,7 +75,7 @@ void initMPU() {
 
     mpu.setClockSource(MPU6050_CLOCK_PLL_ZGYRO);
     mpu.setFullScaleGyroRange(MPU6050_GYRO_FS_500);
-    mpu.setFullScaleAccelRange(MPU6050_ACCEL_FS_4);
+    mpu.setFullScaleAccelRange(MPU6050_ACCEL_FS_2);
     mpu.setDLPFMode(MPU6050_DLPF_BW_10);
     mpu.setRate(99);
 
@@ -83,9 +83,9 @@ void initMPU() {
     devStatus = mpu.dmpInitialize();
 
     if (devStatus == 0) {
-        // Re-apply accel full-scale range, 10 Hz DLPF, and sample rate after
-        // dmpInitialize() so DMP defaults cannot silently override FS_4 / BW_10.
-        mpu.setFullScaleAccelRange(MPU6050_ACCEL_FS_4);
+        // Re-apply accel full-scale range (FS_2 matches DMP's hardcoded 16384 LSB/g
+        // gravity subtraction in dmpGetLinearAccel), 10 Hz DLPF, and sample rate.
+        mpu.setFullScaleAccelRange(MPU6050_ACCEL_FS_2);
         mpu.setDLPFMode(MPU6050_DLPF_BW_10);
         mpu.setRate(99);
 

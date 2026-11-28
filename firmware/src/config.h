@@ -111,7 +111,7 @@
 #define MAX_EVENT_DURATION_MS    60000             // Maximum event duration cap (ms)
 #define EVENT_COOLDOWN_PERIOD_MS 60000             // Minimum gap between reported events (ms)
 #define LTA_WARMUP_TIME_MS       45000             // Boot time before detection activates (ms)
-#define DATA_RATIO               (980.665f / 8192.0f) // 1g = 980.665 gal; ±4g -> 8192 LSB/g
+#define DATA_RATIO               (980.665f / 16384.0f) // 1g = 980.665 gal; ±2g -> 16384 LSB/g (matches DMP linear accel)
 
 // ========================================
 // 5. TIMING & STABILITY
