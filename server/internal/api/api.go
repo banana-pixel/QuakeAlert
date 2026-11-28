@@ -49,6 +49,10 @@ const provisionSecretBytes = 32
 // mem-decode request. Mencegah memory-exhaustion dari body tak terbatas.
 const maxRequestBodyBytes = 1 << 20 // 1 MB
 
+// defaultRequestIOTimeout adalah batas timeout per-request HTTP untuk query
+// database/store (ADR-0002 §3: <= 2 detik).
+const defaultRequestIOTimeout = 2 * time.Second
+
 // defaultTokenTTL adalah masa hidup token anonim bila tidak dikonfigurasi.
 // Panjang (30 hari) karena identitas anonim tidak punya alur refresh: klien
 // memanggil /auth/anonymous sekali lalu menyimpan token secara lokal.
@@ -248,6 +252,8 @@ type Server struct {
 	// (PRELIM_TEST_WARNING off / bridge tanpa penadahan): endpoint menjawab
 	// 503 dan tidak pernah mengirim apa pun (lihat SetPrelimTestBench).
 	prelimBench PrelimTestBenchFunc
+
+	ioTimeout time.Duration
 }
 
 // NewServer membuat Server API. TokenTTL yang kosong diisi defaultTokenTTL.
@@ -255,7 +261,23 @@ func NewServer(repo Repo, cipher SecretEncryptor, limiter RateLimiter, mqtt MQTT
 	if auth.TokenTTL <= 0 {
 		auth.TokenTTL = defaultTokenTTL
 	}
-	return &Server{repo: repo, cipher: cipher, limiter: limiter, mqtt: mqtt, auth: auth, log: log}
+	return &Server{
+		repo:      repo,
+		cipher:    cipher,
+		limiter:   limiter,
+		mqtt:      mqtt,
+		auth:      auth,
+		log:       log,
+		ioTimeout: defaultRequestIOTimeout,
+	}
+}
+
+// SetIOTimeout mengatur batas timeout request HTTP untuk query store (SRV-004).
+// Nilai <= 0 diabaikan agar batas aman bawaan tetap berlaku.
+func (s *Server) SetIOTimeout(d time.Duration) {
+	if d > 0 {
+		s.ioTimeout = d
+	}
 }
 
 // EvidenceInvalidator mencabut seluruh bukti satu node dari event yang masih

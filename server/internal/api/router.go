@@ -30,6 +30,7 @@ func (s *Server) Router(wsHandler http.HandlerFunc, log *slog.Logger) http.Handl
 	r.Use(middleware.RequestID)
 	r.Use(middleware.RealIP)
 	r.Use(middleware.Recoverer)
+	r.Use(RequestTimeoutMiddleware(s.ioTimeout))
 
 	// Health check publik (untuk load balancer / k8s probe). Status code adalah
 	// kontrak pertama (200/503); body JSON membedakan "mati" dari "terbatas"

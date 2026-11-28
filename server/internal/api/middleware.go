@@ -81,3 +81,26 @@ func OptionalAuthMiddleware(secret []byte, log *slog.Logger) func(http.Handler) 
 		})
 	}
 }
+
+// RequestTimeoutMiddleware membungkus r.Context() dengan deadline terikat
+// (ADR-0002 §3 / SRV-004) agar query Postgres/Redis pada handler HTTP tidak
+// menahan slot pool tanpa batas. Koneksi panjang WebSocket (/ws atau Upgrade)
+// dan /healthz (yang memakai batas probe 500 ms sendiri) dikecualikan.
+func RequestTimeoutMiddleware(timeout time.Duration) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		if timeout <= 0 {
+			return next
+		}
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/ws" ||
+				r.URL.Path == "/healthz" ||
+				strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
+				next.ServeHTTP(w, r)
+				return
+			}
+			ctx, cancel := context.WithTimeout(r.Context(), timeout)
+			defer cancel()
+			next.ServeHTTP(w, r.WithContext(ctx))
+		})
+	}
+}

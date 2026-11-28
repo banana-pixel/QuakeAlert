@@ -29,13 +29,6 @@ func isUniqueViolation(err error) bool {
 	return errors.As(err, &pgErr) && pgErr.Code == pgUniqueViolation
 }
 
-// Pool config sesuai .clinerules/10 #1.
-const (
-	maxConns        = 8
-	minConns        = 2
-	maxConnIdleTime = 5 * time.Minute
-)
-
 // Store membungkus pool koneksi pgx.
 type Store struct {
 	pool *pgxpool.Pool
@@ -43,13 +36,10 @@ type Store struct {
 
 // New membuat pool pgx tervalidasi dari DATABASE_URL.
 func New(ctx context.Context, databaseURL string) (*Store, error) {
-	cfg, err := pgxpool.ParseConfig(databaseURL)
+	cfg, err := buildPoolConfig(databaseURL)
 	if err != nil {
-		return nil, fmt.Errorf("parse database url: %w", err)
+		return nil, err
 	}
-	cfg.MaxConns = maxConns
-	cfg.MinConns = minConns
-	cfg.MaxConnIdleTime = maxConnIdleTime
 
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
