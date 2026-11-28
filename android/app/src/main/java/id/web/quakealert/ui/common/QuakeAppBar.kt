@@ -9,9 +9,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -94,10 +98,16 @@ fun QuakeAppBar(
             lineHeight = 26.sp
         )
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.height(IntrinsicSize.Max),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             if (onUpdatesClicked != null) {
                 UpdatesIconButton(
                     onClick = onUpdatesClicked,
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .aspectRatio(1f, matchHeightConstraintsFirst = true),
                     contentDescription = if (lang == DisplayLanguage.ID) {
                         "Buka pembaruan"
                     } else {
@@ -108,7 +118,11 @@ fun QuakeAppBar(
                 // cluster reads at the same rhythm as the filter row below it.
                 Spacer(Modifier.width(Dimens.FilterRowGap))
             }
-            ServerHealthBadge(health = health, lang = lang)
+            ServerHealthBadge(
+                health = health,
+                modifier = Modifier.fillMaxHeight(),
+                lang = lang
+            )
         }
     }
 }

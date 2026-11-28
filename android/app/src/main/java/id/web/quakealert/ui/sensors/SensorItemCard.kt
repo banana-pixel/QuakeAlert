@@ -217,7 +217,8 @@ private fun DetailsColumn(
             overflow = TextOverflow.Ellipsis
         )
 
-        // Row 1: status pill + Last Ping, wrapping cleanly when Admin Node badge is present.
+        // Status, optional Admin Node badge, telemetry metrics, and Last Ping
+        // (placed last as the longest pill) wrap cleanly across rows.
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(Dimens.SensorChipRowGap),
             verticalArrangement = Arrangement.spacedBy(Dimens.SensorDetailsGap)
@@ -231,22 +232,15 @@ private fun DetailsColumn(
                 SensorStatus.OFFLINE -> Triple(statusOffline(lang), StatusOfflineFill, StatusOfflineDot)
             }
             QuakePill(text = label, fill = fill, dotColor = dot)
-            // Operator designation (D-036): beside status and ping, never in
+            // Operator designation (D-036): beside status and telemetry, never in
             // place of them — it says who the operator trusts, not how the
             // node is doing.
             if (item.isAdminNode) {
                 QuakePill(text = adminNodeBadge)
             }
-            QuakePill(text = item.telemetry.lastPing)
-        }
-
-        // Row 2: RSSI + Latency, wrapping cleanly on narrow screens / large font scales.
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(Dimens.SensorChipRowGap),
-            verticalArrangement = Arrangement.spacedBy(Dimens.SensorDetailsGap)
-        ) {
             QuakePill(text = item.telemetry.rssi)
             QuakePill(text = item.telemetry.latency)
+            QuakePill(text = item.telemetry.lastPing)
         }
     }
 }
