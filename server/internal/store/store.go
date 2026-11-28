@@ -342,11 +342,11 @@ func (s *Store) CreateNode(ctx context.Context, n *NewNode) error {
 	const q = `
 		INSERT INTO iot_nodes (
 			station_id, sensor_model, location_name, location,
-			secret_key_enc, secret_key_nonce
+			secret_key_enc, secret_key_nonce, last_heartbeat
 		) VALUES (
 			$1, $2, $3,
 			ST_SetSRID(ST_MakePoint($4, $5), 4326)::geography,
-			$6, $7
+			$6, $7, NULL
 		)`
 	_, err := s.pool.Exec(ctx, q,
 		n.StationID, n.SensorModel, n.LocationName,
@@ -440,7 +440,7 @@ func (s *Store) PurgeAbandonedPendingNodes(ctx context.Context, olderThan time.D
 		DELETE FROM iot_nodes
 		WHERE verified = FALSE
 		  AND created_at < NOW() - $1::interval
-		  AND last_heartbeat < created_at + interval '90 seconds'`
+		  AND (last_heartbeat IS NULL OR last_heartbeat < created_at + interval '90 seconds')`
 	tag, err := s.pool.Exec(ctx, q, olderThan.String())
 	if err != nil {
 		return 0, fmt.Errorf("purge abandoned pending nodes: %w", err)
@@ -502,9 +502,10 @@ func (s *Store) ListSensorsWithin(ctx context.Context, lat, lon float64, rangeKm
 		       ST_X(location::geometry) AS lon,
 		       is_active, verified, last_rssi, last_latency_ms,
 		       is_admin_node,
-		       EXTRACT(EPOCH FROM (NOW() - last_heartbeat))::bigint AS secs_since_ping
+		       COALESCE(EXTRACT(EPOCH FROM (NOW() - last_heartbeat))::bigint, 999999999) AS secs_since_ping
 		FROM iot_nodes
-		WHERE ST_DWithin(location, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography, $3)
+		WHERE (verified = TRUE OR last_heartbeat IS NOT NULL)
+		  AND ST_DWithin(location, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography, $3)
 		ORDER BY location <-> ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography`
 	rows, err := s.pool.Query(ctx, q, lat, lon, float64(rangeKm)*1000.0)
 	if err != nil {
