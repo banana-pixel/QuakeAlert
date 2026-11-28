@@ -91,6 +91,9 @@ func TestTrustedLocalUses20KmRadius(t *testing.T) {
 	if len(rows) != 1 || rows[0].Audience != ledger.AudienceTokensRadiusLocal {
 		t.Fatalf("audience = %v, mau [TOKENS_RADIUS_20KM]", w.audiences())
 	}
+	if rows[0].Status != "ADVISORY" {
+		t.Fatalf("status = %q, mau ADVISORY untuk trusted-local UNCONFIRMED", rows[0].Status)
+	}
 }
 
 // INVARIAN: single-node SEVERE pada jalur lokal TIDAK PERNAH menyentuh

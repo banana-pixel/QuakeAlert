@@ -39,6 +39,8 @@ func newWarnRig(t *testing.T) *warnRig {
 	b := NewBridge(&lockedSink{})
 	b.SetAdminNodeHook(&fakeAdminSource{state: adminEligibleState(), ok: true}, local)
 	b.SetPrelimWarningSink(ps)
+	b.SetAdminPrelimEdgeAcknowledger(h.trk)
+	b.SetAdminEdgeAcknowledger(h.trk)
 	h.trk.SetEmitter(b)
 	h.node(adminTestStation, -6.87, 107.54)
 	return &warnRig{sink: b.sink.(*lockedSink), local: local, ps: ps, h: h}
@@ -136,11 +138,12 @@ func TestPrelimWarningRaisesOnCreatedTransition(t *testing.T) {
 		t.Fatalf("frame lokal bocor: %d", got)
 	}
 
-	// Tepi-PRELIM D-043 tidak menyala dari pembuatan: transisi tidak
-	// memenuhi syarat tepi (trans == nil) — flag tepi WAJIB tetap mati.
+	// Tepi-PRELIM D-043 tidak memancarkan advisory tambahan setelah pembuatan:
+	// transisi sudah membawa advisory, dan acknowledgment Bridge mengonsumsi
+	// hak tepat-sekali setelah gate warning lolos.
 	ev := r.h.only()
-	if ev.adminPrelimEdgeFired {
-		t.Fatal("tepi D-043 menyala dari jalur pembuatan (harus tetap mati)")
+	if !ev.adminPrelimEdgeFired {
+		t.Fatal("tepi D-043 belum diakui setelah pengangkatan pembuatan yang eligible")
 	}
 }
 

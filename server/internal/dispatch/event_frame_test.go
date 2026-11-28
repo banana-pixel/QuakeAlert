@@ -69,6 +69,9 @@ func TestDispatchEventFrameWithoutPushBroadcastsOnly(t *testing.T) {
 	if row.Audience != ledger.AudienceNone {
 		t.Errorf("audience = %q, mau %q", row.Audience, ledger.AudienceNone)
 	}
+	if row.Status != "ADVISORY" {
+		t.Errorf("status = %q, mau ADVISORY untuk UNCONFIRMED", row.Status)
+	}
 	// FCM ADA tapi sengaja tidak dipakai: nol yang teramati, bukan NULL.
 	if row.FCMAttempted == nil || *row.FCMAttempted != 0 {
 		t.Errorf("fcm_attempted = %v, mau 0", row.FCMAttempted)
@@ -128,6 +131,9 @@ func TestDispatchEventFrameWithPushSendsFCM(t *testing.T) {
 	if row.Audience != ledger.AudienceTokensRadius {
 		t.Errorf("audience = %q, mau %q", row.Audience, ledger.AudienceTokensRadius)
 	}
+	if row.Status != "CONFIRMED" {
+		t.Errorf("status = %q, mau CONFIRMED untuk event_state CONFIRMED", row.Status)
+	}
 	if row.EventState == nil || *row.EventState != "CONFIRMED" {
 		t.Errorf("event_state = %v, mau CONFIRMED", row.EventState)
 	}
@@ -152,6 +158,47 @@ func TestPhase2EmissionRowLeavesEventStateNull(t *testing.T) {
 	row := w.snapshot()[0]
 	if row.EventState != nil || row.EventRevision != nil {
 		t.Errorf("event_state/event_revision = %v/%v, mau NULL keduanya", row.EventState, row.EventRevision)
+	}
+}
+
+// Status ledger mengikuti state yang DIUMUMKAN, bukan alert_type saja. Baris
+// UNCONFIRMED tidak boleh menjadi CONFIRMED; frame terminal tetap memakai
+// status lifecycle lama dan membawa RESOLVED/CANCELLED di event_state.
+func TestDispatchEventFrameLedgerStatusMatchesAnnouncedState(t *testing.T) {
+	cases := []struct {
+		name       string
+		alertType  string
+		eventState string
+		wantStatus string
+	}{
+		{"unconfirmed type alert", TypeAlert, "UNCONFIRMED", "ADVISORY"},
+		{"confirmed type alert", TypeAlert, "CONFIRMED", "CONFIRMED"},
+		{"resolved", TypeResolved, "RESOLVED", "CONFIRMED"},
+		{"cancelled", TypeResolved, "CANCELLED", "CONFIRMED"},
+		{"legacy type alert without state", TypeAlert, "", "CONFIRMED"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			d, w, c := eventFrameFixture(t, nil, nil)
+			d.DispatchEventFrame(t.Context(), frame(tc.alertType, tc.eventState, 1), false)
+			readMessage(t, c.send)
+
+			if !waitFor(func() bool { return len(w.snapshot()) == 1 }) {
+				t.Fatal("timeout menunggu baris emisi")
+			}
+			row := w.snapshot()[0]
+			if row.Status != tc.wantStatus {
+				t.Fatalf("status = %q, mau %q untuk %s/%s",
+					row.Status, tc.wantStatus, tc.alertType, tc.eventState)
+			}
+			if tc.eventState == "" {
+				if row.EventState != nil {
+					t.Errorf("event_state = %q, mau NULL untuk frame tanpa state", *row.EventState)
+				}
+			} else if row.EventState == nil || *row.EventState != tc.eventState {
+				t.Errorf("event_state = %v, mau %q", row.EventState, tc.eventState)
+			}
+		})
 	}
 }
 

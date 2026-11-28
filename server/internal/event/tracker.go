@@ -196,21 +196,28 @@ func (t *Tracker) SetLedger(p persister) {
 //
 // Bentuknya mengikuti §6.2 tepat: pencarian lokasi di LUAR kunci, seluruh
 // keputusan di DALAM kunci tanpa satu pun I/O, emisi di luar kunci lagi.
+//
+// Trigger yang datang lewat verifier sudah membawa koordinat otoritatif dari
+// baris iot_nodes yang sama dengan secret (LocationKnown=true), jadi tidak ada
+// query lokasi kedua di sini. Pemanggil non-trigger tetap memakai fallback
+// GetNodeLocation seperti sebelumnya.
 func (t *Tracker) Ingest(ctx context.Context, in Input) {
 	if in.NodeID == "" {
 		return
 	}
 
-	// Gagal tertutup, seperti consensus.Engine hari ini: node tanpa koordinat
-	// tidak dapat menyumbang ke geometri apa pun, jadi ia bukan observasi yang
-	// dapat dipakai — bukan observasi yang dipaksa masuk dengan lokasi nol.
-	nl, err := t.loc.GetNodeLocation(ctx, in.NodeID)
-	if err != nil {
-		t.log.Warn("event: lokasi node tak ditemukan, observasi diabaikan",
-			"node_id", in.NodeID, "err", err)
-		return
+	if !in.LocationKnown {
+		// Gagal tertutup, seperti consensus.Engine hari ini: node tanpa koordinat
+		// tidak dapat menyumbang ke geometri apa pun, jadi ia bukan observasi yang
+		// dapat dipakai — bukan observasi yang dipaksa masuk dengan lokasi nol.
+		nl, err := t.loc.GetNodeLocation(ctx, in.NodeID)
+		if err != nil {
+			t.log.Warn("event: lokasi node tak ditemukan, observasi diabaikan",
+				"node_id", in.NodeID, "err", err)
+			return
+		}
+		in.Lat, in.Lon, in.LocationName = nl.Lat, nl.Lon, nl.LocationName
 	}
-	in.Lat, in.Lon, in.LocationName = nl.Lat, nl.Lon, nl.LocationName
 
 	t.mu.Lock()
 	transitions := t.ingestLocked(in)
@@ -389,6 +396,39 @@ func isDetectionDecision(to State) bool {
 	return to == StateUnconfirmed || to == StateConfirmed
 }
 
+// MarkAdminEdgeFired mengakuikan satu tepi-FINAL Admin yang telah lolos gate
+// trusted-local. Sama seperti PRELIM, kandidat tidak mengonsumsi flag sebelum
+// kelayakan; FINAL pertama yang ineligible tidak mematikan FINAL berikutnya.
+func (t *Tracker) MarkAdminEdgeFired(eventID string, revision int) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	e, ok := t.events[eventID]
+	if !ok || e.State != StateUnconfirmed || e.Revision != revision || e.adminEdgeFired {
+		return false
+	}
+	e.adminEdgeFired = true
+	return true
+}
+
+// MarkAdminPrelimEdgeFired mengakuikan satu tepi-PRELIM Admin yang telah lolos
+// gate warning. Bridge memanggilnya setelah kelayakan dinilai, sehingga
+// observasi pertama yang tidak layak tidak menghabiskan kesempatan episode.
+//
+// Pengakuan hanya berlaku bila event masih ada, masih UNCONFIRMED, dan masih
+// berada pada revision snapshot yang dinilai. Bila event sudah CONFIRMED,
+// terminal, direkonsiliasi, atau sudah maju revision, callback menjawab false
+// dan Bridge tidak menerbitkan advisory stale.
+func (t *Tracker) MarkAdminPrelimEdgeFired(eventID string, revision int) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	e, ok := t.events[eventID]
+	if !ok || e.State != StateUnconfirmed || e.Revision != revision || e.adminPrelimEdgeFired {
+		return false
+	}
+	e.adminPrelimEdgeFired = true
+	return true
+}
+
 // Keempat callback ledger.EventPersistObserver. Counter-nya dimiliki Tracker
 // karena §15.5 mendaftarkannya bersama counter event lain, sedangkan
 // kegagalannya terjadi di goroutine drain — jadi ia dilaporkan kembali ke sini
@@ -440,9 +480,6 @@ func (t *Tracker) ingestLocked(in Input) []Snapshot {
 	}
 
 	var out []Snapshot
-	// wasPrelim dicatat di cabang event-lama di bawah dan dibaca setelah
-	// transisi: dideklarasikan di sini agar cakupannya mencakup keduanya.
-	wasPrelim := false
 	if e == nil {
 		created, forced := t.newEventLocked(in, now)
 		out = append(out, forced...)
@@ -451,31 +488,22 @@ func (t *Tracker) ingestLocked(in Input) []Snapshot {
 			t.counters.reonsetSplits++
 		}
 	} else {
-		// Tepi FINAL (D-037, pengecualian eksplisit D-003): catat apakah
-		// kontributor ini sudah FINAL sebelum absorb. Absen dihitung sebagai
-		// non-FINAL — kontribusi FINAL pertama (mis. PRELIM-nya hilang di
-		// QoS0) sama sahnya dengan flip PRELIM->FINAL. Tepi diserahkan
-		// tepat-sekali per event (adminEdgeFired): flip berikutnya — dari
-		// kontributor mana pun — bukan kejadian baru.
-		wasFinal := false
-		if c, ok := e.Contributors[in.NodeID]; ok {
-			wasFinal = c.Phase == PhaseFinal
-		}
-		// Tepi-PRELIM Admin (keputusan D-043): catat apakah kontributor ini
-		// sudah PRELIM sebelum absorb, dengan aturan kehadiran yang sama
-		// seperti wasFinal di atas. Penandanya dipakai setelah transisi di
-		// bawah supaya tepi tidak menduplikasi advisory transisi.
-		if c, ok := e.Contributors[in.NodeID]; ok {
-			wasPrelim = c.Phase == PhasePrelim
-		}
+		// Tepi FINAL (D-037, pengecualian eksplisit D-003): hanya kontribusi
+		// Admin yang boleh menjadi kandidat. FINAL Regular tetap bukti biasa,
+		// tetapi tidak boleh menghabiskan hak Admin.
+		// Tepi-PRELIM Admin (keputusan D-043): PRELIM yang sudah ada tetap
+		// boleh mengirim kandidat pembaruan; Bridge yang memutuskan kelayakan
+		// dan mengakui tepat-sekali setelah gate lolos.
 		t.upsertContributorLocked(e, in)
 		// BUKAN transisi: state, revision, dan event_state_log tidak
 		// tersentuh di sini. Snapshot hanya parsel bukti terkini untuk
 		// evaluasi async di luar kunci; kelayakan (designation, heartbeat)
 		// tetap diputuskan di sana, bukan di sini.
-		if !wasFinal && e.State == StateUnconfirmed {
-			if c, ok := e.Contributors[in.NodeID]; ok && c.Phase == PhaseFinal && !e.adminEdgeFired {
-				e.adminEdgeFired = true
+		if !e.adminEdgeFired && in.IsAdminNode && e.State == StateUnconfirmed {
+			if c, ok := e.Contributors[in.NodeID]; ok && c.Phase == PhaseFinal {
+				// Kandidat, bukan konsumsi: Bridge mengakui setelah gate FINAL
+				// yang sebenarnya lolos. FINAL berulang yang lebih tinggi tetap
+				// dapat dicoba selama belum ada acknowledgment.
 				t.localPending = append(t.localPending, e.snapshot(e.State, ""))
 			}
 		}
@@ -489,15 +517,13 @@ func (t *Tracker) ingestLocked(in Input) []Snapshot {
 		out = append(out, *s)
 		trans = s
 	}
-	// Tepi-PRELIM Admin (keputusan D-043): PRELIM pertama milik Admin Node
-	// selagi event UNCONFIRMED — dan HANYA bila masukan ini tidak
-	// menghasilkan advisory sendiri (len(out)==0 mencakup transisi paksa
-	// jalur-pembuatan: advisory transisi sudah membawa kabar itu; tepi di
-	// sini akan menduplikasinya). Tepat-sekali per event
-	// (adminPrelimEdgeFired); BUKAN transisi, sama seperti tepi-FINAL.
+	// Tepi-PRELIM Admin (keputusan D-043): kandidat dikirim ke evaluator
+	// setiap kali Admin PRELIM belum pernah dicatat sebagai tepi. `wasPrelim`
+	// tidak lagi memblokir pembaruan: episode yang PRELIM pertamanya tidak
+	// lolos gate warning harus tetap dapat mencoba PRELIM berikutnya. Flag
+	// `adminPrelimEdgeFired` hanya diakui Bridge setelah gate lolos.
 	if trans == nil && len(out) == 0 && e.State == StateUnconfirmed && !e.adminPrelimEdgeFired &&
-		in.IsAdminNode && in.Phase == PhasePrelim && !wasPrelim {
-		e.adminPrelimEdgeFired = true
+		in.IsAdminNode && in.Phase == PhasePrelim {
 		t.prelimPending = append(t.prelimPending, e.snapshot(e.State, ""))
 	}
 	// Snapshot pra-wujud S4 (pemilik menyetujui): masukan PRELIM Admin yang
@@ -512,7 +538,7 @@ func (t *Tracker) ingestLocked(in Input) []Snapshot {
 	// yang sudah diangkat, dan bayangan S1 dilindungi LoadOrStore per
 	// event_id. Hisab lengkap: replay obs_seq sama menempel (bukan
 	// pembuatan) — bukan transisi; PRELIM berulang dalam jendela korelasi
-	// diblok wasPrelim; PRELIM >20 s MEMBELAH event baru
+	// menjadi kandidat sampai gate lolos; PRELIM >20 s MEMBELAH event baru
 	// (isSecondEpisodeLocked) dengan spend yang terpisah.
 	if trans != nil && trans.To == StateUnconfirmed && in.IsAdminNode && in.Phase == PhasePrelim {
 		t.prelimCreatedPending = append(t.prelimCreatedPending, *trans)

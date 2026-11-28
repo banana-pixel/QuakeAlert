@@ -41,6 +41,7 @@ func newEdgeRig(t *testing.T, state AdminNodeState, ok bool) *edgeRig {
 	src := &fakeAdminSource{state: state, ok: ok}
 	b := NewBridge(sink)
 	b.SetAdminNodeHook(src, local)
+	b.SetAdminEdgeAcknowledger(h.trk)
 	h.trk.SetEmitter(b)
 	h.node(adminTestStation, -6.87, 107.54)
 	return &edgeRig{sink: sink, local: local, src: src, h: h}
@@ -58,8 +59,8 @@ const edgeOnset = int64(1_700_000_100_000)
 // diproses sinkron oleh Tracker. Emisi lokalnya async: pemanggil menunggu
 // lewat waitForLocal atau tidur singkat untuk kasus nihil.
 func (r *edgeRig) ingestPrelimFinal(pgaPrelim, pgaFinal float64) {
-	r.h.ingest(v2(adminTestStation, pgaPrelim, edgeOnset, PhasePrelim, 700))
-	r.h.ingest(v2(adminTestStation, pgaFinal, edgeOnset, PhaseFinal, 700))
+	r.h.ingest(v2admin(adminTestStation, pgaPrelim, edgeOnset, PhasePrelim, 700))
+	r.h.ingest(v2admin(adminTestStation, pgaFinal, edgeOnset, PhaseFinal, 700))
 }
 
 // countSinkType menghitung frame normal per tipe pada sink Bridge. recSink
@@ -127,7 +128,7 @@ func TestAdminEdge_PrelimFinalEmitsExactlyOne(t *testing.T) {
 func TestAdminEdge_PrelimOnlyEmitsNone(t *testing.T) {
 	r := eligibleEdgeRig(t)
 
-	r.h.ingest(v2(adminTestStation, 60, edgeOnset, PhasePrelim, 700))
+	r.h.ingest(v2admin(adminTestStation, 60, edgeOnset, PhasePrelim, 700))
 
 	if got := countSinkType(r.sink, dispatch.TypeAdvisory); got != 1 {
 		t.Fatalf("frame UNCONFIRMED normal = %d, mau 1", got)
@@ -148,8 +149,8 @@ func TestAdminEdge_DuplicateFinalEmitsOnce(t *testing.T) {
 
 	// Duplikat dan retry (seq sama, PGA sama/lebih tinggi): fase sudah FINAL,
 	// jadi bukan tepi — tidak ada emisi kedua.
-	r.h.ingest(v2(adminTestStation, 150, edgeOnset, PhaseFinal, 700))
-	r.h.ingest(v2(adminTestStation, 180, edgeOnset, PhaseFinal, 700))
+	r.h.ingest(v2admin(adminTestStation, 150, edgeOnset, PhaseFinal, 700))
+	r.h.ingest(v2admin(adminTestStation, 180, edgeOnset, PhaseFinal, 700))
 	time.Sleep(50 * time.Millisecond)
 	if got := r.local.count(); got != 1 {
 		t.Fatalf("frame lokal = %d, mau tetap 1", got)
@@ -199,8 +200,8 @@ func TestAdminEdge_ConfirmedRegression(t *testing.T) {
 	h.nodeAt("NODE-B", -6.87, 107.54, 6, 90)
 	h.nodeAt("NODE-C", -6.87, 107.54, 1, 0)
 
-	h.ingest(v2(adminTestStation, 60, edgeOnset, PhasePrelim, 700))
-	h.ingest(v2(adminTestStation, 300, edgeOnset, PhaseFinal, 700))
+	h.ingest(v2admin(adminTestStation, 60, edgeOnset, PhasePrelim, 700))
+	h.ingest(v2admin(adminTestStation, 300, edgeOnset, PhaseFinal, 700))
 	waitForLocal(t, r.local, 1)
 
 	h.ingest(v2("NODE-B", 300, edgeOnset+1000, PhaseFinal, 701))
@@ -223,7 +224,7 @@ func TestAdminEdge_ConfirmedRegression(t *testing.T) {
 func TestAdminEdge_ResolvedGainsNothing(t *testing.T) {
 	r := eligibleEdgeRig(t)
 
-	r.h.ingest(v2(adminTestStation, 60, edgeOnset, PhasePrelim, 700))
+	r.h.ingest(v2admin(adminTestStation, 60, edgeOnset, PhasePrelim, 700))
 	if got := countSinkType(r.sink, dispatch.TypeAdvisory); got != 1 {
 		t.Fatalf("frame UNCONFIRMED = %d, mau 1", got)
 	}
@@ -252,14 +253,15 @@ func TestAdminEdge_ConcurrentFinalAbsorbsOnce(t *testing.T) {
 	}}
 	sink := &recSink{}
 	local := &fakeLocalSink{}
+	trk := NewTracker(loc, defaultOptions(), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	b := NewBridge(sink)
 	b.SetAdminNodeHook(&fakeAdminSource{state: adminEligibleState(), ok: true}, local)
-	trk := NewTracker(loc, defaultOptions(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	b.SetAdminEdgeAcknowledger(trk)
 	trk.SetEmitter(b)
 	ingest := func(in Input) {
 		trk.Ingest(context.Background(), in)
 	}
-	ingest(v2(adminTestStation, 60, edgeOnset, PhasePrelim, 700))
+	ingest(v2admin(adminTestStation, 60, edgeOnset, PhasePrelim, 700))
 
 	// 8 absorb FINAL konkuren atas kontributor yang sama: flip fase hanya
 	// terjadi sekali karena upsert berjalan di bawah t.mu. -race membuktikan
@@ -270,7 +272,7 @@ func TestAdminEdge_ConcurrentFinalAbsorbsOnce(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			ingest(v2(adminTestStation, 150, edgeOnset, PhaseFinal, 700))
+			ingest(v2admin(adminTestStation, 150, edgeOnset, PhaseFinal, 700))
 		}()
 	}
 	wg.Wait()
@@ -305,6 +307,10 @@ func TestReplayAdminEdge_PrelimFinalRowsYieldOneLocalFrame(t *testing.T) {
 		if err != nil {
 			t.Fatalf("replayInputFrom: %v", err)
 		}
+		// Baris ledger tidak membawa lencana admin; uji ini memasang badge
+		// operator yang sama seperti verifier produksi. Replay() di bawah tetap
+		// tanpa designasi dan karena itu tetap tuli.
+		in.IsAdminNode = true
 		r.h.ingest(in)
 	}
 	waitForLocal(t, r.local, 1)

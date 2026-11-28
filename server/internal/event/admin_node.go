@@ -244,6 +244,13 @@ func (b *Bridge) emitTrustedLocal(ctx context.Context, s Snapshot) {
 		if !ok {
 			return
 		}
+		// Keep acknowledgment + dispatch atomic relative to terminal/confirmed
+		// reconciliation for this event. The gate is per-event, not global.
+		release := b.lockLocalDispatch(s.EventID)
+		defer release()
+		if b.adminEdgeAck != nil && !b.adminEdgeAck.MarkAdminEdgeFired(s.EventID, s.Revision) {
+			return // duplicate/stale edge; event moved on or already acknowledged
+		}
 		// D-040: catat SEBELUM dispatch. Begitu event dinyatakan layak (di atas)
 		// ia PASTI membangunkan audiens lokal, jadi transisi terminalnya berutang
 		// all-clear walau pencarian token di bawah menemukan nol. Idempotent:
@@ -252,6 +259,21 @@ func (b *Bridge) emitTrustedLocal(ctx context.Context, s Snapshot) {
 		b.localAlarmed.Store(s.EventID, struct{}{})
 		sink.DispatchTrustedLocalEventFrame(tctx, msg)
 	}()
+}
+
+// claimAdminPrelimEdge mengonsumsi flag tepat-sekali Tracker hanya setelah
+// gate warning yang sebenarnya (shadowPrelimVerdict) lolos. Ineligible
+// observation tidak mengakui apa pun, sehingga PRELIM berikutnya masih dapat
+// dicoba. Tanpa acknowledger (uji/replay lama), perilaku emisi tetap berjalan.
+func (b *Bridge) claimAdminPrelimEdge(state AdminNodeState, s Snapshot) bool {
+	would, _ := shadowPrelimVerdict(state, s)
+	if !would {
+		return true
+	}
+	if b.prelimEdgeAck == nil {
+		return true
+	}
+	return b.prelimEdgeAck.MarkAdminPrelimEdgeFired(s.EventID, s.Revision)
 }
 
 // emitTrustedPrelim mengevaluasi kelayakan advisory tepi-PRELIM Admin untuk
@@ -285,12 +307,16 @@ func (b *Bridge) emitTrustedPrelim(ctx context.Context, s Snapshot) {
 		// Bayangan tepi-PRELIM (S1, hanya-catat): evaluasi BAYANGAN alarm di
 		// tepi PRELIM pada state yang SAMA — nol I/O tambahan, nol sink,
 		// TIDAK mengubah evaluasi advisory di bawah. Lihat prelim_shadow.go.
+		// Logging tetap dilakukan saat gate menolak (mis. unverified).
 		b.prelimShadow.observePrelim(state, s)
-		// Peringatan pra-wujud UJI (S4, pemilik menyetujui): pengangkatan hanya
-		// ketika gate bayangan layak; topik uji drill + is_test; Android dan
-		// jalur FINAL sama sekali tidak sentuh. Lihat prelim_warning.go.
-		b.prelimWarning.observePrelim(state, s)
 		if d := EvaluateAdminNodePrelim(state, s); !d.Eligible {
+			// Existing D-043 warning behavior for a late PRELIM whose
+			// contribution has already advanced to FINAL: the advisory edge is
+			// not eligible, but the warning gate may still be. Do not
+			// acknowledge or dispatch the advisory.
+			if would, _ := shadowPrelimVerdict(state, s); would {
+				b.prelimWarning.observePrelim(state, s)
+			}
 			return
 		}
 		msg, push, ok := FrameFor(s)
@@ -303,6 +329,15 @@ func (b *Bridge) emitTrustedPrelim(ctx context.Context, s Snapshot) {
 		if b.sink == nil {
 			return
 		}
+		// Acknowledge only after the outgoing advisory frame and sink are
+		// validated. A failed acknowledgment must not consume the PRELIM edge.
+		if !b.claimAdminPrelimEdge(state, s) {
+			return
+		}
+		// Peringatan pra-wujud UJI (S4, pemilik menyetujui): pengangkatan hanya
+		// ketika gate bayangan layak; topik uji drill + is_test; Android dan
+		// jalur FINAL sama sekali tidak sentuh. Lihat prelim_warning.go.
+		b.prelimWarning.observePrelim(state, s)
 		b.sink.DispatchEventFrame(tctx, msg, push)
 	}()
 }
@@ -338,6 +373,26 @@ func (b *Bridge) emitPrelimCreated(ctx context.Context, s Snapshot) {
 		if c == nil || c.Phase != PhasePrelim {
 			return
 		}
+		// This path only observes the UNCONFIRMED creation transition; its
+		// advisory is dispatched by EmitTransition. Validate that corresponding
+		// dispatch precondition before acknowledging, and check the result.
+		if b.sink == nil {
+			return
+		}
+		msg, push, ok := FrameFor(s)
+		if !ok || push || msg.Type != dispatch.TypeAdvisory {
+			return
+		}
+		// This path only observes the UNCONFIRMED creation transition; its
+		// normal advisory is dispatched by EmitTransition. The PRELIM edge is
+		// consumed only when the warning path itself is active and about to
+		// dispatch; otherwise leave it retryable.
+		if would, _ := shadowPrelimVerdict(state, s); would &&
+			b.prelimWarning != nil && b.prelimWarning.enabled() {
+			if !b.claimAdminPrelimEdge(state, s) {
+				return
+			}
+		}
 		// Bayangan S1 (hanya-catat): dengan jalur pembuatan hari ini, inilah
 		// titik PERTAMA yang tercatat untuk KAPANYA event. Lihat prelim_shadow.go.
 		b.prelimShadow.observePrelim(state, s)
@@ -361,6 +416,11 @@ func (b *Bridge) emitPrelimCreated(ctx context.Context, s Snapshot) {
 // jadi jejaknya cukup dilupakan. Aditif dan gagal-aman: tanpa alarm lokal
 // sebelumnya, LoadAndDelete mengembalikan false dan fungsi tidak berbuat apa pun.
 func (b *Bridge) reconcileTrustedLocalAllClear(ctx context.Context, s Snapshot) {
+	// Serialize with any in-flight trusted-local dispatch for this event. The
+	// normal CONFIRMED/terminal frame already passed the same gate, so a late
+	// UNCONFIRMED local frame cannot be followed by this all-clear.
+	release := b.lockLocalDispatch(s.EventID)
+	defer release()
 	switch s.To {
 	case StateConfirmed:
 		b.localAlarmed.Delete(s.EventID)

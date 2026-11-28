@@ -58,8 +58,8 @@ func TestObservationFromV1UsesPublishBound(t *testing.T) {
 	if in.PublishTS != tr.TS || in.PGA != tr.PGA || in.DurMs != tr.DurMs || in.NodeID != tr.NodeID {
 		t.Errorf("field yang diteruskan apa adanya berubah: %+v", in)
 	}
-	if in.Lat != 0 || in.Lon != 0 || in.LocationName != "" {
-		t.Error("ObservationFrom tidak boleh mengarang lokasi; itu tugas GetNodeLocation di Tracker")
+	if in.LocationKnown || in.Lat != 0 || in.Lon != 0 || in.LocationName != "" {
+		t.Error("ObservationFrom tidak boleh mengarang lokasi tanpa metadata verifier; Tracker memakai fallback")
 	}
 }
 

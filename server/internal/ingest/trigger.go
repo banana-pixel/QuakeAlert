@@ -54,6 +54,16 @@ type Trigger struct {
 	// tanpa query tambahan. Kanonik HMAC memakai argumen eksplisit
 	// (canonicalFor) sehingga field ini tidak pernah ikut ditandatangani.
 	IsAdminNode bool `json:"-"`
+
+	// NodeLat/NodeLon/NodeLocationName/NodeLocationKnown BUKAN bagian wire.
+	// Verifier mengisinya dari baris iot_nodes yang sama dengan secret, setelah
+	// HMAC dan anti-replay lolos. Tracker memakai lokasi ini sebagai koordinat
+	// otoritatif tanpa query GetNodeLocation kedua. Known=false berarti tidak
+	// ada metadata verifier, sehingga tracker memakai fallback lama.
+	NodeLat           float64 `json:"-"`
+	NodeLon           float64 `json:"-"`
+	NodeLocationName  string  `json:"-"`
+	NodeLocationKnown bool    `json:"-"`
 }
 
 // IsV2 melaporkan apakah payload ini protokol v2. Deteksi versi adalah

@@ -164,6 +164,8 @@ func run(log *slog.Logger) error {
 		// sumber), dan emisi normal di atas tidak berubah karenanya.
 		bridge = event.NewBridge(dispatcher)
 		bridge.SetAdminNodeHook(adminNodeSource(st, log), dispatcher)
+		bridge.SetAdminPrelimEdgeAcknowledger(tracker)
+		bridge.SetAdminEdgeAcknowledger(tracker)
 		// Peringatan pra-wujud UJI (S4, otorisasi pemilik): hanya tersambang
 		// bila PRELIM_TEST_WARNING=test. Tetap terputus (nil) secara default — jalur
 		// FINAL produksi tetap apa adanya (lihat event/prelim_warning.go).
@@ -196,6 +198,15 @@ func run(log *slog.Logger) error {
 				bridge.SetPrelimWarningSink(dispatcher)
 				log.Warn("prelim test warning AKTIF (hanya-uji; topik test_alerts; validity placeholder DPE-6 90s)")
 			}
+		}
+		// Peringatan pra-wujud PRODUKSI (D-044): hanya tersambung bila flag
+		// menyala DAN validity eksplisit sudah disetujui (config fail-closed
+		// mematikan kombinasi tak sah). Default OFF; pemasangan ditolak bila
+		// jalur uji sudah aktif.
+		if cfg.PrelimEarlyWarningBroadcast {
+			bridge.SetPrelimWarningProdSink(dispatcher, cfg.PrelimEarlyWarningValidity.Milliseconds())
+			log.Warn("prelim early warning PRODUKSI AKTIF (token 20 km; non-uji; non-trusted_local; D-044)",
+				"validity_ms", cfg.PrelimEarlyWarningValidity.Milliseconds())
 		}
 		tracker.SetEmitter(bridge)
 

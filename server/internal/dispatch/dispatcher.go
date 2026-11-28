@@ -395,7 +395,7 @@ func (d *Dispatcher) recordEmission(msg *AlertMessage, audience string, decidedA
 
 	e := &ledger.Emission{
 		AlertType:   msg.Type,
-		Status:      emissionStatus(msg.Type),
+		Status:      emissionStatus(msg),
 		NodeCount:   msg.NodeCount,
 		CentroidLat: &msg.CentroidLat,
 		CentroidLon: &msg.CentroidLon,
@@ -440,14 +440,36 @@ func (d *Dispatcher) recordEmission(msg *AlertMessage, audience string, decidedA
 	d.ledger.RecordEmission(e)
 }
 
-// emissionStatus memetakan tipe payload ke status sebagaimana diemisikan.
-// EVENT_RESOLVED hanya pernah menyusul event CONFIRMED: hanya CONFIRMED yang
-// dipersistensi, dan hanya event yang dipersistensi yang punya timer resolusi.
-func emissionStatus(alertType string) string {
-	if alertType == TypeAdvisory {
+// emissionStatus memetakan frame yang benar-benar diemisikan ke status ledger.
+//
+// `alert_type` saja tidak cukup sejak frame Fase 3 membawa `event_state`:
+// trusted-local dan production-PRELIM sama-sama memakai EARTHQUAKE_ALERT walau
+// mengumumkan UNCONFIRMED. Mencatatnya sebagai CONFIRMED membuat ledger
+// mengklaim konfirmasi yang tidak pernah dikirim ke siapa pun. Status yang
+// tersedia tetap kosakata lama — ADVISORY adalah status non-confirmed yang sudah
+// dipakai untuk EARTHQUAKE_ADVISORY — sehingga tidak ada nilai baru, migrasi,
+// atau perubahan kontrak.
+//
+// String kosong adalah jalur Fase 2: frame itu memang tidak mengumumkan state,
+// dan alert_type-nya tetap berarti CONFIRMED seperti sebelumnya. EVENT_RESOLVED
+// juga tetap CONFIRMED untuk kompatibilitas: state terminal dibedakan oleh
+// event_state (RESOLVED/CANCELLED), bukan oleh status.
+func emissionStatus(msg *AlertMessage) string {
+	switch msg.Type {
+	case TypeAdvisory:
 		return string(consensus.StatusAdvisory)
+	case TypeAlert:
+		// Hanya klaim CONFIRMED eksplisit yang boleh menjadi CONFIRMED. Missing
+		// state tetap kompatibel dengan Fase 2; UNCONFIRMED dan state lain yang
+		// tidak menyatakan konfirmasi tidak boleh dipromosikan oleh alert_type.
+		if msg.EventState == "" || msg.EventState == string(consensus.StatusConfirmed) {
+			return string(consensus.StatusConfirmed)
+		}
+		return string(consensus.StatusAdvisory)
+	default:
+		// EVENT_RESOLVED dan tipe lama lain: perilaku lama dipertahankan.
+		return string(consensus.StatusConfirmed)
 	}
-	return string(consensus.StatusConfirmed)
 }
 
 // nearbyTokens mengembalikan token dalam AlertRadiusKm dari centroid, atau

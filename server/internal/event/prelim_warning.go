@@ -29,6 +29,20 @@ import (
 //   - Validity DPE-6 placeholder 90 s (basis "DPE-6-PLACEHOLDER-90S") —
 //     eksplisit hanya uji, diganti angka ukur setelah data produksi ada.
 //
+// Jalur PRODUKSI (D-044, lihat docs/DECISIONS.md) memakai state penadahan yang
+// SAMA (tepat-sekali/spend-once/timer di bawah), dengan tiga perbedaan yang
+// seluruhnya disengaja dan saling-mengecualikan dengan mode uji:
+//
+//   - Sink: DispatchPrelimEarlyWarningFrame — WebSocket + token 20 km saja,
+//     TIDAK PERNAH GeoTopic/nasional, TIDAK PERNAH is_test, TIDAK PERNAH
+//     trusted_local (semantik alarm otoritas D-036 tidak diperluas).
+//   - Validity: WAJIB dari konfigurasi eksplisit (DPE-6 masih BLOCKED; tidak
+//     ada angka baku yang boleh menyala diam-diam). Konfigurasi tak sah =
+//     jalur produksi MATI (fail-closed).
+//   - Gerbang fase: hanya kontribusi berfase PRELIM; PRELIM yang menempel
+//     setelah FINAL kontributor yang sama tidak pernah menjadi pengangkatan
+//     produksi (perilaku uji D-043 lama tidak diubah).
+//
 // Kedisiplinan penarikan (kondisi pemilik: TIDAK BOLEH men-clear peringatan
 // yang lebih baru):
 //
@@ -66,11 +80,28 @@ type PrelimTestWarningSink interface {
 	BroadcastProvisionalTestFrame(ctx context.Context, msg *dispatch.AlertMessage)
 }
 
+// PrelimEarlyWarningSink adalah satu-satunya jalan keluar PRODUKSI peringatan
+// pra-wujud (D-044): frame non-uji, token-only 20 km, tanpa fallback GeoTopic
+// dalam keadaan apa pun. Implementasi: *dispatch.Dispatcher.
+//
+// Sink ini TERPISAH dari PrelimTestWarningSink supaya jalur produksi tidak
+// dapat lahir dari kesalahan pemasangan mode uji, dan sebaliknya: pemasangan
+// keduanya ditolak (satu episode = satu pengangkatan, satu audiens).
+type PrelimEarlyWarningSink interface {
+	DispatchPrelimEarlyWarningFrame(ctx context.Context, msg *dispatch.AlertMessage)
+}
+
 // prelimWarning adalah state penadah per peringatan pra-wujud. Nilai nol
 // (tidak pernah diatur) = tidak aktif sama sekali.
 type prelimWarning struct {
 	sink PrelimTestWarningSink
 	log  *slog.Logger
+
+	// prodSink adalah jalur produksi (D-044). Saling-mengecualikan dengan
+	// sink uji: keduanya terpasang berarti notifikasi ganda ke audiens yang
+	// mungkin beririsan, jadi pemasangan kedua ditolak (lihat emit.go).
+	prodSink       PrelimEarlyWarningSink
+	prodValidityMs int64
 
 	// validityMs menentukan masa berlaku timer penarik terakhir. Default
 	// DPE-6 placeholder; disuntik di uji agar timer tidak harus 90 s.
@@ -86,9 +117,13 @@ type prelimWarning struct {
 	pending map[string]*prelimPending // event_id -> pengangkatan yang masih menunggu outcome
 }
 
-// raiseValidity adalah masa berlaku efektif untuk pengangkatan berikutnya:
-// nilai nol terdegradasi ke placeholder DPE-6, bukan "tanpa validity".
+// raiseValidity adalah masa berlaku efektif untuk pengangkatan berikutnya.
+// Jalur produksi WAJIB memakai nilai konfigurasi eksplisit; jalur uji boleh
+// terdegradasi ke placeholder DPE-6, bukan "tanpa validity".
 func (pw *prelimWarning) raiseValidity() int64 {
+	if pw.prodSink != nil {
+		return pw.prodValidityMs
+	}
 	if pw.validityMs > 0 {
 		return pw.validityMs
 	}
@@ -97,16 +132,24 @@ func (pw *prelimWarning) raiseValidity() int64 {
 
 // prelimPending menyimpan SATU pengangkatan yang belum berakhir: frame dasar
 // untuk membangun frame penarikan, revision yang diangkat, dan handle timer.
+//
+// ready ditutup setelah pengiriman frame PENGANGKATAN selesai (atau gagal
+// dikirim). Sebuah outcome yang menang sebelum pengangkatan selesai menunggu
+// channel ini sebelum mengirim penarikan, sehingga urutan di perangkat selalu
+// raise-lalu-withdraw. Channel hanya menyinkronkan event ini; event lain tidak
+// ikut tertahan.
 type prelimPending struct {
-	frame    *dispatch.AlertMessage // frame PENGANGKATAN dasar
+	frame    *dispatch.AlertMessage // frame PENGANGKATAN dasar (uji ATAU produksi)
 	revision int
 	timer    *time.Timer
+	ready    chan struct{}
 }
 
 // enabled menyetujui penadah aktif; receiver nil = tidak aktif (pola nil-safe
-// yang sama dengan hook Admin Node).
+// yang sama dengan hook Admin Node). Salah satu jalur cukup — keduanya tidak
+// pernah terpasang bersamaan.
 func (pw *prelimWarning) enabled() bool {
-	return pw != nil && pw.sink != nil
+	return pw != nil && (pw.sink != nil || pw.prodSink != nil)
 }
 
 // logger memakai logger bawaan bila tidak disuntik (di produksi handler JSON
@@ -131,7 +174,28 @@ func (pw *prelimWarning) warnAttrs() []any {
 	if pw != nil && pw.targetPseudonym != "" {
 		return []any{"test_warning", true, "target_pseudonym", pw.targetPseudonym}
 	}
+	if pw != nil && pw.prodSink != nil {
+		return []any{"prelim_early_warning", true, "path", "production_tokens_20km"}
+	}
 	return prelimTestWarningAttrs()
+}
+
+// kind memilih prefiks log yang jujur tentang jalur mana yang berbicara.
+func (pw *prelimWarning) kind() string {
+	if pw != nil && pw.prodSink != nil {
+		return "prelim early warning"
+	}
+	return "prelim test warning"
+}
+
+// validityAttrs melaporkan masa berlaku yang BENAR-BENAR dipakai pengangkatan
+// berikutnya. Jalur produksi tidak pernah mengaku memakai placeholder DPE-6 dan
+// jalur uji tidak pernah mengaku memakai nilai yang disetujui.
+func (pw *prelimWarning) validityAttrs() []any {
+	if pw != nil && pw.prodSink != nil {
+		return []any{"validity_ms", pw.prodValidityMs, "validity_basis", "CONFIGURED-PRODUCTION"}
+	}
+	return []any{"validity_ms", pw.raiseValidity(), "validity_basis", "DPE-6-PLACEHOLDER-90S"}
 }
 
 // prelimTestFrame membangun frame peringatan pra-wujud: bentuk persis
@@ -160,14 +224,41 @@ func prelimTestFrame(s Snapshot) *dispatch.AlertMessage {
 	}
 }
 
-// prelimTestWithdrawFrame membangun frame PENARIKAN dari frame dasar
-// pengangkatan: EventState selalu dari vocab enum kontrak FCM
-// {"UNCONFIRMED","CONFIRMED","RESOLVED","CANCELLED"} — penarikan uji memakai
-// "CANCELLED" (kontrak FCM: "termasuk penarikan (event_state=CANCELLED)");
-// terminal nyata membawa nilai terminalnya sendiri. Revision memakai revision
-// PENGANGKATAN, sehingga salinan penarikan yang terduplikasi sampai ke
-// perangkat tidak pernah menjadi "berita" lebih baru.
-func prelimTestWithdrawFrame(base *dispatch.AlertMessage, state string) *dispatch.AlertMessage {
+// prelimProductionFrame membangun frame peringatan pra-wujud PRODUKSI (D-044):
+// bentuk yang sama dengan frame uji KECUALI is_test=false (build rilis tidak
+// menjatuhkannya), trusted_local=false (semantik alarm otoritas D-036 TIDAK
+// diperluas — klien memakai jalur peringatan biasa), dan validity dari
+// konfigurasi eksplisit yang sudah disetujui (DPE-6).
+func prelimProductionFrame(s Snapshot, validityMs int64) *dispatch.AlertMessage {
+	return &dispatch.AlertMessage{
+		Type:                 dispatch.TypeAlert,
+		EventID:              s.EventID,
+		MMI:                  s.MMIScale,
+		IntensityLabel:       s.IntensityLabel,
+		PGAGal:               s.PeakPGA,
+		CentroidLat:          s.CentroidLat,
+		CentroidLon:          s.CentroidLon,
+		LocationName:         s.LocationName,
+		Timestamp:            s.DecidedAt,
+		NodeCount:            s.NodeCount,
+		EventState:           string(s.To),
+		EventRevision:        s.Revision,
+		OriginTS:             s.OriginTS,
+		OriginTSSource:       s.OriginTSSource,
+		IndependentCellCount: s.IndependentCells,
+		// IsTest dan TrustedLocal sengaja nol (false) — lihat komentar di atas.
+		ValidityMs: validityMs,
+	}
+}
+
+// prelimWithdrawFrame membangun frame PENARIKAN dari frame dasar pengangkatan
+// (uji maupun produksi): EventState selalu dari vocab enum kontrak FCM
+// {"UNCONFIRMED","CONFIRMED","RESOLVED","CANCELLED"} — penarikan tanpa outcome
+// nyata memakai "CANCELLED" (kontrak FCM: "termasuk penarikan
+// (event_state=CANCELLED)"); terminal nyata membawa nilai terminalnya sendiri.
+// Revision memakai revision PENGANGKATAN, sehingga salinan penarikan yang
+// terduplikasi sampai ke perangkat tidak pernah menjadi "berita" lebih baru.
+func prelimWithdrawFrame(base *dispatch.AlertMessage, state string) *dispatch.AlertMessage {
 	out := *base
 	out.Type = dispatch.TypeResolved
 	out.EventState = state
@@ -175,12 +266,47 @@ func prelimTestWithdrawFrame(base *dispatch.AlertMessage, state string) *dispatc
 	return &out
 }
 
+// raiseFrameFor membangun frame pengangkatan UNTUK JALUR YANG TERPASANG. Jalur
+// produksi menambahkan gerbang fase D-044: hanya kontribusi berfase PRELIM yang
+// boleh diangkat — PRELIM yang menempel setelah FINAL kontributor yang sama
+// tidak pernah menjadi pengangkatan produksi. Jalur uji mempertahankan perilaku
+// D-043 yang sudah ada (tanpa gerbang tambahan).
+func (pw *prelimWarning) raiseFrameFor(state AdminNodeState, s Snapshot) (*dispatch.AlertMessage, bool) {
+	if pw.prodSink != nil {
+		if pw.prodValidityMs <= 0 {
+			return nil, false // fail-closed: tanpa validity disetujui, tanpa frame
+		}
+		c := adminContribution(state.StationID, s.Evidence.Contributors)
+		if c == nil || c.Phase != PhasePrelim {
+			return nil, false
+		}
+		return prelimProductionFrame(s, pw.prodValidityMs), true
+	}
+	if pw.sink != nil {
+		return prelimTestFrame(s), true
+	}
+	return nil, false
+}
+
 // send menyalurkan frame ke penadah dengan deadline sendiri — pengiriman yang
-// gagal tidak pernah melumpuhkan penarik pukul.
+// gagal tidak pernah melumpuhkan penarik pukul. Rute ditentukan oleh penanda
+// frame: frame is_test hanya boleh menyentuh topik uji, frame produksi hanya
+// boleh menyentuh jalur token 20 km.
 func (pw *prelimWarning) send(msg *dispatch.AlertMessage) {
+	if msg == nil {
+		return
+	}
 	tctx, cancel := context.WithTimeout(context.Background(), prelimWarningSendTimeout)
 	defer cancel()
-	pw.sink.BroadcastProvisionalTestFrame(tctx, msg)
+	if msg.IsTest {
+		if pw.sink != nil {
+			pw.sink.BroadcastProvisionalTestFrame(tctx, msg)
+		}
+		return
+	}
+	if pw.prodSink != nil {
+		pw.prodSink.DispatchPrelimEarlyWarningFrame(tctx, msg)
+	}
 }
 
 // observePrelim menilai pengangkatan pada tepi PRELIM (dipanggil dari
@@ -198,27 +324,41 @@ func (pw *prelimWarning) observePrelim(state AdminNodeState, s Snapshot) (bool, 
 	}
 	would, reason := shadowPrelimVerdict(state, s)
 	if !would {
-		pw.logger().Info("prelim test warning: tidak diangkat",
+		pw.logger().Info(pw.kind()+": tidak diangkat",
 			append(pw.warnAttrs(), "event_id", s.EventID, "reason", reason)...)
 		return false, reason
 	}
-	frame := prelimTestFrame(s)
+	frame, ok := pw.raiseFrameFor(state, s)
+	if !ok {
+		pw.logger().Info(pw.kind()+": tidak diangkat (gerbang jalur aktif)",
+			append(pw.warnAttrs(), "event_id", s.EventID, "reason", ReasonAdminNodeNotPrelim)...)
+		return false, ReasonAdminNodeNotPrelim
+	}
 	pw.mu.Lock()
 	if _, exists := pw.pending[s.EventID]; exists {
 		pw.mu.Unlock()
 		return true, reason // tepat-sekali: episode ini sudah diangkat
 	}
-	entry := &prelimPending{frame: frame, revision: s.Revision}
+	entry := &prelimPending{
+		frame:    frame,
+		revision: s.Revision,
+		ready:    make(chan struct{}),
+	}
 	pw.pending[s.EventID] = entry
 	entry.timer = time.AfterFunc(time.Duration(pw.raiseValidity())*time.Millisecond, func() {
 		pw.expire(s.EventID)
 	})
 	pw.mu.Unlock()
-	pw.send(frame)
-	pw.logger().Info("prelim test warning: diangkat",
-		append(pw.warnAttrs(),
-			"event_id", s.EventID, "revision", s.Revision, "reason", reason,
-			"validity_ms", prelimTestWarningValidityMs, "validity_basis", "DPE-6-PLACEHOLDER-90S")...)
+	// Tutup ready apa pun hasil send (termasuk deadline/timeout), sehingga
+	// outcome yang menunggu tidak pernah terkunci selamanya.
+	func() {
+		defer close(entry.ready)
+		pw.send(frame)
+	}()
+	attrs := append(pw.warnAttrs(),
+		"event_id", s.EventID, "revision", s.Revision, "reason", reason)
+	attrs = append(attrs, pw.validityAttrs()...)
+	pw.logger().Info(pw.kind()+": diangkat", attrs...)
 	return true, reason
 }
 
@@ -237,8 +377,22 @@ func (pw *prelimWarning) observeFinalEval(state AdminNodeState, s Snapshot) {
 	if !ok {
 		return // tidak ada pengangkatan menunggu / episode tidak pernah diangkat
 	}
+	// Goroutine ini milik episode yang sama; tunggu raise agar upgrade/penarikan
+	// tidak mengalahkan pengangkatan yang sedang dikirim.
+	pw.waitRaise(entry)
 	d := EvaluateAdminNodeEligibility(state, s)
 	if d.Eligible {
+		if !entry.frame.IsTest {
+			// Jalur PRODUKSI tidak mengirim salinan upgrade: alarm
+			// trusted_local yang sebenarnya (20 km, frame berikutnya dari
+			// emitTrustedLocal) sudah menaikkan peringatan ini ke otoritas
+			// FINAL pada revision yang lebih tinggi. Mengirim salinan
+			// pra-wujud kedua hanya menggandakan sirene.
+			pw.logger().Info("prelim early warning: diserap FINAL layak (alarm trusted_local nyata menyusul)",
+				append(pw.warnAttrs(), "event_id", s.EventID, "reason", d.Reason,
+					"revision", s.Revision)...)
+			return
+		}
 		// UPGRADE (absorbsi): salinan frame FINAL ke audiens uji dengan
 		// revision FINAL — dedup perangkat menganggap ini "berita" (revision
 		// lebih tinggi) sehingga notifikasi pengangkatan menegaskan FINAL.
@@ -249,10 +403,11 @@ func (pw *prelimWarning) observeFinalEval(state AdminNodeState, s Snapshot) {
 				"revision", s.Revision)...)
 		return
 	}
-	// WITHDRAWAL: relaksasi tidak lagi berlaku — all-clear ke audiens uji.
-	withdrawn := prelimTestWithdrawFrame(entry.frame, "CANCELLED")
+	// WITHDRAWAL: relaksasi tidak lagi berlaku — all-clear ke audiens jalur
+	// aktif (uji atau produksi).
+	withdrawn := prelimWithdrawFrame(entry.frame, "CANCELLED")
 	pw.send(withdrawn)
-	pw.logger().Info("prelim test warning: ditarik pada re-evaluasi FINAL",
+	pw.logger().Info(pw.kind()+": ditarik pada re-evaluasi FINAL",
 		append(pw.warnAttrs(), "event_id", s.EventID, "reason", d.Reason,
 			"event_state", "CANCELLED", "revision", entry.revision)...)
 }
@@ -268,17 +423,22 @@ func (pw *prelimWarning) observeTerminal(s Snapshot) {
 	switch s.To {
 	case StateConfirmed:
 		if entry, ok := pw.spend(s.EventID); ok {
-			pw.logger().Info("prelim test warning: absorb CONFIRMED (BISU, tanpa frame dari kami)",
+			pw.logger().Info(pw.kind()+": absorb CONFIRMED (BISU, tanpa frame dari kami)",
 				append(pw.warnAttrs(), "event_id", s.EventID,
 					"event_state", string(s.To), "revision", entry.revision)...)
 		}
 	case StateResolved, StateCancelled:
 		if entry, ok := pw.spend(s.EventID); ok {
-			withdrawn := prelimTestWithdrawFrame(entry.frame, string(s.To))
-			pw.send(withdrawn)
-			pw.logger().Info("prelim test warning: penarikan akhir event",
-				append(pw.warnAttrs(), "event_id", s.EventID,
-					"event_state", string(s.To), "revision", entry.revision)...)
+			// Jangan menahan pipeline event: tunggu raise di goroutine episode
+			// ini, lalu kirim penarikan. Urutan tetap raise-lalu-withdraw.
+			go func() {
+				pw.waitRaise(entry)
+				withdrawn := prelimWithdrawFrame(entry.frame, string(s.To))
+				pw.send(withdrawn)
+				pw.logger().Info(pw.kind()+": penarikan akhir event",
+					append(pw.warnAttrs(), "event_id", s.EventID,
+						"event_state", string(s.To), "revision", entry.revision)...)
+			}()
 		}
 	}
 }
@@ -291,17 +451,23 @@ func (pw *prelimWarning) expire(eventID string) {
 	if !ok {
 		return // outcome nyata sudah menang / episode tidak pernah diangkat
 	}
-	withdrawn := prelimTestWithdrawFrame(entry.frame, "CANCELLED")
+	withdrawn := prelimWithdrawFrame(entry.frame, "CANCELLED")
+	// Timer goroutine milik episode ini; tunggu raise agar urutan tetap benar.
+	pw.waitRaise(entry)
 	pw.send(withdrawn)
-	pw.logger().Info("prelim test warning: kedaluwarsa placeholder",
-		append(pw.warnAttrs(), "event_id", eventID, "event_state", "CANCELLED",
-			"revision", entry.revision, "validity_ms", prelimTestWarningValidityMs,
-			"validity_basis", "DPE-6-PLACEHOLDER-90S")...)
+	attrs := append(pw.warnAttrs(), "event_id", eventID, "event_state", "CANCELLED",
+		"revision", entry.revision)
+	attrs = append(attrs, pw.validityAttrs()...)
+	pw.logger().Info(pw.kind()+": kedaluwarsa", attrs...)
 }
 
 // spend menghabiskan SATU pengangkatan yang menunggu tepat-sekali di bawah
 // mutex, membatalkan timer-nya, dan mengembalikan entrinya; ok=false berarti
 // tidak ada yang perlu dihabiskan (belum diangkat / sudah dipakai).
+//
+// Ia TIDAK menunggu `entry.ready`. Pemanggil yang mengirim penarikan harus
+// menunggu channel itu dulu; pemanggil yang tidak mengirim frame dapat langsung
+// kembali sehingga event lain tidak ikut tertahan.
 func (pw *prelimWarning) spend(eventID string) (*prelimPending, bool) {
 	pw.mu.Lock()
 	entry, ok := pw.pending[eventID]
@@ -316,4 +482,12 @@ func (pw *prelimWarning) spend(eventID string) (*prelimPending, bool) {
 		timer.Stop()
 	}
 	return entry, true
+}
+
+// waitRaise menunggu pengiriman pengangkatan selesai. Ini hanya boleh dipakai
+// di goroutine milik episode yang sama; tidak pernah memegang mutex global.
+func (pw *prelimWarning) waitRaise(entry *prelimPending) {
+	if entry != nil && entry.ready != nil {
+		<-entry.ready
+	}
 }

@@ -123,6 +123,78 @@ func (d *Dispatcher) DispatchTrustedLocalEventFrame(ctx context.Context, msg *Al
 	})
 }
 
+// DispatchPrelimEarlyWarningFrame adalah jalur emisi PRODUKSI peringatan
+// pra-wujud Admin Node (D-044): satu frame non-uji disiarkan ke WebSocket,
+// lalu dikirim FCM hanya ke token dalam TrustedLocalRadiusKm. TIDAK PERNAH
+// GeoTopic/nasional, dalam keadaan apa pun — guard satu-node tidak disentuh
+// dan tidak dapat dilewati dari sini.
+//
+// Pagar struktural (fail-closed di setiap awal):
+//   - is_test=true ditolak: build rilis menjatuhkannya, jadi frame uji tidak
+//     boleh menyentuh audiens produksi.
+//   - trusted_local=true ditolak: jalur ini memakai semantik peringatan biasa
+//     (D-044); alarm otoritas D-036 memiliki pengirimnya sendiri.
+//   - validity_ms <= 0 ditolak: DPE-6 belum disetujui; tidak ada validity
+//     bawaan yang boleh menyala diam-diam.
+//   - TypeAlert hanya untuk event_state UNCONFIRMED — jalur pra-wujud tidak
+//     pernah mengumumkan CONFIRMED.
+func (d *Dispatcher) DispatchPrelimEarlyWarningFrame(ctx context.Context, msg *AlertMessage) {
+	if msg == nil {
+		return
+	}
+	if msg.IsTest || msg.TrustedLocal || msg.ValidityMs <= 0 {
+		d.log.Warn("prelim early warning ditolak: penanda/validity tidak sah",
+			"event_id", msg.EventID, "is_test", msg.IsTest,
+			"trusted_local", msg.TrustedLocal, "validity_ms", msg.ValidityMs)
+		return
+	}
+	switch msg.Type {
+	case TypeAlert:
+		if msg.EventState != "UNCONFIRMED" {
+			d.log.Warn("prelim early warning ditolak: state pengangkatan bukan UNCONFIRMED",
+				"event_id", msg.EventID, "event_state", msg.EventState)
+			return
+		}
+	case TypeResolved:
+		// Penarikan mengikuti frame pengangkatan pada revision yang sama.
+	default:
+		d.log.Warn("prelim early warning ditolak: tipe frame tidak dikenal",
+			"event_id", msg.EventID, "type", msg.Type)
+		return
+	}
+
+	// Audit outcome pola D-019: event_id + outcome saja, tanpa koordinat.
+	d.log.Info("prelim early warning emitted",
+		"event_id", msg.EventID, "type", msg.Type, "outcome", "ADMIN_PRELIM_ELIGIBLE")
+	decidedAt := time.Now().UnixMilli()
+
+	// WebSocket lebih dulu, seperti setiap frame: klien foreground menerima
+	// peringatan lewat kanal yang sama. Catatan: hub bersifat global, jadi
+	// gerbang jarak klien tetap milik perangkat (D-044 mencatat selisih
+	// radius WS 200 km vs audiens FCM 20 km).
+	wsCount := d.hub.Broadcast(msg)
+
+	if d.fcm == nil {
+		d.recordEmission(msg, ledger.AudienceNone, decidedAt, delivery{wsClients: wsCount})
+		return
+	}
+	data := BuildAlertData(msg)
+	tokens := d.trustedLocalTokens(ctx, msg)
+	if len(tokens) == 0 {
+		d.log.Info("prelim early warning tanpa audiens: tanpa token dalam 20 km, FCM tidak dikirim",
+			"event_id", msg.EventID, "type", msg.Type, "nodes", msg.NodeCount)
+		d.recordEmission(msg, ledger.AudienceNone, decidedAt, delivery{
+			wsClients: wsCount, fcmConfigured: true,
+		})
+		return
+	}
+	attempted, succeeded := d.sendToTokens(ctx, tokens, data, msg, TrustedLocalRadiusKm)
+	d.recordEmission(msg, ledger.AudienceTokensRadiusLocal, decidedAt, delivery{
+		wsClients: wsCount, fcmAttempted: attempted, fcmSucceeded: succeeded,
+		fcmConfigured: true,
+	})
+}
+
 // trustedLocalTokens mengembalikan token dalam TrustedLocalRadiusKm dari
 // centroid, atau nil bila store tidak mendukung pencarian / query gagal.
 // Kegagalan di sini bukan kegagalan dispatch: pemanggil mencatat AudienceNone

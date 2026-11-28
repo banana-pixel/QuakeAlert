@@ -252,6 +252,17 @@ func (v *Verifier) verify(ctx context.Context, t *Trigger, nowMs int64) error {
 		return ErrReplay
 	}
 
+	// 8. Tempelkan koordinat otoritatif dari baris iot_nodes yang SAMA dengan
+	// secret, tetapi HANYA setelah seluruh gerbang lolos. Trigger yang ditolak
+	// tidak pernah membawa lokasi, sehingga tracker tidak dapat memakai lokasi
+	// dari observasi yang gagal autentikasi/anti-replay. Satu baris, satu query.
+	if node.Location != nil {
+		t.NodeLat = node.Location.Lat
+		t.NodeLon = node.Location.Lon
+		t.NodeLocationName = node.Location.LocationName
+		t.NodeLocationKnown = true
+	}
+
 	return nil
 }
 

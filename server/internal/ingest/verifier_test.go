@@ -21,9 +21,12 @@ type fakeNodeSource struct {
 	node        *store.NodeSecret
 	getErr      error
 	lastSeenHit bool
+	getCalls    int
+	updateCalls int
 }
 
 func (f *fakeNodeSource) GetNodeSecret(_ context.Context, _ string) (*store.NodeSecret, error) {
+	f.getCalls++
 	if f.getErr != nil {
 		return nil, f.getErr
 	}
@@ -32,6 +35,7 @@ func (f *fakeNodeSource) GetNodeSecret(_ context.Context, _ string) (*store.Node
 
 func (f *fakeNodeSource) UpdateLastSeen(_ context.Context, _ string, _ int64) (bool, error) {
 	f.lastSeenHit = true
+	f.updateCalls++
 	return true, nil
 }
 
@@ -62,14 +66,99 @@ func validTrigger(t *testing.T, secret []byte) []byte {
 func TestVerifyTrigger_VerifiedNodePasses(t *testing.T) {
 	src := &fakeNodeSource{node: &store.NodeSecret{
 		StationID: "NODE-0A1B2C3D", IsActive: true, Verified: true,
+		Location: &store.NodeLocation{
+			StationID: "NODE-0A1B2C3D", Lat: -6.9175, Lon: 107.6191, LocationName: "Bandung",
+		},
 	}}
 	v := newTestVerifier(t, src)
 
-	if _, err := v.Verify(context.Background(), validTrigger(t, []byte("test-key"))); err != nil {
+	tr, err := v.Verify(context.Background(), validTrigger(t, []byte("test-key")))
+	if err != nil {
 		t.Fatalf("trigger dari node terverifikasi ditolak: %v", err)
 	}
 	if !src.lastSeenHit {
 		t.Fatal("anti-replay DB seharusnya dijalankan untuk trigger yang sah")
+	}
+	if src.getCalls != 1 {
+		t.Fatalf("GetNodeSecret dipanggil %d kali, mau 1 (secret+lokasi satu query)", src.getCalls)
+	}
+	if src.updateCalls != 1 {
+		t.Fatalf("UpdateLastSeen dipanggil %d kali, mau 1", src.updateCalls)
+	}
+
+	// Lokasi dari baris yang sama menempel hanya pada trigger yang lolos penuh.
+	if !tr.NodeLocationKnown {
+		t.Fatal("lokasi otoritatif tidak ditempelkan pada trigger terverifikasi")
+	}
+	if tr.NodeLat != -6.9175 || tr.NodeLon != 107.6191 || tr.NodeLocationName != "Bandung" {
+		t.Fatalf("lokasi trigger salah: lat=%v lon=%v name=%q",
+			tr.NodeLat, tr.NodeLon, tr.NodeLocationName)
+	}
+}
+
+func TestVerifyTrigger_MissingNodeLocationDefersToFallback(t *testing.T) {
+	src := &fakeNodeSource{node: &store.NodeSecret{
+		StationID: "NODE-0A1B2C3D", IsActive: true, Verified: true,
+		// Location nil: row tanpa koordinat yang dapat dipakai.
+	}}
+	v := newTestVerifier(t, src)
+
+	tr, err := v.Verify(context.Background(), validTrigger(t, []byte("test-key")))
+	if err != nil {
+		t.Fatalf("verifikasi tidak boleh berubah hanya karena lokasi kosong: %v", err)
+	}
+	if tr.NodeLocationKnown {
+		t.Fatal("lokasi kosong tidak boleh ditandai known")
+	}
+	if !src.lastSeenHit {
+		t.Fatal("anti-replay DB tetap dijalankan")
+	}
+}
+
+func TestVerifyTrigger_RejectedFrameDoesNotAttachLocation(t *testing.T) {
+	cases := []struct {
+		name string
+		node *store.NodeSecret
+	}{
+		{
+			name: "inactive",
+			node: &store.NodeSecret{
+				StationID: "NODE-0A1B2C3D", IsActive: false, Verified: true,
+				Location: &store.NodeLocation{StationID: "NODE-0A1B2C3D", Lat: 1, Lon: 2},
+			},
+		},
+		{
+			name: "unverified",
+			node: &store.NodeSecret{
+				StationID: "NODE-0A1B2C3D", IsActive: true, Verified: false,
+				Location: &store.NodeLocation{StationID: "NODE-0A1B2C3D", Lat: 1, Lon: 2},
+			},
+		},
+		{
+			name: "replay",
+			node: &store.NodeSecret{
+				StationID: "NODE-0A1B2C3D", IsActive: true, Verified: true,
+				LastSeenTS: 1_700_000_006_000,
+				Location:   &store.NodeLocation{StationID: "NODE-0A1B2C3D", Lat: 1, Lon: 2},
+			},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			src := &fakeNodeSource{node: tc.node}
+			v := newTestVerifier(t, src)
+
+			tr, err := ParseTrigger(validTrigger(t, []byte("test-key")))
+			if err != nil {
+				t.Fatalf("parse trigger uji: %v", err)
+			}
+			if err := v.VerifyTrigger(context.Background(), tr); err == nil {
+				t.Fatal("trigger seharusnya ditolak")
+			}
+			if tr.NodeLocationKnown {
+				t.Fatal("lokasi dibocorkan ke trigger yang ditolak")
+			}
+		})
 	}
 }
 

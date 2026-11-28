@@ -64,6 +64,21 @@ type Config struct {
 	// dilog maupun masuk konfigurasi.
 	PrelimTestTargetPseudonym string
 
+	// PrelimEarlyWarningBroadcast mengaktifkan jalur PRODUKSI peringatan
+	// pra-wujud Admin Node (D-044; lihat event/prelim_warning.go dan
+	// dispatch.DispatchPrelimEarlyWarningFrame). Default OFF. Menyala hanya
+	// bila PRELIM_EARLY_WARNING_BROADCAST="enabled" DAN validity eksplisit
+	// diisi; keduanya wajib — DPE-6 masih BLOCKED, jadi tidak ada angka baku
+	// yang boleh menyala diam-diam. Jalur ini saling-mengecualikan dengan
+	// PRELIM_TEST_WARNING (satu episode, satu audiens).
+	PrelimEarlyWarningBroadcast bool
+
+	// PrelimEarlyWarningValidity adalah validity_ms yang DISETUJUI untuk
+	// frame pra-wujud produksi. Nol = belum disetujui (fail-closed). Nilai
+	// parser hanya menyalin apa yang eksplisit; ia tidak pernah mengarang
+	// durasi dari placeholder uji 90 s.
+	PrelimEarlyWarningValidity time.Duration
+
 	// FCM (opsional): project ID + path file service account JSON.
 	// Bila keduanya kosong, delivery background dinonaktifkan (hanya WebSocket).
 	FCMProjectID       string
@@ -260,6 +275,38 @@ func Load() (*Config, error) {
 		default:
 			cfg.PrelimTestTargetPseudonym = ps
 		}
+	}
+
+	// Peringatan pra-wujud PRODUKSI (D-044): default OFF dan fail-closed.
+	// Validity WAJIB eksplisit (DPE-6 masih BLOCKED); nilai tak sah mematikan
+	// jalur, bukan menggantinya dengan placeholder uji. Mode uji dan produksi
+	// saling-mengecualikan agar satu episode tidak pernah punya dua audiens.
+	cfg.PrelimEarlyWarningBroadcast = strings.TrimSpace(os.Getenv("PRELIM_EARLY_WARNING_BROADCAST")) == "enabled"
+	if raw := strings.TrimSpace(os.Getenv("PRELIM_EARLY_WARNING_VALIDITY_MS")); raw != "" {
+		validity, perr := time.ParseDuration(raw + "ms")
+		switch {
+		case perr != nil || validity <= 0:
+			cfg.Warnings = append(cfg.Warnings,
+				"PRELIM_EARLY_WARNING_VALIDITY_MS tidak sah: jalur produksi pra-wujud MATI (fail-closed)")
+		case !cfg.PrelimEarlyWarningBroadcast:
+			cfg.Warnings = append(cfg.Warnings,
+				"PRELIM_EARLY_WARNING_VALIDITY_MS diabaikan: PRELIM_EARLY_WARNING_BROADCAST bukan \"enabled\"")
+		default:
+			cfg.PrelimEarlyWarningValidity = validity
+		}
+	}
+	if cfg.PrelimEarlyWarningBroadcast && cfg.PrelimEarlyWarningValidity <= 0 {
+		cfg.Warnings = append(cfg.Warnings,
+			"PRELIM_EARLY_WARNING_BROADCAST tanpa PRELIM_EARLY_WARNING_VALIDITY_MS yang sah: jalur produksi MATI (DPE-6 belum disetujui)")
+		cfg.PrelimEarlyWarningBroadcast = false
+	}
+	if cfg.PrelimEarlyWarningBroadcast && cfg.PrelimTestWarning {
+		cfg.Warnings = append(cfg.Warnings,
+			"PRELIM_EARLY_WARNING_BROADCAST + PRELIM_TEST_WARNING tidak boleh bersamaan: keduanya MATI (hindari notifikasi ganda)")
+		cfg.PrelimEarlyWarningBroadcast = false
+		cfg.PrelimEarlyWarningValidity = 0
+		cfg.PrelimTestWarning = false
+		cfg.PrelimTestTargetPseudonym = ""
 	}
 
 	// Master key wajib untuk verifikasi HMAC (decrypt secret node).

@@ -37,12 +37,15 @@ type Input struct {
 	// tanpa query tambahan.
 	IsAdminNode bool
 
-	// Lat/Lon/LocationName TIDAK diisi ObservationFrom: sumbernya
-	// GetNodeLocation(NodeID), sebuah query yang harus terjadi di Tracker sebelum
-	// lock dan yang gagal-tertutup. Mapper ini sengaja tetap murni.
-	Lat          float64
-	Lon          float64
-	LocationName string
+	// Lat/Lon/LocationName berasal dari dua kemungkinan. Trigger yang lolos
+	// verifier membawa koordinat otoritatif dari baris iot_nodes yang sama
+	// dengan secret (LocationKnown=true), sehingga Tracker tidak perlu query
+	// kedua. Pemanggil non-trigger (replay, uji, harness) meninggalkan
+	// LocationKnown=false dan Tracker memakai fallback GetNodeLocation.
+	LocationKnown bool
+	Lat           float64
+	Lon           float64
+	LocationName  string
 }
 
 // ObservationFrom menormalisasi satu trigger terverifikasi menjadi Input,
@@ -62,6 +65,14 @@ func ObservationFrom(t *ingest.Trigger) Input {
 		PublishTS:   t.TS,
 		Phase:       t.EffectivePhase(),
 		IsAdminNode: t.IsAdminNode,
+
+		// Murni: menyalin metadata yang sudah dibaca verifier dari baris
+		// iot_nodes yang sama. Tanpa metadata itu LocationKnown tetap false dan
+		// Tracker melakukan lookup lama.
+		LocationKnown: t.NodeLocationKnown,
+		Lat:           t.NodeLat,
+		Lon:           t.NodeLon,
+		LocationName:  t.NodeLocationName,
 	}
 
 	if t.IsV2() && t.OnsetTS != nil {

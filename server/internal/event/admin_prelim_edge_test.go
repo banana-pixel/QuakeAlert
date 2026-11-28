@@ -73,6 +73,8 @@ func newPrelimRig(t *testing.T) *prelimRig {
 	local := &fakeLocalSink{}
 	b := NewBridge(sink)
 	b.SetAdminNodeHook(&fakeAdminSource{state: adminEligibleState(), ok: true}, local)
+	b.SetAdminPrelimEdgeAcknowledger(h.trk)
+	b.SetAdminEdgeAcknowledger(h.trk)
 	h.trk.SetEmitter(b)
 	h.node(adminTestStation, -6.87, 107.54)
 	return &prelimRig{sink: sink, local: local, h: h}
@@ -301,9 +303,22 @@ func TestAdminPrelimEdge_EmitsNoTransition(t *testing.T) {
 		if e.Revision != 1 {
 			t.Fatalf("revisi event = %d, mau 1 (tepi bukan transisi)", e.Revision)
 		}
-		if !e.adminPrelimEdgeFired {
-			t.Error("bendera adminPrelimEdgeFired tidak disetel")
+		if e.adminPrelimEdgeFired {
+			t.Error("bendera adminPrelimEdgeFired disetel sebelum acknowledgment Bridge")
 		}
+	}
+
+	// Tanpa Bridge, flag baru boleh dikonsumsi lewat acknowledgment eksplisit
+	// setelah gate warning lolos; ini menjaga retry untuk observasi ineligible.
+	if len(spy.prelimEdges) != 1 {
+		t.Fatalf("prelim edge = %d, mau 1", len(spy.prelimEdges))
+	}
+	edge := spy.prelimEdges[0]
+	if !h.trk.MarkAdminPrelimEdgeFired(edge.EventID, edge.Revision) {
+		t.Fatal("acknowledgment tepi PRELIM ditolak")
+	}
+	if !h.only().adminPrelimEdgeFired {
+		t.Error("bendera adminPrelimEdgeFired tidak disetel setelah acknowledgment")
 	}
 }
 

@@ -62,7 +62,11 @@ func (s *Store) Ping(ctx context.Context) error {
 	return s.pool.Ping(ctx)
 }
 
-// NodeSecret memuat data yang dibutuhkan untuk verifikasi HMAC & anti-replay.
+// NodeSecret memuat data yang dibutuhkan untuk verifikasi HMAC & anti-replay,
+// plus koordinat otoritatif dari baris iot_nodes yang SAMA. Location sengaja
+// dibaca bersama secret: trigger hot path tidak perlu query kedua ke tabel yang
+// sama setelah verifikasi. Nil berarti baris uji/fake tidak menyertakan lokasi;
+// Tracker tetap memiliki fallback GetNodeLocation untuk pemanggil non-trigger.
 type NodeSecret struct {
 	StationID   string
 	SecretEnc   []byte
@@ -77,25 +81,51 @@ type NodeSecret struct {
 	// secret agar jalur ingest dapat mengenali kontribusi Admin Node tanpa
 	// query tambahan — satu baris yang sama, tanpa I/O baru di hot path.
 	IsAdminNode bool
+	// Location adalah koordinat + nama lokasi dari baris yang sama. Skema
+	// iot_nodes menjamin keduanya NOT NULL untuk baris nyata.
+	Location *NodeLocation
 }
 
 var ErrNodeNotFound = errors.New("node tidak ditemukan")
 
-// GetNodeSecret mengambil secret terenkripsi + last_seen_ts untuk sebuah node.
+// GetNodeSecret mengambil secret terenkripsi, last_seen_ts, dan koordinat
+// otoritatif node dalam SATU query. Menggabungkan location ke pembacaan yang
+// sudah dilakukan untuk autentikasi menghapus satu round trip terpisah pada
+// trigger hot path tanpa cache dan tanpa mengubah sumber kebenaran.
 func (s *Store) GetNodeSecret(ctx context.Context, stationID string) (*NodeSecret, error) {
 	const q = `
-		SELECT station_id, secret_key_enc, secret_key_nonce, last_seen_ts, is_active, verified, is_admin_node
+		SELECT station_id, secret_key_enc, secret_key_nonce, last_seen_ts, is_active, verified, is_admin_node,
+		       ST_Y(location::geometry) AS lat,
+		       ST_X(location::geometry) AS lon,
+		       location_name
 		FROM iot_nodes
 		WHERE station_id = $1`
 	row := s.pool.QueryRow(ctx, q, stationID)
 
 	var n NodeSecret
-	err := row.Scan(&n.StationID, &n.SecretEnc, &n.SecretNonce, &n.LastSeenTS, &n.IsActive, &n.Verified, &n.IsAdminNode)
+	var lat, lon *float64
+	var locationName *string
+	err := row.Scan(
+		&n.StationID, &n.SecretEnc, &n.SecretNonce, &n.LastSeenTS, &n.IsActive, &n.Verified, &n.IsAdminNode,
+		&lat, &lon, &locationName,
+	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNodeNotFound
 	}
 	if err != nil {
 		return nil, fmt.Errorf("scan node secret: %w", err)
+	}
+	// Skema nyata menjamin location/location_name NOT NULL. Pointer di sini
+	// menjaga perilaku lama bila baris rusak: Location nil, verifier tidak
+	// menempelkan koordinat, dan Tracker memakai fallback GetNodeLocation yang
+	// tetap gagal-tertutup — bukan menerima (0,0) sebagai koordinat sah.
+	if lat != nil && lon != nil && locationName != nil {
+		n.Location = &NodeLocation{
+			StationID:    n.StationID,
+			Lat:          *lat,
+			Lon:          *lon,
+			LocationName: *locationName,
+		}
 	}
 	return &n, nil
 }

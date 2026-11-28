@@ -40,11 +40,56 @@ type Bridge struct {
 	// prelim_shadow.go): peta event_id would-dispatch plus logger opsional.
 	// Nilai nol siap pakai; tidak menyentuh localAlarmed maupun sink mana pun.
 	prelimShadow prelimShadow
-	// prelimWarning adalah penadah peringatan pra-wujud mode UJI (otorisasi
-	// pemilik S4 — lihat prelim_warning.go): topik uji drill + is_test saja,
-	// dipasang lewat SetPrelimWarningSink. Nilai nol berarti tidak aktif sama
-	// sekali: seluruh hook nil-safe dan tidak menyentuh jalur alarm FINAL.
+	// prelimWarning adalah penadah peringatan pra-wujud (lihat
+	// prelim_warning.go): mode UJI (topik drill + is_test, S4) dipasang lewat
+	// SetPrelimWarningSink, atau jalur PRODUKSI (token 20 km, non-uji, D-044)
+	// lewat SetPrelimWarningProdSink — saling-mengecualikan. Nilai nol berarti
+	// tidak aktif sama sekali: seluruh hook nil-safe dan tidak menyentuh jalur
+	// alarm FINAL.
 	prelimWarning *prelimWarning
+	// prelimEdgeAck mengakui tepi-PRELIM Admin yang benar-benar lolos gate
+	// warning. Tanpa acknowledgment ini, Tracker tidak mengonsumsi flag
+	// tepat-sekali; observasi Admin yang gagal gate tetap dapat dicoba lagi.
+	prelimEdgeAck AdminPrelimEdgeAcknowledger
+	// adminEdgeAck mengakui tepi-FINAL Admin setelah gate trusted-local lolos.
+	adminEdgeAck AdminEdgeAcknowledger
+	// localGateMu/localGates menyediakan satu mutex per event untuk urutan
+	// trusted-local: acknowledgment + dispatch tidak boleh disalip terminal.
+	localGateMu sync.Mutex
+	localGates  map[string]*localDispatchGate
+}
+
+type localDispatchGate struct {
+	mu   sync.Mutex
+	refs int
+}
+
+// lockLocalDispatch mengunci urutan dispatch lokal satu event. Ref-counted
+// supaya map tidak tumbuh permanen. Mutex hanya per-event; tidak pernah
+// memegang t.mu Tracker maupun menahan event lain.
+func (b *Bridge) lockLocalDispatch(eventID string) func() {
+	b.localGateMu.Lock()
+	if b.localGates == nil {
+		b.localGates = make(map[string]*localDispatchGate)
+	}
+	g := b.localGates[eventID]
+	if g == nil {
+		g = &localDispatchGate{}
+		b.localGates[eventID] = g
+	}
+	g.refs++
+	b.localGateMu.Unlock()
+
+	g.mu.Lock()
+	return func() {
+		g.mu.Unlock()
+		b.localGateMu.Lock()
+		g.refs--
+		if g.refs == 0 {
+			delete(b.localGates, eventID)
+		}
+		b.localGateMu.Unlock()
+	}
 }
 
 // trustedLocalSink adalah satu-satunya yang dibutuhkan kait admin dari
@@ -83,6 +128,21 @@ type adminPrelimCreatedEmitter interface {
 	EmitAdminPrelimCreated(ctx context.Context, s Snapshot)
 }
 
+// AdminPrelimEdgeAcknowledger mengakui satu tepi-PRELIM Admin setelah gate
+// warning yang sebenarnya lolos. Implementasi produksi: *Tracker. Bridge
+// memakainya agar observasi Admin yang ineligible tidak menghabiskan flag
+// tepat-sekali di Tracker; pengakuan juga menolak snapshot yang event-nya
+// sudah CONFIRMED/terminal atau sudah maju revision.
+type AdminPrelimEdgeAcknowledger interface {
+	MarkAdminPrelimEdgeFired(eventID string, revision int) bool
+}
+
+// AdminEdgeAcknowledger mengakui satu tepi-FINAL Admin setelah gate
+// trusted-local lolos. Implementasi produksi: *Tracker.
+type AdminEdgeAcknowledger interface {
+	MarkAdminEdgeFired(eventID string, revision int) bool
+}
+
 // SetAdminNodeHook memasang jalur peringatan lokal: sumber status operator
 // dan sink dispatch lokal. Dipisahkan dari konstruktor seperti SetEmitter —
 // dispatcher dan sumber dibangun pada titik yang berbeda di main.go — dan
@@ -95,6 +155,24 @@ func (b *Bridge) SetAdminNodeHook(src AdminNodeSource, sink trustedLocalSink) {
 	b.adminSink = sink
 }
 
+// SetAdminPrelimEdgeAcknowledger memasang pengakuan tepi-PRELIM Admin dari
+// Tracker. Tanpa acknowledgment, Bridge tetap dapat mengevaluasi/emit (mode
+// uji lama), tetapi flag tepat-sekali Tracker tidak dikonsumsi.
+func (b *Bridge) SetAdminPrelimEdgeAcknowledger(ack AdminPrelimEdgeAcknowledger) {
+	if b == nil || ack == nil {
+		return
+	}
+	b.prelimEdgeAck = ack
+}
+
+// SetAdminEdgeAcknowledger memasang pengakuan tepi-FINAL Admin dari Tracker.
+func (b *Bridge) SetAdminEdgeAcknowledger(ack AdminEdgeAcknowledger) {
+	if b == nil || ack == nil {
+		return
+	}
+	b.adminEdgeAck = ack
+}
+
 // SetPrelimWarningSink memasang penadah peringatan pra-wujud mode UJI (S4 —
 // otorisasi pemilik; lihat prelim_warning.go untuk pagar-pagar permanennya).
 // Nilai nol tidak memasang apa pun: penadah tetap tidak aktif dan seluruh
@@ -103,11 +181,39 @@ func (b *Bridge) SetPrelimWarningSink(sink PrelimTestWarningSink) {
 	if b == nil || sink == nil {
 		return
 	}
+	if b.prelimWarning != nil && b.prelimWarning.prodSink != nil {
+		return // jalur produksi sudah memiliki penadahan; jangan gandakan
+	}
 	b.prelimWarning = &prelimWarning{
 		sink:       sink,
 		validityMs: prelimTestWarningValidityMs,
 		pending:    map[string]*prelimPending{},
 	}
+}
+
+// SetPrelimWarningProdSink memasang jalur keluar PRODUKSI peringatan pra-wujud
+// (D-044 — lihat prelim_warning.go dan docs/DECISIONS.md). validityMs WAJIB
+// eksplisit dan > 0: DPE-6 masih BLOCKED, jadi tidak ada angka baku yang boleh
+// menyala diam-diam; nilai tak sah = jalur produksi tidak terpasang
+// (fail-closed). Pemasangan ditolak bila penadahan UJI sudah terpasang —
+// satu episode hanya boleh memiliki satu audiens pra-wujud.
+func (b *Bridge) SetPrelimWarningProdSink(sink PrelimEarlyWarningSink, validityMs int64) {
+	if b == nil || sink == nil || validityMs <= 0 {
+		return
+	}
+	if b.prelimWarning == nil {
+		b.prelimWarning = &prelimWarning{
+			prodSink:       sink,
+			prodValidityMs: validityMs,
+			pending:        map[string]*prelimPending{},
+		}
+		return
+	}
+	if b.prelimWarning.sink != nil {
+		return // penadahan uji sudah memiliki jalur; jangan gandakan
+	}
+	b.prelimWarning.prodSink = sink
+	b.prelimWarning.prodValidityMs = validityMs
 }
 
 // SetPrelimWarningTarget mengunci pseudonim TARGET mode BERTARGET penadah
@@ -135,7 +241,17 @@ func (b *Bridge) EmitTransition(ctx context.Context, s Snapshot) {
 	if !ok {
 		return
 	}
-	b.sink.DispatchEventFrame(ctx, msg, push)
+	// CONFIRMED and terminal frames must not overtake an in-flight
+	// trusted-local dispatch for the same event. The mutex is per-event and is
+	// not the Tracker mutex; unrelated events remain concurrent.
+	switch s.To {
+	case StateConfirmed, StateResolved, StateCancelled:
+		release := b.lockLocalDispatch(s.EventID)
+		b.sink.DispatchEventFrame(ctx, msg, push)
+		release()
+	default:
+		b.sink.DispatchEventFrame(ctx, msg, push)
+	}
 	// Kait Admin Node (D-036): aditif setelah emisi normal — tidak mengubah
 	// frame di atas, tidak menahannya, dan tidak membaca I/O apa pun secara
 	// sinkron (lihat emitTrustedLocal di admin_node.go).
