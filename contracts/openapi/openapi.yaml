@@ -821,9 +821,11 @@ paths:
 
         Drill menempuh seluruh jalur push dan state machine klien, tetapi TIDAK
         melewati internal/consensus dan TIDAK menulis satu baris pun ke
-        earthquake_events. Penargetan hanya topic test_alerts yang hanya
-        dilanggani build debug; build rilis membuang frame is_test. All-clear
-        otomatis setelah 20 detik. Lihat docs/CLIENT_SPEC.md §5.8.
+        earthquake_events. Penargetan default memakai topic test_alerts yang
+        hanya dilanggani build debug (build rilis membuang frame is_test);
+        opsional `target_pseudonym` menargetkan satu token FCM milik profil
+        tersebut secara eksklusif tanpa topic fallback. All-clear otomatis
+        setelah 20 detik. Lihat docs/CLIENT_SPEC.md §5.8.
       operationId: createTestAlert
       security:
         - adminKey: []
@@ -848,12 +850,67 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '404':
+          description: target_pseudonym tidak dikenal atau profil tidak memiliki token FCM
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: NOT_FOUND
+                message: target_pseudonym tidak dikenal (atau profil tanpa token FCM)
         '503':
           description: Jalur siaran drill belum terpasang di server ini
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/admin/prelim-test:
+    post:
+      tags: [drill]
+      summary: Menawarkan satu tepi PRELIM sintetis ke penadahan uji (bench S4)
+      description: >
+        Diproteksi shared secret di header `X-Admin-Key`, BUKAN JWT. Endpoint
+        bench ini menawarkan satu tepi PRELIM sintetis ke penadahan uji
+        melalui gate Admin Node asli (designate/verified/heartbeat/lantai),
+        memaksa `is_test=true` dan `event_id` berawalan `test-` tanpa menulis
+        ke database maupun konsensus. Bila `PRELIM_TEST_WARNING` tidak aktif,
+        menjawab 503 (fail-closed).
+      operationId: createPrelimTestBench
+      security:
+        - adminKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePrelimTestRequest'
+      responses:
+        '200':
+          description: Evaluasi gate selesai (`outcome` bernilai `raised` atau `refused`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrelimTestBenchResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Header X-Admin-Key tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Penadahan uji pra-wujud tidak aktif (mode OFF / inactive)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/Error'
+                  - $ref: '#/components/schemas/PrelimTestBenchResponse'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -1408,8 +1465,9 @@ components:
             SECRET_MISMATCH, NODE_NOT_FOUND, NODE_VERIFIED — serta, khusus
             endpoint admin tracker saat tracker nonaktif, TRACKER_DISABLED;
             khusus chat, PERMISSION_DENIED; khusus drill saat dependensi
-            belum siap, UNAVAILABLE; khusus designate/revoke Admin Node
-            (D-036, PROPOSED), NODE_NOT_VERIFIED, ADMIN_NODE_EXISTS.
+            belum siap, UNAVAILABLE; khusus drill bertarget saat pseudonim
+            atau token tidak ditemukan, NOT_FOUND; khusus designate/revoke
+            Admin Node (D-036, PROPOSED), NODE_NOT_VERIFIED, ADMIN_NODE_EXISTS.
           enum:
             - INVALID_ARGUMENT
             - UNAUTHENTICATED
@@ -1424,6 +1482,7 @@ components:
             - UNAVAILABLE
             - NODE_NOT_VERIFIED
             - ADMIN_NODE_EXISTS
+            - NOT_FOUND
           example: INVALID_ARGUMENT
         message:
           type: string
@@ -1751,6 +1810,14 @@ components:
           default: 3
           description: Opsional; default 3 (ambang CONFIRMED).
           example: 3
+        target_pseudonym:
+          type: string
+          maxLength: 64
+          description: >
+            Opsional; bila diisi, drill hanya dikirim ke token FCM milik profil
+            pseudonim tersebut secara eksklusif tanpa fallback topic
+            test_alerts.
+          example: Quakezen-7B9A
 
     TestAlertResponse:
       type: object
@@ -1776,8 +1843,71 @@ components:
           example: true
         topic:
           type: string
-          description: Selalu test_alerts; drill tidak pernah jatuh ke topic nasional.
+          description: >
+            Selalu test_alerts pada drill topic (kosong pada drill bertarget);
+            drill tidak pernah jatuh ke topic nasional.
           example: test_alerts
+        target:
+          type: string
+          description: >
+            Pseudonim target pada drill bertarget (diabaikan pada drill topic);
+            token FCM tidak pernah dikembalikan di respons.
+          example: Quakezen-7B9A
+
+    CreatePrelimTestRequest:
+      type: object
+      required: [pga_gal, latitude, longitude]
+      properties:
+        pga_gal:
+          type: number
+          format: double
+          minimum: 1
+          maximum: 2000
+          example: 300
+        latitude:
+          type: number
+          format: double
+          minimum: -90
+          maximum: 90
+          example: -6.9175
+        longitude:
+          type: number
+          format: double
+          minimum: -180
+          maximum: 180
+          example: 107.6191
+        location_name:
+          type: string
+          maxLength: 150
+          description: Kosong berarti nama default latihan.
+          example: Lantai Lab, Bandung
+
+    PrelimTestBenchResponse:
+      type: object
+      required: [event_id, type, mmi, intensity_label, is_test, outcome, reason]
+      properties:
+        event_id:
+          type: string
+          example: test-3f1c9a72b45d
+        type:
+          type: string
+          example: EARTHQUAKE_ALERT
+        mmi:
+          type: string
+          example: VII
+        intensity_label:
+          type: string
+          example: very strong
+        is_test:
+          type: boolean
+          example: true
+        outcome:
+          type: string
+          enum: [raised, refused, inactive]
+          example: raised
+        reason:
+          type: string
+          example: ADMIN_NOT_FINAL
 
     PendingNode:
       type: object

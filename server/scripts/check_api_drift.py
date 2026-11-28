@@ -79,6 +79,8 @@ DTO_TABLE = [
     ("Station", "stationDTO", "server/internal/api/api.go"),
     ("TestAlertResponse", "testAlertResponse", "server/internal/api/testalert.go"),
     ("CreateTestAlertRequest", "createTestAlertRequest", "server/internal/api/testalert.go"),
+    ("CreatePrelimTestRequest", "prelimBenchRequest", "server/internal/api/prelim_bench.go"),
+    ("PrelimTestBenchResponse", "PrelimTestBenchResponse", "server/internal/api/prelim_bench.go"),
 ]
 
 STATUS_CODES = {
@@ -138,7 +140,7 @@ def extract_struct_fields(src, struct_name):
                 break
         i += 1
     body = src[m.end():i]
-    return set(re.findall(r'json:"([^",]+)"', body))
+    return {f for f in re.findall(r'json:"([^",]+)(?:,[^"]*)?"', body) if f != "-"}
 
 
 def check_dtos(root):
@@ -220,7 +222,14 @@ def check_test_alert_code(root):
     if body is None:
         fail("HandleCreateTestAlert tidak ditemukan di testalert.go")
         return
-    m = re.search(r"writeJSON\(w,\s*http\.(Status\w+),\s*testAlertResponse", body)
+    m = re.search(r"writeJSON\(w,\s*http\.(Status\w+),\s*testAlertResponse\b", body)
+    if not m:
+        var_m = re.search(r"(\w+)\s*:=\s*testAlertResponse\b", body)
+        if var_m:
+            m = re.search(
+                r"writeJSON\(w,\s*http\.(Status\w+),\s*%s\b" % re.escape(var_m.group(1)),
+                body,
+            )
     if not m or m.group(1) not in STATUS_CODES:
         fail("kode sukses testAlertResponse tidak terekstraksi dari HandleCreateTestAlert")
         return
@@ -257,7 +266,12 @@ def selftest_case(name, mutate_fn, expect_in_output):
         (tmp / "server/internal/api").mkdir(parents=True)
         real = repo_root()
         (tmp / OPENAPI).write_text((real / OPENAPI).read_text())
-        for rel in (ROUTER, "server/internal/api/api.go", "server/internal/api/testalert.go"):
+        for rel in (
+            ROUTER,
+            "server/internal/api/api.go",
+            "server/internal/api/testalert.go",
+            "server/internal/api/prelim_bench.go",
+        ):
             (tmp / rel).write_text((real / rel).read_text())
         mutate_fn(tmp)
         PASS, FAIL = 0, 0
@@ -311,8 +325,8 @@ def selftest():
          "tidak ada di enum kontrak"),
         ("API-004: handler menulis 201 tetapi kontrak 202",
          lambda tmp: mutate(tmp / "server/internal/api/testalert.go",
-                             "writeJSON(w, http.StatusAccepted, testAlertResponse{",
-                             "writeJSON(w, http.StatusCreated, testAlertResponse{"),
+                             "writeJSON(w, http.StatusAccepted, resp)",
+                             "writeJSON(w, http.StatusCreated, resp)"),
          "tidak memuatnya"),
     ]
     bad = 0
