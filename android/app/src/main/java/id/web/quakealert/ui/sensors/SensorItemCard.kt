@@ -12,6 +12,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -178,6 +180,7 @@ private fun statusOffline(lang: DisplayLanguage): String =
     if (lang == DisplayLanguage.ID) "Offline" else "Offline"
 
 /** Station header, location and telemetry rows (Figma node 1:1118). */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DetailsColumn(
     item: SensorStationItem,
@@ -214,8 +217,11 @@ private fun DetailsColumn(
             overflow = TextOverflow.Ellipsis
         )
 
-        // Row 1: status pill + Last Ping, horizontally aligned.
-        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.SensorChipRowGap)) {
+        // Row 1: status pill + Last Ping, wrapping cleanly when Admin Node badge is present.
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(Dimens.SensorChipRowGap),
+            verticalArrangement = Arrangement.spacedBy(Dimens.SensorDetailsGap)
+        ) {
             val (label, fill, dot) = when (item.status) {
                 SensorStatus.ONLINE -> Triple(statusOnline(lang), StatusOnlineFill, StatusOnlineDot)
                 // Pending is trust, not health: the neutral pill (same fill as the
@@ -234,8 +240,11 @@ private fun DetailsColumn(
             QuakePill(text = item.telemetry.lastPing)
         }
 
-        // Row 2: RSSI + Latency, horizontally aligned.
-        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.SensorChipRowGap)) {
+        // Row 2: RSSI + Latency, wrapping cleanly on narrow screens / large font scales.
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(Dimens.SensorChipRowGap),
+            verticalArrangement = Arrangement.spacedBy(Dimens.SensorDetailsGap)
+        ) {
             QuakePill(text = item.telemetry.rssi)
             QuakePill(text = item.telemetry.latency)
         }
