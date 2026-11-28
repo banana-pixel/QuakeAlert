@@ -77,7 +77,7 @@ void initMPU() {
     mpu.setFullScaleGyroRange(MPU6050_GYRO_FS_500);
     mpu.setFullScaleAccelRange(MPU6050_ACCEL_FS_4);
     mpu.setDLPFMode(MPU6050_DLPF_BW_10);
-    mpu.setRate(99);
+    mpu.setRate(4);  // 1 kHz / (1 + 4) = 200 Hz -> 100 Hz DMP FIFO output
 
     pinMode(INTERRUPT_PIN, INPUT);
     devStatus = mpu.dmpInitialize();
@@ -85,10 +85,11 @@ void initMPU() {
     if (devStatus == 0) {
         // Keep FS_4 (8192 LSB/g): ElectronicCats MPU6050::PID() computes
         // gravity = 32768 >> FS, which overflows int16_t at FS_2 (32768) and
-        // hangs CalibrateAccel forever. Re-apply FS_4 and 10 Hz DLPF after DMP init.
+        // hangs CalibrateAccel forever. Keep SMPLRT_DIV=4 (200 Hz -> 100 Hz DMP)
+        // so STA_ALPHA/LTA_ALPHA (tuned for 100 Hz) don't slow down 10x!
         mpu.setFullScaleAccelRange(MPU6050_ACCEL_FS_4);
         mpu.setDLPFMode(MPU6050_DLPF_BW_10);
-        mpu.setRate(99);
+        mpu.setRate(4);
 
         esp_task_wdt_reset();
         mpu.CalibrateAccel(15);
@@ -195,6 +196,23 @@ void processSensorData() {
     // EXTREMELY IMPORTANT: Release I2C mutex BEFORE doing all the heavy sqrtf and fabsf math below. 
     // This allows the bus and other threads to operate while this thread does 100+ operations.
     xSemaphoreGive(i2cMutex);
+
+    // One-time startup verification of actual DMP FIFO packet rate (expected ~100 Hz).
+    static bool rateReported = false;
+    static uint16_t rateSampleCount = 0;
+    static unsigned long rateWindowStartMs = 0UL;
+    if (!rateReported) {
+        if (rateSampleCount == 0) {
+            rateWindowStartMs = millis();
+        }
+        rateSampleCount++;
+        if (rateSampleCount >= 200) {
+            const unsigned long dtMs = millis() - rateWindowStartMs;
+            const float hz = (dtMs > 0) ? (199000.0f / static_cast<float>(dtMs)) : 0.0f;
+            Serial.printf("MPU6050 DMP rate verified: %.1f Hz (200 packets in %lu ms)\n", hz, dtMs);
+            rateReported = true;
+        }
+    }
 
     // --- 1. Vector Magnitude (direct multiply — avoids slow powf()) ---
     const float vectorMagnitude = sqrtf(
