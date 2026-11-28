@@ -823,3 +823,55 @@ Evidence: `docs/CHAT_DESIGN.md`, `server/internal/api/chat.go`,
   ASE-003, APE-002, APE-003, AUI-001..005 (informational), SRV-005,
   SRV-009, DB-006, DB-007, MQ-001, MQ-009, MQ-011, DEP-003, DEP-006,
   CIT-005.
+
+
+### Amendment 2026-11-28 — CP-1 repo hygiene, contract parity, and lint baseline
+
+- **API contract drift reconciliation — RESOLVED → commit `fa833bf`
+  (`contracts/openapi/openapi.yaml`, `server/scripts/check_api_drift.py`),
+  tests: `bash server/scripts/check_contracts.sh` `33 PASS / 0 FAIL`
+  (`check_api_drift: 10 PASS / 0 FAIL`, `--selftest` PASS),
+  verification: firsthand.** Reconciled post-2026-09-29 drift where code had
+  diverged from OpenAPI: added `NOT_FOUND` to `Error.code` and
+  `404` + `target_pseudonym` + optional `target` to `/api/v1/admin/test-alert`,
+  documented `POST /api/v1/admin/prelim-test` (`CreatePrelimTestRequest` /
+  `PrelimTestBenchResponse`), fixed `extract_struct_fields` `,omitempty` tag
+  parsing, updated `check_test_alert_code` and `--selftest` for variable
+  response `resp` in `testalert.go:285`, and extended `DTO_TABLE`.
+- **DOC-002 RESOLVED → commit `592d94f`
+  (`docs/ESP32_SYSTEM_DESIGN.md`), test: textual verification (banner
+  prepended without deleting history), verification: firsthand.** Prepended a
+  superseded historical warning banner pointing to `contracts/`,
+  `docs/CURRENT_STATE.md`, `docs/CLIENT_SPEC.md`, `docs/DECISIONS.md`, and
+  `firmware/AUDIT.md`.
+- **SRV-007 RESOLVED → commit `592d94f`
+  (`server/scripts/admin_floor_sweep.go` formatted; untracked
+  `server/scripts/t04_device_harness.go` also formatted in place, left
+  untracked), test: `cd server && test -z "$(gofmt -l .)"` + `go vet ./...`
+  + `go build ./...` + `go test -race -count=1 ./...` (10/10 packages ok),
+  verification: firsthand.**
+- **CIT-001 OPEN → IN PROGRESS → commit `592d94f`
+  (`.github/workflows/ci.yml` `secret-scan` job + `.gitleaks.toml`), tests:
+  YAML/TOML parse verified locally (`shellcheck --severity=warning` clean on
+  all deploy/server scripts; `firmware/scripts/canonical-host-test.sh` PASS);
+  live GitHub Actions execution pending push (`IMPLEMENTED ≠ VALIDATED`).**
+- **OSS-006 OPEN → IN PROGRESS → commit `592d94f` (`CODE_OF_CONDUCT.md`),
+  verification: firsthand.** Replaced `<!-- APPEND-MARKER -->` with Scope,
+  Enforcement (`wiratara006@gmail.com`), Enforcement Guidelines, and
+  Attribution sections (Contributor Covenant v2.1). Root README wording on
+  untracked Firebase copies remains optional.
+- **`.gitignore` hygiene (`592d94f`):** added `codex-session-*.txt`, `*.deb`,
+  and `mosq-root/` to keep local non-code artifacts unstageable.
+- **Pre-existing Android `lintDebug` `MissingPermission` (`ed23af6`) RESOLVED →
+  commit `0069605`
+  (`android/app/src/main/java/id/web/quakealert/service/QuakeAlertLifecycleCoordinator.kt`),
+  tests: `./gradlew --no-daemon testDebugUnitTest lintDebug` BUILD SUCCESSFUL
+  (54 suites, 480 tests, 0 failures, 0 errors, 0 skipped; 0 lint errors),
+  verification: firsthand.** Annotated
+  `DefaultNotificationFrameworkAdapter.notify` with
+  `@SuppressLint("MissingPermission")` matching `WarningNotifier.kt:101`;
+  upstream `canPost(context)` admission check and `executeDrainerWorkItem`
+  `RuntimeException` catch preserved with zero runtime change.
+- **CP-1 status summary:** `DOC-002` and `SRV-007` are now `RESOLVED`;
+  `CIT-001` and `OSS-006` are `IN PROGRESS`; `OSS-002` (`LICENSING.md`
+  `docs/` + `contracts/` license choice) remains `OPEN` pending owner decision.
