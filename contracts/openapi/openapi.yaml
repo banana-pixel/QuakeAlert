@@ -591,17 +591,27 @@ paths:
               schema:
                 $ref: '#/components/schemas/ChatMessage'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: >
+            Permintaan tidak valid (kode `INVALID_ARGUMENT`): `message` kosong atau
+            > 500 karakter, `client_message_id` bukan UUID valid, mengandung kata
+            terlarang, mengandung tautan/URL, atau spam karakter berulang.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          description: Kanal bukan keanggotaan user
+          description: Kanal bukan keanggotaan user atau akun sedang di-mute oleh operator (`PERMISSION_DENIED`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '429':
-          description: Melewati batas laju kirim
+          description: >
+            Melewati batas laju atau anti-spam (`RATE_LIMITED`): jeda antar pesan
+            2 detik per user, batas burst per jaringan/IP, atau pesan duplikat
+            berulang dalam 5 menit.
           content:
             application/json:
               schema:
@@ -802,6 +812,95 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           description: Header X-Admin-Key tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/admin/chat/messages/{messageID}:
+    delete:
+      tags: [chat, admin]
+      summary: Menghapus satu pesan chat oleh operator darurat (CHT-002)
+      description: >
+        Menghapus pesan chat dari database. Tidak mengubah pesan WebSocket yang
+        sudah telanjur disiarkan ke klien daring, tetapi menghentikannya muncul
+        di riwayat REST berikutnya.
+      operationId: adminDeleteChatMessage
+      security:
+        - adminKey: []
+      parameters:
+        - name: messageID
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Pesan chat dihapus
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteChatMessageResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Header X-Admin-Key tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Pesan chat tidak ditemukan (`NOT_FOUND`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/admin/chat/users/{userID}/mute:
+    post:
+      tags: [chat, admin]
+      summary: Membatasi sementara hak kirim chat seorang user (CHT-002)
+      description: >
+        Menetapkan `chat_muted_until` selama `duration_minutes` (1..43200), atau
+        `duration_minutes: 0` untuk mencabut pembatasan.
+      operationId: adminMuteChatUser
+      security:
+        - adminKey: []
+      parameters:
+        - name: userID
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MuteChatUserRequest'
+      responses:
+        '200':
+          description: Status mute diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MuteChatUserResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Header X-Admin-Key tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: User tidak ditemukan (`NOT_FOUND`)
           content:
             application/json:
               schema:
@@ -2016,6 +2115,44 @@ components:
           description: Urutan menurun berdasarkan created_at (terbaru lebih dulu).
           items:
             $ref: '#/components/schemas/ChatMessage'
+
+    DeleteChatMessageResponse:
+      type: object
+      required: [message_id, deleted]
+      properties:
+        message_id:
+          type: string
+          format: uuid
+          example: 8f14e45f-ceea-467a-9c3f-2b0c4d5e6f70
+        deleted:
+          type: boolean
+          example: true
+
+    MuteChatUserRequest:
+      type: object
+      required: [duration_minutes]
+      properties:
+        duration_minutes:
+          type: integer
+          minimum: 0
+          maximum: 43200
+          description: Durasi mute dalam menit (0 = cabut mute).
+          example: 60
+
+    MuteChatUserResponse:
+      type: object
+      required: [user_id, muted_until]
+      properties:
+        user_id:
+          type: string
+          format: uuid
+          example: 3a78f1c2-9d4e-4b0a-8f77-2c1b5e9a6d30
+        muted_until:
+          type: string
+          format: date-time
+          nullable: true
+          description: Waktu berakhirnya mute (RFC3339 UTC), atau null bila dicabut.
+          example: '2026-11-28T07:00:00Z'
 
     CreateChatMessageRequest:
       type: object

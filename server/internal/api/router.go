@@ -100,6 +100,9 @@ func (s *Server) Router(wsHandler http.HandlerFunc, log *slog.Logger) http.Handl
 			// Tracker observability (Phase 3.x — counter query tanpa grep log).
 			r.Get("/api/v1/admin/tracker/stats", s.HandleTrackerStats)
 			r.Get("/api/v1/admin/tracker/near-confirmed", s.HandleTrackerNearConfirmed)
+			// Moderasi chat darurat (CHT-002).
+			r.Delete("/api/v1/admin/chat/messages/{messageID}", s.HandleAdminDeleteChatMessage)
+			r.Post("/api/v1/admin/chat/users/{userID}/mute", s.HandleAdminMuteChatUser)
 		})
 	} else {
 		log.Warn("ADMIN_API_KEY tidak di-set — endpoint siaran admin tidak didaftarkan")

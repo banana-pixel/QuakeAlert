@@ -59,6 +59,12 @@ Coverage corresponds to the verified set in
   Protocol Buffers runtime. License: BSD-style — Copyright The Go Authors.
 - google.golang.org/appengine v1.6.7; cloud.google.com/go/compute/metadata —
   Google Cloud libraries. License: Apache-2.0.
+- drizki/indonesian-badwords (curated Indonesian profanity dataset in
+  `server/internal/api/chat_badwords.txt`). License: MIT — Copyright (c) 2022
+  Dwi Rizki Irawan (https://github.com/drizki/indonesian-badwords).
+- dsojevic/profanity-list (curated English profanity dataset in
+  `server/internal/api/chat_badwords.txt`). License: MIT — Copyright (c) 2021
+  David Sojevic (https://github.com/dsojevic/profanity-list).
 
 Mosquitto, Caddy, PostgreSQL, and Redis are deploy-time infrastructure,
 not distributed code; their own licenses apply to those programs.

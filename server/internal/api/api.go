@@ -178,6 +178,8 @@ type Repo interface {
 	GetAdminNodeStationID(ctx context.Context) (string, error)
 	DeleteUnverifiedNode(ctx context.Context, stationID string) (bool, error)
 	GetNodeSecret(ctx context.Context, stationID string) (*store.NodeSecret, error)
+	DeleteChatMessage(ctx context.Context, messageID string) (bool, error)
+	SetUserChatMute(ctx context.Context, userID string, mutedUntil *time.Time) (bool, error)
 	Ping(ctx context.Context) error
 }
 
@@ -253,6 +255,8 @@ type Server struct {
 	// 503 dan tidak pernah mengirim apa pun (lihat SetPrelimTestBench).
 	prelimBench PrelimTestBenchFunc
 
+	chatIPBurst *chatBurstLimiter
+
 	ioTimeout time.Duration
 }
 
@@ -262,13 +266,14 @@ func NewServer(repo Repo, cipher SecretEncryptor, limiter RateLimiter, mqtt MQTT
 		auth.TokenTTL = defaultTokenTTL
 	}
 	return &Server{
-		repo:      repo,
-		cipher:    cipher,
-		limiter:   limiter,
-		mqtt:      mqtt,
-		auth:      auth,
-		log:       log,
-		ioTimeout: defaultRequestIOTimeout,
+		repo:        repo,
+		cipher:      cipher,
+		limiter:     limiter,
+		mqtt:        mqtt,
+		auth:        auth,
+		log:         log,
+		chatIPBurst: newChatBurstLimiter(chatIPBurstMax, chatIPBurstWindow),
+		ioTimeout:   defaultRequestIOTimeout,
 	}
 }
 

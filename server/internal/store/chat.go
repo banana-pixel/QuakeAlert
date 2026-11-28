@@ -7,7 +7,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -61,24 +63,31 @@ type ChatMessage struct {
 // server — klien tidak dipercaya soal kanal mana yang boleh ia tulis.
 var ErrChannelForbidden = errors.New("kanal bukan keanggotaan user")
 
+// Sentinel batas isi pesan di layer store (API-010: pertahanan berlapis).
+var (
+	ErrChatMessageEmpty   = errors.New("pesan chat tidak boleh kosong")
+	ErrChatMessageTooLong = errors.New("pesan chat melebihi 500 karakter")
+)
+
 // UserChatIdentity memuat apa yang dibutuhkan untuk mengarsipkan satu pesan:
-// pseudonym untuk snapshot pengirim, region untuk keanggotaan kanal, dan label
-// lokasi opsional yang ditampilkan di bawah nama pengirim.
+// pseudonym untuk snapshot pengirim, region untuk keanggotaan kanal, label
+// lokasi opsional, dan batas mute sementara jika dikenakan oleh operator.
 type UserChatIdentity struct {
 	Pseudonym    string
 	RegionCode   string // kosong bila user belum punya fix lokasi
 	LocationName string
+	MutedUntil   *time.Time
 }
 
 // GetUserChatIdentity membaca identitas chat user. ErrUserNotFound bila absen.
 func (s *Store) GetUserChatIdentity(ctx context.Context, userID string) (*UserChatIdentity, error) {
 	const q = `
-		SELECT pseudonym, COALESCE(region_code, ''), COALESCE(location_name, '')
+		SELECT pseudonym, COALESCE(region_code, ''), COALESCE(location_name, ''), chat_muted_until
 		FROM user_profiles
 		WHERE user_id = $1`
 	var identity UserChatIdentity
 	err := s.pool.QueryRow(ctx, q, userID).
-		Scan(&identity.Pseudonym, &identity.RegionCode, &identity.LocationName)
+		Scan(&identity.Pseudonym, &identity.RegionCode, &identity.LocationName, &identity.MutedUntil)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrUserNotFound
 	}
@@ -276,6 +285,15 @@ func (s *Store) InsertChatMessage(
 	ctx context.Context,
 	channelID, senderID, pseudonym, locationTag, body, clientMessageID string,
 ) (*ChatMessage, error) {
+	// Pertahanan berlapis (API-010): validasi batas isi pesan di store sebelum
+	// mencapai kolom TEXT Postgres.
+	if strings.TrimSpace(body) == "" {
+		return nil, ErrChatMessageEmpty
+	}
+	if utf8.RuneCountInString(body) > MaxChatBodyLen {
+		return nil, ErrChatMessageTooLong
+	}
+
 	// sender_location_tag adalah VARCHAR(50) sementara location_name bisa 150:
 	// dipotong di sini agar label yang panjang tidak menggagalkan penyimpanan
 	// pesan — nama tempat adalah hiasan, pesannya yang penting.
@@ -332,6 +350,31 @@ func (s *Store) PurgeChatMessages(ctx context.Context, olderThan time.Duration) 
 		return 0, fmt.Errorf("purge chat messages: %w", err)
 	}
 	return tag.RowsAffected(), nil
+}
+
+// DeleteChatMessage menghapus satu pesan chat untuk moderasi operator darurat (CHT-002).
+// Mengembalikan true bila pesan ditemukan dan terhapus.
+func (s *Store) DeleteChatMessage(ctx context.Context, messageID string) (bool, error) {
+	const q = `DELETE FROM chat_messages WHERE message_id = $1::uuid`
+	tag, err := s.pool.Exec(ctx, q, messageID)
+	if err != nil {
+		return false, fmt.Errorf("delete chat message: %w", err)
+	}
+	return tag.RowsAffected() == 1, nil
+}
+
+// SetUserChatMute menetapkan atau mencabut batas mute sementara seorang user (CHT-002).
+// mutedUntil == nil mencabut mute. Mengembalikan true bila profil user ditemukan.
+func (s *Store) SetUserChatMute(ctx context.Context, userID string, mutedUntil *time.Time) (bool, error) {
+	const q = `
+		UPDATE user_profiles
+		SET chat_muted_until = $2
+		WHERE user_id = $1::uuid`
+	tag, err := s.pool.Exec(ctx, q, userID, mutedUntil)
+	if err != nil {
+		return false, fmt.Errorf("set user chat mute: %w", err)
+	}
+	return tag.RowsAffected() == 1, nil
 }
 
 // Batas kolom sender_location_tag pada migrasi 000001.

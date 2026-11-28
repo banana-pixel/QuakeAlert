@@ -253,10 +253,18 @@ func (s *Server) HandleCreateChatMessage(w http.ResponseWriter, r *http.Request)
 		writeError(w, http.StatusBadRequest, "INVALID_ARGUMENT", "message maksimal 500 karakter")
 		return
 	}
-	// Filter kata kasar di sini (sebelum kuota): pesan yang ditolak bentuknya
-	// tidak boleh menghabiskan jatah kirim user.
+	// Filter isi pesan sebelum kuota & DB: pesan yang ditolak bentuknya tidak
+	// boleh menghabiskan jatah kirim user.
 	if containsBlockedWord(body) {
 		writeError(w, http.StatusBadRequest, "INVALID_ARGUMENT", "message mengandung kata yang tidak diizinkan")
+		return
+	}
+	if containsDisallowedLink(body) {
+		writeError(w, http.StatusBadRequest, "INVALID_ARGUMENT", "message tidak boleh mengandung tautan/URL")
+		return
+	}
+	if hasExcessiveCharSpam(body) {
+		writeError(w, http.StatusBadRequest, "INVALID_ARGUMENT", "message tampak sebagai spam karakter berulang")
 		return
 	}
 
@@ -271,6 +279,10 @@ func (s *Server) HandleCreateChatMessage(w http.ResponseWriter, r *http.Request)
 	}
 	if !chatChannelAllowed(identity, channelID) {
 		writeError(w, http.StatusForbidden, "PERMISSION_DENIED", "kanal bukan keanggotaan user")
+		return
+	}
+	if identity.MutedUntil != nil && identity.MutedUntil.After(time.Now()) {
+		writeError(w, http.StatusForbidden, "PERMISSION_DENIED", "akun sementara dibatasi dari chat")
 		return
 	}
 
@@ -288,6 +300,10 @@ func (s *Server) HandleCreateChatMessage(w http.ResponseWriter, r *http.Request)
 	}
 	if !allowed {
 		writeError(w, http.StatusTooManyRequests, "RATE_LIMITED", "tunggu sebentar sebelum mengirim lagi")
+		return
+	}
+	if !s.chatIPBurst.Allow(clientIP(r), time.Now()) {
+		writeError(w, http.StatusTooManyRequests, "RATE_LIMITED", "terlalu banyak pesan dari jaringan ini, coba lagi nanti")
 		return
 	}
 

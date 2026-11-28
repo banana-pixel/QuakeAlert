@@ -81,6 +81,9 @@ DTO_TABLE = [
     ("CreateTestAlertRequest", "createTestAlertRequest", "server/internal/api/testalert.go"),
     ("CreatePrelimTestRequest", "prelimBenchRequest", "server/internal/api/prelim_bench.go"),
     ("PrelimTestBenchResponse", "PrelimTestBenchResponse", "server/internal/api/prelim_bench.go"),
+    ("DeleteChatMessageResponse", "deleteChatMessageResponse", "server/internal/api/admin_chat.go"),
+    ("MuteChatUserRequest", "muteChatUserRequest", "server/internal/api/admin_chat.go"),
+    ("MuteChatUserResponse", "muteChatUserResponse", "server/internal/api/admin_chat.go"),
 ]
 
 STATUS_CODES = {
@@ -271,6 +274,7 @@ def selftest_case(name, mutate_fn, expect_in_output):
             "server/internal/api/api.go",
             "server/internal/api/testalert.go",
             "server/internal/api/prelim_bench.go",
+            "server/internal/api/admin_chat.go",
         ):
             (tmp / rel).write_text((real / rel).read_text())
         mutate_fn(tmp)

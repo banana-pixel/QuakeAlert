@@ -113,6 +113,13 @@ type fakeRepo struct {
 	insertedBody  string
 	insertedChan  string
 	insertedClID  string
+	deletedMsgID  string
+	delMsgMissing bool
+	delMsgErr     error
+	mutedUserID   string
+	mutedUntilSet *time.Time
+	muteMissing   bool
+	muteErr       error
 
 	// Siaran admin
 	broadcasts     []store.Broadcast
@@ -301,6 +308,23 @@ func (f *fakeRepo) GetAdminNodeStationID(_ context.Context) (string, error) {
 		return "", f.adminHolderErr
 	}
 	return f.adminHolderID, nil
+}
+
+func (f *fakeRepo) DeleteChatMessage(_ context.Context, messageID string) (bool, error) {
+	if f.delMsgErr != nil {
+		return false, f.delMsgErr
+	}
+	f.deletedMsgID = messageID
+	return !f.delMsgMissing, nil
+}
+
+func (f *fakeRepo) SetUserChatMute(_ context.Context, userID string, mutedUntil *time.Time) (bool, error) {
+	if f.muteErr != nil {
+		return false, f.muteErr
+	}
+	f.mutedUserID = userID
+	f.mutedUntilSet = mutedUntil
+	return !f.muteMissing, nil
 }
 
 // fakeDecryptCipher melengkapi fakeCipher dengan Decrypt yang merekonstruksi

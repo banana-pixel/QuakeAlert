@@ -348,6 +348,72 @@ func TestCreateChatMessage_BlockedWordIsRejectedBeforeTheWrite(t *testing.T) {
 	}
 }
 
+func TestCreateChatMessage_LinkAndCharSpamRejectedWithoutSpendingQuota(t *testing.T) {
+	repo := &fakeRepo{}
+	_, h := chatServer(repo, NewMemoryRateLimiter(), nil)
+
+	for name, payload := range map[string]string{
+		"tautan":    `{"message":"cek promo.xyz sekarang"}`,
+		"char spam": `{"message":"` + strings.Repeat("z", maxIdenticalCharRun) + `"}`,
+	} {
+		rec := do(h, authedRequest(http.MethodPost, "/api/v1/chat/messages", payload, testSecret, "u-link"))
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("%s: status = %d, mau 400: %s", name, rec.Code, rec.Body.String())
+		}
+		if repo.insertedBody != "" {
+			t.Fatalf("%s: pesan ditolak tetap tersimpan", name)
+		}
+	}
+
+	good := do(h, authedRequest(http.MethodPost, "/api/v1/chat/messages",
+		`{"message":"aman di Bandung"}`, testSecret, "u-link"))
+	if good.Code != http.StatusCreated {
+		t.Fatalf("kiriman bersih setelah penolakan bentuk: status = %d, mau 201", good.Code)
+	}
+}
+
+func TestCreateChatMessage_MutedUserIsForbidden(t *testing.T) {
+	until := time.Now().UTC().Add(10 * time.Minute)
+	repo := &fakeRepo{chatIdentity: &store.UserChatIdentity{
+		Pseudonym:  "AnonimTenang",
+		MutedUntil: &until,
+	}}
+	_, h := chatServer(repo, NewMemoryRateLimiter(), nil)
+
+	rec := do(h, authedRequest(http.MethodPost, "/api/v1/chat/messages",
+		`{"message":"halo"}`, testSecret, "u-muted"))
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("muted user status = %d, mau 403: %s", rec.Code, rec.Body.String())
+	}
+	if repo.insertedBody != "" {
+		t.Fatal("user ter-mute tetap berhasil menulis")
+	}
+}
+
+func TestCreateChatMessage_PerIPBurstLimitThrottlesDistinctUsers(t *testing.T) {
+	repo := &fakeRepo{}
+	_, h := chatServer(repo, NewMemoryRateLimiter(), nil)
+
+	for i := 0; i < chatIPBurstMax; i++ {
+		uid := "burst-user-" + string(rune('a'+i))
+		rec := authedRequest(http.MethodPost, "/api/v1/chat/messages",
+			`{"message":"laporan situasi `+uid+`"}`, testSecret, uid)
+		rec.RemoteAddr = "198.51.100.77:43210"
+		res := do(h, rec)
+		if res.Code != http.StatusCreated {
+			t.Fatalf("pesan ke-%d status = %d, mau 201: %s", i+1, res.Code, res.Body.String())
+		}
+	}
+
+	over := authedRequest(http.MethodPost, "/api/v1/chat/messages",
+		`{"message":"pesan melebihi burst"}`, testSecret, "burst-user-over")
+	over.RemoteAddr = "198.51.100.77:43211"
+	overRes := do(h, over)
+	if overRes.Code != http.StatusTooManyRequests {
+		t.Fatalf("pesan melebihi burst IP status = %d, mau 429: %s", overRes.Code, overRes.Body.String())
+	}
+}
+
 func TestCreateChatMessage_DuplicateBodyWithinWindowIsRejected(t *testing.T) {
 	repo := &fakeRepo{lastChat: &store.ChatMessage{
 		Body:      "butuh bantuan",
