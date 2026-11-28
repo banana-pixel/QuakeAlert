@@ -950,3 +950,9 @@ Evidence: `docs/CHAT_DESIGN.md`, `server/internal/api/chat.go`,
   container recreation instead of `kill -s HUP` (`MQ-007`). Note: full
   `docker build` / container smoke execution was not run in this environment
   (no Docker daemon).
+
+### Amendment 2026-11-28 — CP-3 Android defect fixes (`AND-001`, `AND-002`)
+
+- **AND-001 RESOLVED → commit `096fb22` (`android/app/src/main/java/id/web/quakealert/ui/app/AppRoot.kt`), tests: `cd android && ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug` (`55` suites, `483` tests, `0` failures, `0` errors, `0` skipped; `lintDebug` 0 errors; `assembleDebug` BUILD SUCCESSFUL), verification: firsthand.** Changed `showAddSensor` in `AppRoot.kt` from `remember` to `rememberSaveable` so configuration changes (screen rotation) do not dismiss the in-progress Add Sensor provisioning modal while `AddSensorViewModel` remains active.
+- **AND-002 RESOLVED → commit `096fb22` (`android/app/src/main/java/id/web/quakealert/ui/warning/WarningViewModel.kt`, `android/app/src/main/java/id/web/quakealert/ui/warning/WarningScreen.kt`, `android/app/src/test/java/id/web/quakealert/ui/warning/ProtectionFactsSourceTest.kt`), tests: same Gradle suite above (incl. 3 new unit tests in `ProtectionFactsSourceTest`), verification: firsthand.** Extracted `ProtectionFactsSource` with an explicitly refreshable OS notification grant (`refreshProtectionFacts()`), invoked from `WarningRoute` via `LifecycleResumeEffect` on `ON_RESUME` and from `WarningViewModel.onProtectionStatusClicked()` so revoking/re-granting notification permission in system Settings updates the Protection Status overlay without a ViewModel restart.
+- **APE-001 OPEN (owner gate).** `AlertSiren.kt` (`MediaPlayer.prepare()` on main thread) was intentionally left untouched pending owner decision before `EEW-T-04` device validation.
