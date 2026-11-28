@@ -46,7 +46,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -65,6 +65,30 @@ data class ProtectionFacts(
     val alertsEnabled: Boolean = true,
     val notificationsPermitted: Boolean = true
 )
+
+/**
+ * Combines the persisted alert toggle with an explicitly refreshable OS
+ * notification grant so returning from system Settings updates the Protection
+ * Status overlay without waiting for a ViewModel restart (AND-002).
+ */
+internal class ProtectionFactsSource(
+    alertsEnabled: Flow<Boolean>,
+    private val readNotificationsPermitted: () -> Boolean
+) {
+    private val notificationsPermitted = MutableStateFlow(readNotificationsPermitted())
+
+    val initialValue: ProtectionFacts
+        get() = ProtectionFacts(notificationsPermitted = notificationsPermitted.value)
+
+    val flow: Flow<ProtectionFacts> = combine(
+        alertsEnabled,
+        notificationsPermitted
+    ) { enabled, permitted -> ProtectionFacts(enabled, permitted) }
+
+    fun refresh() {
+        notificationsPermitted.value = readNotificationsPermitted()
+    }
+}
 
 /**
  * Hosts the [WarningUiState] for the Warning screen and exposes it as a
@@ -108,11 +132,22 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
      * and threading them through the sealed hierarchy would touch every variant for
      * a value nothing else on the screen renders.
      */
-    val protectionFacts: StateFlow<ProtectionFacts> = combine(
-        repository.notificationsEnabled,
-        flow { emit(getApplication<Application>().canPostNotifications()) }
-    ) { enabled, permitted -> ProtectionFacts(enabled, permitted) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProtectionFacts())
+    private val protectionFactsSource = ProtectionFactsSource(
+        alertsEnabled = repository.notificationsEnabled,
+        readNotificationsPermitted = { getApplication<Application>().canPostNotifications() }
+    )
+
+    val protectionFacts: StateFlow<ProtectionFacts> = protectionFactsSource.flow
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            protectionFactsSource.initialValue
+        )
+
+    /** Re-reads the OS notification grant on resume or when opening Protection Status. */
+    fun refreshProtectionFacts() {
+        protectionFactsSource.refresh()
+    }
 
     private val network = QuakeNetwork.from(application)
 
@@ -838,6 +873,7 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
      * would be covering the thing it describes.
      */
     fun onProtectionStatusClicked() {
+        refreshProtectionFacts()
         _uiState.update { state ->
             if (state is WarningUiState.Idle) state.copy(isProtectionStatusOpen = true) else state
         }

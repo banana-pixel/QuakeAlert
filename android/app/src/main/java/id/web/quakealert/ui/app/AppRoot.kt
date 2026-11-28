@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -79,7 +79,7 @@ fun AppRoot(
                         // A modal, not a destination: MainScreen stays composed
                         // underneath so the wizard's scrim dims the screen the user
                         // launched it from, exactly like every other overlay here.
-                        var showAddSensor by remember { mutableStateOf(false) }
+                        var showAddSensor by rememberSaveable { mutableStateOf(false) }
                         val appLang by viewModel.displayLang.collectAsStateWithLifecycle()
                         MainScreen(
                             modifier = Modifier.fillMaxSize(),

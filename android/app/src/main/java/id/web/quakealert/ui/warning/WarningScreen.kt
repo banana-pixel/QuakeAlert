@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.net.toUri
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import id.web.quakealert.R
@@ -62,6 +63,11 @@ fun WarningRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val protectionFacts by viewModel.protectionFacts.collectAsStateWithLifecycle()
     val lang by viewModel.displayLang.collectAsStateWithLifecycle()
+
+    LifecycleResumeEffect(Unit) {
+        viewModel.refreshProtectionFacts()
+        onPauseOrDispose { }
+    }
 
     val context = LocalContext.current
     val shareEvent: (QuakeHistoryItem) -> Unit = remember(context, lang) {
