@@ -1,0 +1,23 @@
+title = "QuakeAlert gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allowlisted test fixtures, CI placeholders, example templates, and redacted security docs"
+paths = [
+    '''^\.github/workflows/ci\.yml$''',
+    '''^server/scripts/sim_.*\.sh$''',
+    '''^server/scripts/sim_setup_nodes.*\.go$''',
+    '''_test\.go$''',
+    '''Test\.kt$''',
+    '''^firmware/test/''',
+    '''\.example$''',
+    '''^docs/planning/security/''',
+]
+regexes = [
+    '''eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.eyJzdWIiOiIzYTc4''',
+    '''00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff''',
+    '''0000000000000000000000000000000000000000000000000000000000000001''',
+    '''devpassword''',
+]

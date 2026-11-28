@@ -1,3 +1,12 @@
+> [!WARNING]
+> **SUPERSEDED HISTORICAL DOCUMENT (DOC-002).** Dokumen ini mendeskripsikan desain historis yang sudah tidak berlaku (layanan Python `bridge.py`, topik MQTT `seismo/*`, database SQLite `laporan_gempa.db`, dan siaran single-sensor tanpa konsensus). Jangan gunakan dokumen ini sebagai acuan implementasi.
+>
+> Sumber kebenaran arsitektur saat ini:
+> - Kontrak wire & skema: [`contracts/`](../contracts/) (`openapi/openapi.yaml`, `mqtt/*.schema.json`, `fcm/alert_payload.json`)
+> - Status implementasi & validasi: [`docs/CURRENT_STATE.md`](CURRENT_STATE.md)
+> - Spesifikasi klien & keputusan: [`docs/CLIENT_SPEC.md`](CLIENT_SPEC.md), [`docs/DECISIONS.md`](DECISIONS.md)
+> - Audit & provisioning firmware ESP32: [`firmware/AUDIT.md`](../firmware/AUDIT.md)
+
 # System Architecture: QuakeAlert Real-Time EEW
 
 ## 1. System Overview

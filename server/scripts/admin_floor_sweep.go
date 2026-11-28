@@ -31,12 +31,12 @@
 //     =on) agar dijamin, bukan sekadar diklaim.
 //
 //  4. HANYA MENJAWAB DETEKSI. Alat ini TIDAK mengukur:
-//       - LATENSI (seberapa lebih awal lantai lebih rendah memicu): kurva
-//         pertumbuhan PGA intra-event (saat 100->140 dilewati) TIDAK terekam —
-//         firmware hanya mencatat PRELIM peak-so-far dan FINAL peak (F-04).
-//       - LAJU PERINGATAN PALSU (metric D, 05-experiment): butuh baterai
-//         gangguan fisik di bench, bukan pemutaran ulang riwayat. Baris
-//         100-140 gal di 08-safety §2 KOSONG sampai baterai itu dijalankan.
+//     - LATENSI (seberapa lebih awal lantai lebih rendah memicu): kurva
+//     pertumbuhan PGA intra-event (saat 100->140 dilewati) TIDAK terekam —
+//     firmware hanya mencatat PRELIM peak-so-far dan FINAL peak (F-04).
+//     - LAJU PERINGATAN PALSU (metric D, 05-experiment): butuh baterai
+//     gangguan fisik di bench, bukan pemutaran ulang riwayat. Baris
+//     100-140 gal di 08-safety §2 KOSONG sampai baterai itu dijalankan.
 //     Sapuan deteksi adalah SATU dari enam metrik, bukan keputusan.
 //
 // Pemakaian (mode DB, jendela nyata — dijalankan PEMILIK atas basis read-only):
@@ -432,8 +432,3 @@ func die(format string, args ...any) {
 	fmt.Fprintf(os.Stderr, "admin_floor_sweep: "+format+"\n", args...)
 	os.Exit(1)
 }
-
-
-
-
-
