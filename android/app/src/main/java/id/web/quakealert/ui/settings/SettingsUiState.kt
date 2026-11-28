@@ -5,6 +5,7 @@
 package id.web.quakealert.ui.settings
 
 import androidx.compose.runtime.Immutable
+import id.web.quakealert.BuildConfig
 import id.web.quakealert.data.AppSettingsRepository
 import id.web.quakealert.data.UnitSystem
 import id.web.quakealert.domain.DisplayLanguage
@@ -126,7 +127,7 @@ data class SettingsUiState(
     val language: AppLanguage = AppLanguage.SYSTEM,
     val unitSystem: UnitSystem = UnitSystem.METRIC,
     val appCredit: String = "QuakeAlert App by @banana-pixel",
-    val appVersion: String = "v 1.0.1 (Beta)",
+    val appVersion: String = "v ${BuildConfig.VERSION_NAME}",
     val showAboutModal: Boolean = false
 ) {
 
