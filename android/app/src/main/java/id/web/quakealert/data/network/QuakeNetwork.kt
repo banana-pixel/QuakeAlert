@@ -12,6 +12,7 @@ import id.web.quakealert.data.local.SessionStore
 import id.web.quakealert.data.local.TerminalLedgerStorage
 import id.web.quakealert.data.local.terminalLedgerDataStore
 import id.web.quakealert.data.push.PushRegistrar
+import id.web.quakealert.device.AlertSiren
 import id.web.quakealert.device.SystemMonotonicClock
 import id.web.quakealert.domain.AlertDedup
 import id.web.quakealert.domain.ActiveAlertBoard
@@ -24,6 +25,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Hand-rolled service locator for the network layer.
@@ -193,6 +195,25 @@ class QuakeNetwork private constructor(context: Context) {
      * warning activity observes the latest accepted event revision and rank live.
      */
     val activeAlertStore: ActiveAlertStore get() = lifecycleCoordinator.store
+
+    /**
+     * Single process-wide siren player shared by [id.web.quakealert.ui.warning.WarningActivity]
+     * and [id.web.quakealert.ui.warning.WarningViewModel] so `PRELIM -> FINAL` updates or
+     * overlapping foreground/full-screen surfaces can never stack two looping sirens.
+     */
+    val alertSiren: AlertSiren by lazy { AlertSiren(appContext) }
+
+    private val activeWarningActivities = AtomicInteger(0)
+
+    val isWarningActivityActive: Boolean get() = activeWarningActivities.get() > 0
+
+    fun onWarningActivityCreated() {
+        activeWarningActivities.incrementAndGet()
+    }
+
+    fun onWarningActivityDestroyed() {
+        activeWarningActivities.updateAndGet { (it - 1).coerceAtLeast(0) }
+    }
 
     /** FCM token registration + topic subscription, a no-op without Firebase. */
     val pushRegistrar: PushRegistrar by lazy {

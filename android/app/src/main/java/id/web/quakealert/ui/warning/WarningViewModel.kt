@@ -153,7 +153,7 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
 
     private val apiClient = network.apiClient
 
-    private val siren = AlertSiren(application)
+    private val siren: AlertSiren get() = network.alertSiren
 
     private val torch = TorchController(application)
 
@@ -931,7 +931,9 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
      * one failure here the user cannot recover from inside the app.
      */
     override fun onCleared() {
-        siren.release()
+        if (!network.isWarningActivityActive) {
+            siren.release()
+        }
         torch.stop()
         super.onCleared()
     }

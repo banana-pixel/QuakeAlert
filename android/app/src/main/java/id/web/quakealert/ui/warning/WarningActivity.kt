@@ -53,14 +53,14 @@ import kotlinx.coroutines.launch
  * reaching `onCreate` already means "this quake is inside the user's radius". The
  * siren therefore starts here unconditionally.
  *
- * It owns its own [AlertSiren] and [TorchController] rather than sharing
- * [WarningViewModel]'s: that ViewModel belongs to MainActivity's screen, which may
- * not exist. Both effects are torn down in [onDestroy], so a torch cannot outlive
- * the alert that turned it on.
+ * It shares the process-wide [AlertSiren] from [QuakeNetwork] with
+ * [WarningViewModel] so overlapping surfaces or `PRELIM -> FINAL` updates cannot
+ * stack two looping sirens, while owning its own [TorchController] torn down in
+ * [onDestroy].
  */
 class WarningActivity : ComponentActivity() {
 
-    private val siren by lazy { AlertSiren(this) }
+    private val siren: AlertSiren by lazy { QuakeNetwork.from(applicationContext).alertSiren }
 
     private val torch by lazy { TorchController(this) }
 
@@ -130,6 +130,7 @@ class WarningActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         val network = QuakeNetwork.from(applicationContext)
+        network.onWarningActivityCreated()
         val coordinator = network.lifecycleCoordinator
         val baseAlert = intent.toActiveAlert()
         val rev = intent.getIntExtra(EXTRA_EVENT_REVISION, 0)
@@ -209,7 +210,7 @@ class WarningActivity : ComponentActivity() {
             // whether its siren actually began. Nothing here makes a decision the
             // gate did not already make before this Activity exists.
             android.util.Log.i(TAG, RaiseOutcomeLog.fullscreenShown(state.eventId, System.currentTimeMillis()))
-            siren.start()
+            if (!state.isMuted) siren.start()
             if (siren.isActive) {
                 android.util.Log.i(TAG, RaiseOutcomeLog.sirenStarted(state.eventId, System.currentTimeMillis()))
             }
@@ -292,6 +293,7 @@ class WarningActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         val network = QuakeNetwork.from(applicationContext)
+        network.onWarningActivityCreated()
         val coordinator = network.lifecycleCoordinator
         val next = intent.toActiveAlert()
         val rev = intent.getIntExtra(EXTRA_EVENT_REVISION, 0)
@@ -523,6 +525,7 @@ class WarningActivity : ComponentActivity() {
             )
         }
         siren.release()
+        QuakeNetwork.from(applicationContext).onWarningActivityDestroyed()
         torch.stop()
         super.onDestroy()
     }
