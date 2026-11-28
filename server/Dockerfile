@@ -12,9 +12,9 @@
 # =============================================================================
 
 # --- Stage 1: build ----------------------------------------------------------
-# Versi Go dipin (bukan :latest) agar build hari ini dan build enam bulan lagi
-# menghasilkan binary yang sama; go.mod menuntut >= 1.24.0.
-FROM golang:1.24-alpine AS builder
+# Versi Go dipin dengan digest multi-arch (DEP-001) agar build hari ini
+# dan enam bulan lagi menghasilkan binary yang sama; go.mod menuntut >= 1.24.0.
+FROM golang:1.24-alpine@sha256:8bee1901f1e530bfb4a7850aa7a479d17ae3a18beb6e09064ed54cfd245b7191 AS builder
 
 WORKDIR /src
 
@@ -38,15 +38,10 @@ RUN CGO_ENABLED=0 GOOS=linux go build \
 # distroless static: tanpa shell, tanpa package manager, tanpa busybox. Sebuah
 # RCE di sini tidak menemukan `sh` untuk dieksekusi. Bawaannya sudah termasuk
 # CA root (dibutuhkan FCM HTTP v1 + MQTTS) dan /etc/passwd berisi user nonroot.
-FROM gcr.io/distroless/static-debian12:nonroot
+FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
 
 # Zona waktu tidak ikut di distroless static; server bekerja dalam UTC dan epoch
 # millis di seluruh kontrak, jadi ini dinyatakan eksplisit ketimbang diwarisi.
-ARG VERSION=dev
-LABEL org.opencontainers.image.title="QuakeAlert Server" \
-      org.opencontainers.image.source="https://github.com/banana-pixel/quakealert" \
-      org.opencontainers.image.version="${VERSION}"
-
 ARG VERSION=dev
 LABEL org.opencontainers.image.title="QuakeAlert Server" \
       org.opencontainers.image.source="https://github.com/banana-pixel/quakealert" \

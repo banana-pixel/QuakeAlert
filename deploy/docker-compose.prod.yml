@@ -29,7 +29,7 @@ x-logging: &default_logging
 services:
   # --- Reverse proxy: satu-satunya pintu HTTP(S) -----------------------------
   caddy:
-    image: caddy:2-alpine
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     container_name: quakealert-caddy
     restart: unless-stopped
     mem_limit: 96m
@@ -179,7 +179,7 @@ services:
 
   # --- Migrasi skema (sekali jalan, idempoten) -------------------------------
   migrate:
-    image: migrate/migrate:v4.17.0
+    image: migrate/migrate:v4.17.0@sha256:4d017c6fb5997127093648cab09e63d377997125c3d3dcca18e5d1c847da49fa
     container_name: quakealert-migrate
     restart: "no"
     mem_limit: 64m
@@ -197,7 +197,7 @@ services:
 
   # --- Redis (rate limiter reroll pseudonym) ---------------------------------
   redis:
-    image: redis:7-alpine
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     container_name: quakealert-redis
     restart: unless-stopped
     mem_limit: 64m
@@ -218,7 +218,7 @@ services:
 
   # --- Mosquitto (MQTTS saja) ------------------------------------------------
   mosquitto:
-    image: eclipse-mosquitto:2
+    image: eclipse-mosquitto:2@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4
     container_name: quakealert-mosquitto
     restart: unless-stopped
     mem_limit: 96m

@@ -47,6 +47,7 @@ for user in "$MQTT_SERVER_USER" "$MQTT_NODE_USER" "$MQTT_MONITOR_USER"; do
 done
 
 OUT=mosquitto/passwd
+MOSQUITTO_IMAGE="eclipse-mosquitto:2@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 : # pre-create dihapus: mosquitto_passwd -c menolak menimpa file yang sudah ada
@@ -57,7 +58,7 @@ docker run --rm -i \
     -e SU="$MQTT_SERVER_USER" -e SP="$MQTT_SERVER_PASSWORD" \
     -e NU="$MQTT_NODE_USER"   -e NP="$MQTT_NODE_PASSWORD" \
     -e MU="$MQTT_MONITOR_USER" -e MP="$MQTT_MONITOR_PASSWORD" \
-    eclipse-mosquitto:2 sh -c '
+    "$MOSQUITTO_IMAGE" sh -c '
         set -e
         # -b: password sebagai argumen. Ia terlihat di daftar proses container
         # sekali-pakai ini dan tidak pernah menyentuh disk host selain sebagai
@@ -67,11 +68,13 @@ docker run --rm -i \
         mosquitto_passwd -b    /work/passwd "$MU" "$MP"
     '
 
-docker run --rm -v "$TMP:/work:z" -v "$(pwd)/mosquitto:/out:z" eclipse-mosquitto:2 sh -c "cp /work/passwd /out/passwd && chown 1883:1883 /out/passwd && chmod 0640 /out/passwd"
+docker run --rm -v "$TMP:/work:z" -v "$(pwd)/mosquitto:/out:z" "$MOSQUITTO_IMAGE" sh -c "cp /work/passwd /out/passwd && chown 1883:1883 /out/passwd && chmod 0640 /out/passwd"
 # uid 1883 = user mosquitto di dalam image; tanpa ini broker tidak bisa membaca
 # file-nya dan menolak SEMUA koneksi (allow_anonymous false).
 chown 1883:1883 "$OUT" 2>/dev/null ||
     echo "[mqtt-users] catatan: chown gagal (butuh root); pastikan uid 1883 dapat membaca $OUT" >&2
 
 echo "[mqtt-users] $OUT ditulis ($(grep -c : "$OUT") user)"
-echo "[mqtt-users] jalankan 'docker compose -f docker-compose.prod.yml kill -s HUP mosquitto' bila broker sudah berjalan"
+# Temuan B1 / MQ-007: sinyal HUP pada Mosquitto TIDAK memuat ulang file passwd;
+# container harus di-recreate agar kredensial hasil rotasi berlaku.
+echo "[mqtt-users] bila broker sudah berjalan, jalankan: docker compose -f docker-compose.prod.yml --env-file ${ENV_FILE} up -d --force-recreate --no-deps mosquitto"
