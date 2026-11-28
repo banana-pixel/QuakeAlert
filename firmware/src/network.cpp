@@ -71,6 +71,21 @@ bool isValidStationId(const char* id) {
 }
 
 // ------------------------------------------------------------------
+// Validasi hmac_key dari portal (FW-005): tepat 64 karakter hex (32 byte).
+// ------------------------------------------------------------------
+bool isValidHmacKey(const char* key) {
+    if (key == nullptr || strlen(key) != HMAC_HEX_LENGTH) return false;
+    for (size_t i = 0; i < HMAC_HEX_LENGTH; ++i) {
+        const char c = key[i];
+        const bool isHex = (c >= '0' && c <= '9') ||
+                           (c >= 'a' && c <= 'f') ||
+                           (c >= 'A' && c <= 'F');
+        if (!isHex) return false;
+    }
+    return true;
+}
+
+// ------------------------------------------------------------------
 // Thread-safe location state writers
 // ------------------------------------------------------------------
 void setLocationCoordinates(float latitude, float longitude) {
@@ -140,6 +155,28 @@ void initWifi() {
             DynamicJsonDocument doc(1024);
             DeserializationError err = deserializeJson(doc, body);
             if (!err) {
+                // Validasi station_id dan hmac_key (FW-005) SEBELUM uji Wi-Fi
+                // maupun penulisan NVS, agar payload invalid ditolak atomik (400).
+                const char* sentStationId = nullptr;
+                if (doc["station_id"].is<const char*>()) {
+                    const char* sid = doc["station_id"] | "";
+                    if (!isValidStationId(sid)) {
+                        Serial.printf("Rejected /config: bad station_id '%s'\n", sid);
+                        configServer->send(400, "application/json",
+                                           "{\"status\":\"error\",\"message\":\"invalid_station_id\"}");
+                        return;
+                    }
+                    sentStationId = sid;
+                }
+
+                const char* hmacKey = doc["hmac_key"] | "";
+                if (hmacKey[0] != '\0' && !isValidHmacKey(hmacKey)) {
+                    Serial.println("Rejected /config: invalid_hmac_key");
+                    configServer->send(400, "application/json",
+                                       "{\"status\":\"error\",\"message\":\"invalid_hmac_key\"}");
+                    return;
+                }
+
                 // Uji kredensial SEBELUM menyimpan apa pun: password salah yang
                 // lolos akan melahirkan node bisu — tersimpan, reboot, lalu gagal
                 // connect dalam diam tanpa portal untuk memperbaikinya. AP_STA
@@ -182,33 +219,13 @@ void initWifi() {
                 // NVS key NVS_KEY_HMAC; dipakai publishTrigger untuk menandatangani
                 // payload byte-identik dengan server Go. Hanya di-set bila dikirim
                 // saat provisioning agar tidak menimpa key yang sudah ada.
-                const char* hmacKey = doc["hmac_key"] | "";
                 if (hmacKey[0] != '\0') {
                     p.putString(NVS_KEY_HMAC, hmacKey);
                     Serial.println("HMAC key provisioned to NVS.");
                 }
 
-                // --- Handoff wizard "Add a Sensor" (server: POST /nodes/provision) ---
-                //
-                // station_id ditolak KERAS bila bentuknya salah, dan seluruh
-                // payload ditolak bersamanya: identitas adalah kunci topik MQTT
-                // dan kunci voting konsensus — nilai sampah tidak boleh masuk
-                // NVS hanya karena datang bersama kredensial Wi-Fi yang sah.
-                // Menolak total (bukan mengabaikan field) memberi wizard satu
-                // kontrak yang sederhana: 400 berarti coba ulang tanpa setengah
-                // konfigurasi tersimpan.
-                const char* sentStationId = nullptr;
-                if (doc["station_id"].is<const char*>()) {
-                    const char* sid = doc["station_id"] | "";
-                    if (!isValidStationId(sid)) {
-                        p.end();
-                        Serial.printf("Rejected /config: bad station_id '%s'\n", sid);
-                        configServer->send(400, "application/json",
-                                           "{\"status\":\"error\",\"message\":\"invalid_station_id\"}");
-                        return;
-                    }
-                    p.putString("station_id", sid);
-                    sentStationId = sid;
+                if (sentStationId != nullptr) {
+                    p.putString("station_id", sentStationId);
                 }
 
                 // Broker dioverride per-node dengan jawaban provisioning; field
