@@ -63,7 +63,7 @@ enum class DetailsError {
 /** Why the WLAN step refuses to configure. */
 enum class LinkError {
     SSID_REQUIRED,
-    PASSWORD_TOO_SHORT
+    PASSWORD_TOO_LONG
 }
 
 /**
@@ -155,7 +155,7 @@ object WifiRules {
 
     fun validate(ssid: String, password: String): LinkError? = when {
         ssid.isBlank() -> LinkError.SSID_REQUIRED
-        password.isNotEmpty() && password.length > MAX_PASSWORD_LENGTH -> LinkError.PASSWORD_TOO_SHORT
+        password.isNotEmpty() && password.length > MAX_PASSWORD_LENGTH -> LinkError.PASSWORD_TOO_LONG
         else -> null
     }
 }

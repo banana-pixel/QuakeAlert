@@ -285,14 +285,14 @@ internal fun LinkError.message(lang: DisplayLanguage = DisplayLanguage.EN): Stri
 // Indonesian branch (B2).
 internal fun LinkError.messageId(): String = when (this) {
     LinkError.SSID_REQUIRED -> "Pilih jaringan Wi-Fi untuk sensor ini."
-    LinkError.PASSWORD_TOO_SHORT ->
+    LinkError.PASSWORD_TOO_LONG ->
         "Kata sandi terlalu panjang untuk disimpan sensor. " +
             "Maksimal ${WifiRules.MAX_PASSWORD_LENGTH} karakter."
 }
 
 internal fun LinkError.messageEn(): String = when (this) {
     LinkError.SSID_REQUIRED -> "Choose the network your sensor should join."
-    LinkError.PASSWORD_TOO_SHORT ->
+    LinkError.PASSWORD_TOO_LONG ->
         "That password is longer than the sensor can store. " +
             "Keep it under ${WifiRules.MAX_PASSWORD_LENGTH} characters."
 }

@@ -93,7 +93,7 @@ class AddSensorStateTest {
 
         state = AddSensorState(selectedSsid = "HomeWifi", wifiPassword = "x".repeat(65))
             .advanceIfLinkValid()
-        assertEquals(LinkError.PASSWORD_TOO_SHORT, state.linkError)
+        assertEquals(LinkError.PASSWORD_TOO_LONG, state.linkError)
 
         // Open networks are legitimate: empty password passes.
         state = AddSensorState(selectedSsid = "FreeNet").advanceIfLinkValid()

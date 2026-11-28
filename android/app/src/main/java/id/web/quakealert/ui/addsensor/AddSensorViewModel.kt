@@ -181,6 +181,11 @@ class AddSensorViewModel(application: Application) : AndroidViewModel(applicatio
             _state.update { it.copy(failure = WizardFailure.PLACE_NAME_MISSING) }
             return
         }
+        val nameError = SensorNameRules.validate(resolvedName)
+        if (nameError != null) {
+            _state.update { it.copy(detailsError = nameError) }
+            return
+        }
         _state.update { it.copy(failure = null, detailsError = null) }
         provisionNode(resolvedName)
     }
@@ -292,10 +297,12 @@ class AddSensorViewModel(application: Application) : AndroidViewModel(applicatio
             nodeLink.sendConfig(payload).fold(
                 onSuccess = { echo ->
                     Log.i(TAG, "portal accepted config")
+                    // Release SoftAP binding before calling internet APIs so Wi-Fi-only
+                    // phones restore their default route first.
+                    nodeLink.releaseNode()
                     ensureServerKnowsAPosition()
                     _state.update { it.onNodeConfigured(echo).copy(isBusy = false) }
                     startConfirmLoop()
-                    nodeLink.releaseNode()
                 },
                 onFailure = { throwable ->
                     Log.w(TAG, "portal rejected config", throwable)

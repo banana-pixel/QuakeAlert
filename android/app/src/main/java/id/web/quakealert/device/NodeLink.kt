@@ -190,8 +190,8 @@ class NodeLink(context: Context) {
 
     private fun clientFor(network: Network?): OkHttpClient {
         val base = OkHttpClient.Builder()
-            .connectTimeout(PORTAL_TIMEOUT_S, TimeUnit.SECONDS)
-            .readTimeout(PORTAL_TIMEOUT_S, TimeUnit.SECONDS)
+            .connectTimeout(PORTAL_CONNECT_TIMEOUT_S, TimeUnit.SECONDS)
+            .readTimeout(PORTAL_READ_TIMEOUT_S, TimeUnit.SECONDS)
             .callTimeout(PORTAL_CALL_TIMEOUT_S, TimeUnit.SECONDS)
             .build()
         if (network == null) return base
@@ -222,8 +222,11 @@ class NodeLink(context: Context) {
         /** The node's address inside its own SoftAP network. */
         const val NODE_ADDRESS = "192.168.4.1"
 
-        private const val PORTAL_TIMEOUT_S = 10L
-        private const val PORTAL_CALL_TIMEOUT_S = 30L
+        private const val PORTAL_CONNECT_TIMEOUT_S = 10L
+        // Must exceed ESP32 WIFI_PROVISION_CONNECT_TIMEOUT_MS (15 s) so 400 wifi_connect_failed
+        // arrives before OkHttp times out.
+        private const val PORTAL_READ_TIMEOUT_S = 25L
+        private const val PORTAL_CALL_TIMEOUT_S = 35L
 
         /** Join-dialog window; past this, bind fails and Rescan restarts it. */
         const val BIND_TIMEOUT_MS = 45_000L
