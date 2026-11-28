@@ -4,6 +4,7 @@
 
 package id.web.quakealert.service
 
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
@@ -353,6 +354,8 @@ open class DefaultNotificationFrameworkAdapter : NotificationFrameworkAdapter {
 
     override fun buildNotification(builder: NotificationCompat.Builder): Notification = builder.build()
 
+    // Upstream admission checks canPost(context) and executeDrainerWorkItem catches SecurityException (RuntimeException).
+    @SuppressLint("MissingPermission")
     override fun notify(context: Context, notificationId: Int, notification: Notification) {
         NotificationManagerCompat.from(context).notify(notificationId, notification)
     }
