@@ -76,13 +76,19 @@ void initMPU() {
     mpu.setClockSource(MPU6050_CLOCK_PLL_ZGYRO);
     mpu.setFullScaleGyroRange(MPU6050_GYRO_FS_500);
     mpu.setFullScaleAccelRange(MPU6050_ACCEL_FS_4);
-    mpu.setDLPFMode(MPU6050_DLPF_BW_5);
+    mpu.setDLPFMode(MPU6050_DLPF_BW_10);
     mpu.setRate(99);
 
     pinMode(INTERRUPT_PIN, INPUT);
     devStatus = mpu.dmpInitialize();
 
     if (devStatus == 0) {
+        // Re-apply accel full-scale range, 10 Hz DLPF, and sample rate after
+        // dmpInitialize() so DMP defaults cannot silently override FS_4 / BW_10.
+        mpu.setFullScaleAccelRange(MPU6050_ACCEL_FS_4);
+        mpu.setDLPFMode(MPU6050_DLPF_BW_10);
+        mpu.setRate(99);
+
         mpu.CalibrateAccel(15);
         mpu.CalibrateGyro(15);
         mpu.setDMPEnabled(true);
@@ -90,10 +96,24 @@ void initMPU() {
         DMPReady = true;
         packetSize = mpu.dmpGetFIFOPacketSize();
 
+        int16_t ax = 0, ay = 0, az = 0;
+        mpu.getAcceleration(&ax, &ay, &az);
+        const float raw1gGal = sqrtf(
+            static_cast<float>(ax) * ax +
+            static_cast<float>(ay) * ay +
+            static_cast<float>(az) * az
+        ) * DATA_RATIO;
+
         if (initializeSensorInterrupts()) {
-            Serial.println("MPU6050 Initialized & Configured (FS_4/100Hz, ISR semaphore)");
+            Serial.printf("MPU6050 Initialized & Configured (FS=%u, DLPF=%u, 1g=%.1f gal, ISR semaphore)\n",
+                          mpu.getFullScaleAccelRange(),
+                          mpu.getDLPFMode(),
+                          raw1gGal);
         } else {
-            Serial.println("MPU6050 init warning: interrupt semaphore not ready");
+            Serial.printf("MPU6050 init warning: interrupt semaphore not ready (FS=%u, DLPF=%u, 1g=%.1f gal)\n",
+                          mpu.getFullScaleAccelRange(),
+                          mpu.getDLPFMode(),
+                          raw1gGal);
         }
     } else {
         DMPReady = false;

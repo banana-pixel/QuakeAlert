@@ -16,6 +16,8 @@ void checkNtpSync();
 bool refreshLocation();
 void networkMaintenanceTask(void* pvParameters);
 void handleProvisioningLoop();
+void resetWifiCredentialsOnly();
+void printWifiScanSummary();
 
 
 #endif  // NETWORK_H

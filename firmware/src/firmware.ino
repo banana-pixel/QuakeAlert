@@ -471,9 +471,34 @@ void setup() {
     Serial.printf("System Ready (%s) [Boots: %d]\n", FIRMWARE_VERSION, bootCount);
 }
 
+void handleSerialCommands() {
+    static char cmdBuf[32];
+    static size_t cmdLen = 0;
+
+    while (Serial.available() > 0) {
+        const char ch = static_cast<char>(Serial.read());
+        if (ch == '\r' || ch == '\n') {
+            if (cmdLen > 0) {
+                cmdBuf[cmdLen] = '\0';
+                if (strcmp(cmdBuf, "WIFI_RESET") == 0) {
+                    resetWifiCredentialsOnly();
+                } else if (strcmp(cmdBuf, "WIFI_SCAN") == 0) {
+                    printWifiScanSummary();
+                } else {
+                    Serial.printf("Unknown serial command: '%s' (supported: WIFI_RESET, WIFI_SCAN)\n", cmdBuf);
+                }
+                cmdLen = 0;
+            }
+        } else if (ch >= 32 && ch <= 126 && cmdLen + 1 < sizeof(cmdBuf)) {
+            cmdBuf[cmdLen++] = ch;
+        }
+    }
+}
+
 void loop() {
     esp_task_wdt_reset();
 
+    handleSerialCommands();
     handleProvisioningLoop();
 
     monitorHeap();

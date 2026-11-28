@@ -128,7 +128,87 @@ void clearLocationCoordinates() {
 bool isProvisioningMode = false;
 WebServer* configServer = nullptr;
 
+namespace {
+
+bool wifiEventsRegistered = false;
+
+void registerWifiEventHandlers() {
+    if (wifiEventsRegistered) return;
+    wifiEventsRegistered = true;
+    WiFi.onEvent([](WiFiEvent_t event, WiFiEventInfo_t info) {
+        switch (event) {
+            case ARDUINO_EVENT_WIFI_STA_GOT_IP:
+                Serial.printf("WiFi Connected! IP=%s RSSI=%d dBm Ch=%d BSSID=%s\n",
+                              WiFi.localIP().toString().c_str(),
+                              WiFi.RSSI(),
+                              WiFi.channel(),
+                              WiFi.BSSIDstr().c_str());
+                break;
+            case ARDUINO_EVENT_WIFI_STA_DISCONNECTED:
+                Serial.printf("WiFi STA disconnected (reason=%u)\n",
+                              static_cast<unsigned>(info.wifi_sta_disconnected.reason));
+                break;
+            default:
+                break;
+        }
+    });
+}
+
+void configureStaForStrongestAp() {
+    WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
+    WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
+    WiFi.setSleep(false);
+}
+
+}  // namespace
+
+void printWifiScanSummary() {
+    Serial.println("Scanning 2.4GHz WiFi APs...");
+    const wifi_mode_t prevMode = WiFi.getMode();
+    if (prevMode == WIFI_AP) {
+        WiFi.mode(WIFI_AP_STA);
+    } else if (prevMode == WIFI_OFF) {
+        WiFi.mode(WIFI_STA);
+    }
+    const int n = WiFi.scanNetworks(false, true);
+    if (n <= 0) {
+        Serial.printf("WiFi scan returned %d\n", n);
+    } else {
+        Serial.printf("WiFi scan found %d AP(s):\n", n);
+        for (int i = 0; i < n; ++i) {
+            Serial.printf("  [%d] ssid='%s' rssi=%d ch=%d bssid=%s enc=%d\n",
+                          i,
+                          WiFi.SSID(i).c_str(),
+                          WiFi.RSSI(i),
+                          WiFi.channel(i),
+                          WiFi.BSSIDstr(i).c_str(),
+                          static_cast<int>(WiFi.encryptionType(i)));
+        }
+    }
+    WiFi.scanDelete();
+    if (prevMode == WIFI_AP) {
+        WiFi.mode(WIFI_AP);
+    }
+}
+
+void resetWifiCredentialsOnly() {
+    Serial.println("Clearing saved WiFi SSID/password ONLY (preserving node identity)...");
+    Preferences prefs;
+    prefs.begin("quake-app", false);
+    prefs.remove("ssid");
+    prefs.remove("password");
+    prefs.end();
+
+    WiFi.disconnect(true, true);
+    Serial.printf("WiFi cleared; Station ID %s preserved. Restarting...\n", StationID);
+    Serial.flush();
+    delay(500);
+    ESP.restart();
+}
+
 void initWifi() {
+    registerWifiEventHandlers();
+
     Preferences prefs;
     prefs.begin("quake-app", false);
     String ssid = prefs.getString("ssid", "");
@@ -136,8 +216,10 @@ void initWifi() {
     prefs.end();
 
     if (ssid.length() > 0) {
-        Serial.println("Saved WiFi credentials found. Starting in STATION mode.");
+        Serial.printf("Saved WiFi credentials found (SSID='%s'). Starting in STATION mode.\n",
+                      ssid.c_str());
         WiFi.mode(WIFI_STA);
+        configureStaForStrongestAp();
         WiFi.begin(ssid.c_str(), pass.c_str());
         return;
     }
@@ -148,6 +230,42 @@ void initWifi() {
     isProvisioningMode = true;
 
     configServer = new WebServer(80);
+
+    // Lightweight Wi-Fi-only HTML page so reconfiguring SSID via browser preserves
+    // the node's existing station_id and hmac_key (the Android Add-Sensor wizard
+    // provisions a fresh station_id via /nodes/provision).
+    configServer->on("/", HTTP_GET, []() {
+        char html[1900];
+        snprintf(
+            html, sizeof(html),
+            "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
+            "<title>QuakeSetup Wi-Fi</title>"
+            "<style>body{font-family:sans-serif;max-width:420px;margin:24px auto;padding:0 16px}"
+            "input,select,button{width:100%%;padding:10px;margin:6px 0;box-sizing:border-box}"
+            "button{cursor:pointer}</style></head><body>"
+            "<h3>QuakeAlert Sensor Wi-Fi Setup</h3>"
+            "<p>Station ID: <b>%s</b> (tetap terjaga)</p>"
+            "<button type='button' onclick='scan()'>Scan Wi-Fi 2.4GHz</button>"
+            "<select id='list' onchange=\"document.getElementById('s').value=this.value\"><option value=''>-- Pilih SSID --</option></select>"
+            "<input id='s' placeholder='SSID Wi-Fi (2.4 GHz WPA2)'>"
+            "<input id='p' type='password' placeholder='Password Wi-Fi'>"
+            "<button type='button' onclick='save()'>Simpan Wi-Fi &amp; Reboot</button>"
+            "<pre id='m'></pre><script>"
+            "function scan(){document.getElementById('m').textContent='Scanning...';"
+            "fetch('/scan').then(r=>r.json()).then(a=>{var l=document.getElementById('list');"
+            "l.innerHTML='<option value=\"\">-- Pilih SSID --</option>';"
+            "a.forEach(x=>{var o=document.createElement('option');o.value=o.textContent=x;l.appendChild(o);});"
+            "document.getElementById('m').textContent='Ditemukan '+a.length+' jaringan.';"
+            "}).catch(e=>document.getElementById('m').textContent='Scan gagal: '+e);}"
+            "function save(){document.getElementById('m').textContent='Menguji koneksi Wi-Fi...';"
+            "fetch('/config',{method:'POST',headers:{'Content-Type':'application/json'},"
+            "body:JSON.stringify({ssid:document.getElementById('s').value,password:document.getElementById('p').value})})"
+            ".then(r=>r.json()).then(d=>{document.getElementById('m').textContent=JSON.stringify(d);})"
+            ".catch(e=>document.getElementById('m').textContent='Error: '+e);}"
+            "</script></body></html>",
+            StationID);
+        configServer->send(200, "text/html", html);
+    });
     
     configServer->on("/config", HTTP_POST, []() {
         if (configServer->hasArg("plain")) {
@@ -185,6 +303,7 @@ void initWifi() {
                 const char* testPass = doc["password"] | "";
                 Serial.printf("/config: testing WiFi '%s' ...\n", testSsid);
                 WiFi.mode(WIFI_AP_STA);
+                configureStaForStrongestAp();
                 WiFi.begin(testSsid, testPass);
 
                 const uint32_t startMs = millis();
@@ -350,7 +469,7 @@ bool maintainWifiConnection() {
         WiFi.reconnect();
     } else {
         Serial.println("WiFi Hard Reset...");
-        WiFi.disconnect();
+        WiFi.disconnect(false, true);
         vTaskDelay(pdMS_TO_TICKS(NETWORK_RECOVERY_DELAY_MS));
         
         // Use custom preferences connection string to safely hard reset without
@@ -361,6 +480,8 @@ bool maintainWifiConnection() {
         String pw = p.getString("password", "");
         p.end();
         if (s.length() > 0) {
+            WiFi.mode(WIFI_STA);
+            configureStaForStrongestAp();
             WiFi.begin(s.c_str(), pw.c_str());
         } else {
             WiFi.reconnect();
