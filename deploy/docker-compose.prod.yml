@@ -124,6 +124,11 @@ services:
       EVENT_TRACKER_MAX_TOMBSTONES: ${EVENT_TRACKER_MAX_TOMBSTONES:-512}
       TERMINAL_RETENTION_MS: ${TERMINAL_RETENTION_MS:-900000}
 
+      # D-044 / D-045: peringatan dini Admin Node PRELIM (fail-closed: kosong = MATI).
+      # Rollback: hapus atau kosongkan PRELIM_EARLY_WARNING_BROADCAST lalu recreate server.
+      PRELIM_EARLY_WARNING_BROADCAST: ${PRELIM_EARLY_WARNING_BROADCAST:-}
+      PRELIM_EARLY_WARNING_VALIDITY_MS: ${PRELIM_EARLY_WARNING_VALIDITY_MS:-}
+
       # S4 (peringatan pra-wujud UJI, otorisasi pemilik): semuanya diturunkan
       # eksplisit agar .env.prod adalah konfigurasi yang sebenarnya. Ketiadaan
       # dua-duanya = mode OFF yang tidak mengirim apa pun; default compose
