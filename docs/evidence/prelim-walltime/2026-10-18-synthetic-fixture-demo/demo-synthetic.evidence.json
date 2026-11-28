@@ -1,0 +1,373 @@
+{
+  "schema_version": 1,
+  "evidence_class": "RESEARCH_READ_ONLY",
+  "tool": "prelim_walltime",
+  "generated_at": 1792364957187,
+  "from_ts": 1723890000000,
+  "to_ts": 1723893000000,
+  "bars": [
+    60,
+    100,
+    140
+  ],
+  "report": {
+    "counts": {
+      "rows_total": 12,
+      "rows_ok": 10,
+      "rows_not_verified": 1,
+      "rows_v1_legacy": 1,
+      "rows_other_phase": 0,
+      "rows_attempt_unknown": 0,
+      "rows_retried_transport": 0,
+      "duplicate_phase_rows": 0,
+      "episodes": 6,
+      "episodes_complete": 4,
+      "episodes_final_only": 1,
+      "episodes_prelim_only": 1,
+      "onset_inconsistent": 0
+    },
+    "episodes": [
+      {
+        "node_id": "NODE-DEMO1",
+        "obs_seq": 1001,
+        "complete": true,
+        "final_only": false,
+        "prelim_only": false,
+        "onset_ts": 1723891000820,
+        "onset_ts_source": "SENSOR",
+        "onset_consistent": true,
+        "prelim_received_ts": 1723891002220,
+        "final_received_ts": 1723891006910,
+        "prelim_dur_ms": 1300,
+        "final_dur_ms": 6000,
+        "prelim_pga": 145,
+        "final_pga": 288.36,
+        "sensor_gain_ms": 4700,
+        "growth_ratio": 1.9886896551724138,
+        "prelim_transport_ms": 95,
+        "final_transport_ms": 80,
+        "server_provisional_lead_ms": 4690,
+        "bars": [
+          {
+            "bar": 60,
+            "fired_at_prelim": true,
+            "fired_final_only": false,
+            "crossed": true
+          },
+          {
+            "bar": 100,
+            "fired_at_prelim": true,
+            "fired_final_only": false,
+            "crossed": true
+          },
+          {
+            "bar": 140,
+            "fired_at_prelim": true,
+            "fired_final_only": false,
+            "crossed": true
+          }
+        ]
+      },
+      {
+        "node_id": "NODE-DEMO1",
+        "obs_seq": 1002,
+        "complete": true,
+        "final_only": false,
+        "prelim_only": false,
+        "onset_ts": 1723891080820,
+        "onset_ts_source": "SENSOR",
+        "onset_consistent": true,
+        "prelim_received_ts": 1723891082170,
+        "final_received_ts": 1723891088945,
+        "prelim_dur_ms": 1300,
+        "final_dur_ms": 8080,
+        "prelim_pga": 77.89,
+        "final_pga": 166,
+        "sensor_gain_ms": 6780,
+        "growth_ratio": 2.131210681730646,
+        "prelim_transport_ms": 40,
+        "final_transport_ms": 30,
+        "server_provisional_lead_ms": 6775,
+        "bars": [
+          {
+            "bar": 60,
+            "fired_at_prelim": true,
+            "fired_final_only": false,
+            "crossed": true
+          },
+          {
+            "bar": 100,
+            "fired_at_prelim": false,
+            "fired_final_only": true,
+            "crossed": true
+          },
+          {
+            "bar": 140,
+            "fired_at_prelim": false,
+            "fired_final_only": true,
+            "crossed": true
+          }
+        ]
+      },
+      {
+        "node_id": "NODE-DEMO1",
+        "obs_seq": 1003,
+        "complete": true,
+        "final_only": false,
+        "prelim_only": false,
+        "onset_ts": 1723891160820,
+        "onset_ts_source": "SENSOR",
+        "onset_consistent": true,
+        "prelim_received_ts": 1723891162150,
+        "final_received_ts": 1723891165755,
+        "prelim_dur_ms": 1300,
+        "final_dur_ms": 4900,
+        "prelim_pga": 50,
+        "final_pga": 220,
+        "sensor_gain_ms": 3600,
+        "growth_ratio": 4.4,
+        "prelim_transport_ms": 20,
+        "final_transport_ms": 20,
+        "server_provisional_lead_ms": 3605,
+        "bars": [
+          {
+            "bar": 60,
+            "fired_at_prelim": false,
+            "fired_final_only": true,
+            "crossed": true
+          },
+          {
+            "bar": 100,
+            "fired_at_prelim": false,
+            "fired_final_only": true,
+            "crossed": true
+          },
+          {
+            "bar": 140,
+            "fired_at_prelim": false,
+            "fired_final_only": true,
+            "crossed": true
+          }
+        ]
+      },
+      {
+        "node_id": "NODE-DEMO1",
+        "obs_seq": 1004,
+        "complete": true,
+        "final_only": false,
+        "prelim_only": false,
+        "onset_ts": 1723891240820,
+        "onset_ts_source": "SENSOR",
+        "onset_consistent": true,
+        "prelim_received_ts": 1723891242150,
+        "final_received_ts": 1723891242850,
+        "prelim_dur_ms": 1300,
+        "final_dur_ms": 2000,
+        "prelim_pga": 8.5,
+        "final_pga": 42.7,
+        "sensor_gain_ms": 700,
+        "growth_ratio": 5.023529411764706,
+        "prelim_transport_ms": 20,
+        "final_transport_ms": 15,
+        "server_provisional_lead_ms": 700,
+        "bars": [
+          {
+            "bar": 60,
+            "fired_at_prelim": false,
+            "fired_final_only": false,
+            "crossed": false
+          },
+          {
+            "bar": 100,
+            "fired_at_prelim": false,
+            "fired_final_only": false,
+            "crossed": false
+          },
+          {
+            "bar": 140,
+            "fired_at_prelim": false,
+            "fired_final_only": false,
+            "crossed": false
+          }
+        ]
+      },
+      {
+        "node_id": "NODE-DEMO2",
+        "obs_seq": 5001,
+        "complete": false,
+        "final_only": true,
+        "prelim_only": false,
+        "onset_ts": 1723891290820,
+        "onset_ts_source": "SENSOR",
+        "onset_consistent": true,
+        "final_received_ts": 1723891299920,
+        "final_dur_ms": 9000,
+        "final_pga": 500,
+        "final_transport_ms": 85
+      },
+      {
+        "node_id": "NODE-DEMO2",
+        "obs_seq": 5002,
+        "complete": false,
+        "final_only": false,
+        "prelim_only": true,
+        "onset_ts": 1723891400820,
+        "onset_ts_source": "SENSOR",
+        "onset_consistent": true,
+        "prelim_received_ts": 1723891402165,
+        "prelim_dur_ms": 1300,
+        "prelim_pga": 58.7,
+        "prelim_transport_ms": 35
+      }
+    ],
+    "prelim_dur_ms": {
+      "observed": 4,
+      "min": 1300,
+      "p50": 1300,
+      "p95": 1300,
+      "max": 1300,
+      "raw": [
+        1300,
+        1300,
+        1300,
+        1300
+      ]
+    },
+    "final_dur_ms": {
+      "observed": 4,
+      "min": 2000,
+      "p50": 4900,
+      "p95": 8080,
+      "max": 8080,
+      "raw": [
+        2000,
+        4900,
+        6000,
+        8080
+      ]
+    },
+    "sensor_gain_ms": {
+      "observed": 4,
+      "min": 700,
+      "p50": 3600,
+      "p95": 6780,
+      "max": 6780,
+      "raw": [
+        700,
+        3600,
+        4700,
+        6780
+      ]
+    },
+    "prelim_transport_ms": {
+      "observed": 4,
+      "min": 20,
+      "p50": 20,
+      "p95": 95,
+      "max": 95,
+      "raw": [
+        20,
+        20,
+        40,
+        95
+      ]
+    },
+    "final_transport_ms": {
+      "observed": 4,
+      "min": 15,
+      "p50": 20,
+      "p95": 80,
+      "max": 80,
+      "raw": [
+        15,
+        20,
+        30,
+        80
+      ]
+    },
+    "server_provisional_lead_ms": {
+      "observed": 4,
+      "min": 700,
+      "p50": 3605,
+      "p95": 6775,
+      "max": 6775,
+      "raw": [
+        700,
+        3605,
+        4690,
+        6775
+      ]
+    },
+    "growth_ratio": {
+      "observed": 4,
+      "min": 1.9886896551724138,
+      "p50": 2.131210681730646,
+      "p95": 5.023529411764706,
+      "max": 5.023529411764706,
+      "raw": [
+        1.9886896551724138,
+        2.131210681730646,
+        4.4,
+        5.023529411764706
+      ]
+    },
+    "ingest_latency_attempt1_ms": {
+      "observed": 10,
+      "min": 15,
+      "p50": 30,
+      "p95": 95,
+      "max": 95,
+      "raw": [
+        15,
+        20,
+        20,
+        20,
+        30,
+        35,
+        40,
+        80,
+        85,
+        95
+      ]
+    },
+    "bars": [
+      {
+        "bar": 60,
+        "fired_at_prelim": [
+          "NODE-DEMO1#1001",
+          "NODE-DEMO1#1002"
+        ],
+        "fired_final_only": [
+          "NODE-DEMO1#1003"
+        ]
+      },
+      {
+        "bar": 100,
+        "fired_at_prelim": [
+          "NODE-DEMO1#1001"
+        ],
+        "fired_final_only": [
+          "NODE-DEMO1#1002",
+          "NODE-DEMO1#1003"
+        ]
+      },
+      {
+        "bar": 140,
+        "fired_at_prelim": [
+          "NODE-DEMO1#1001"
+        ],
+        "fired_final_only": [
+          "NODE-DEMO1#1002",
+          "NODE-DEMO1#1003"
+        ]
+      }
+    ],
+    "caveats": [
+      "RESEARCH ONLY. Tidak satu pun angka di berkas ini dipakai jalur keputusan; gate, ambang, dan perilaku warning TIDAK berubah (S1, S6).",
+      "DUA JAM. dur_ms konsisten pada jam sensor; selisih received-publish mencampur jam node + server (skew NTP ikut). Angka transport dan prov-lead bukan pengukuran transport bersih.",
+      "DUA UJUNG per episode: instan persis memotong bar TIDAK terpulihkan (F-04). Yang diketahui hanya jendela: P = bar terlewati di jendela PRELIM (~1 s pertama), F = setelahnya.",
+      "Denominator bisa setipis SATU episode (S5/S9). Persentil adalah deskripsi baris yang ada, BUKAN laju; jangan klaim false-positive atau detection-rate dari sini (doc 12 Q4 item 5).",
+      "FinalOnly adalah evidence bahwa jalur QoS0 bisa menggugurkan PRELIM: tanpa PRELIM, tidak ada provisional. PrelimOnly berarti provisional akan terpuruk tanpa penarikan sepanjang window itu."
+    ]
+  }
+}

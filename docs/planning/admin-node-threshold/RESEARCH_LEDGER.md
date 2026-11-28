@@ -356,6 +356,15 @@
 - Action: owner — watch the next never-CONFIRMED trusted-local event for the token-only `EVENT_RESOLVED`; standing items (LICENSE, B1 rotation, token hygiene) unchanged.
 - Experiment: production deployment (V1 release). Decision: DEPLOYED as authorized. Supersedes: R-035 "deploy authorization" (executed); R-033 D-040-owed (fix live, e2e pending).
 
+## R-038 — 2026-09-27 — OWNER DECISION: CK9 exit criteria adopted (D-042); CK9 remains OPEN
+
+- Finding: owner adopted explicit CK9 exit criteria verbatim (recorded as D-042, ACCEPTED 2026-09-27): 7-day review from V1 deploy 2026-09-27 19:32:35Z (ends 2026-10-04 19:32:35Z); health normal + pipeline normal gates; D-040 natural-event rule (token-only RESOLVED if a qualifying event occurs, else D-040 stays DEPLOYED/PENDING without blocking closure); real-earthquake NOT required; Phase-F NOT part of CK9 (6-node/2-cell reassessment separate); population FP/FN/latency/lead-time/release-build/two-window/metric-D deferred. This closes the audit finding that CK9 had no explicit closure criteria — the criteria now exist; satisfaction is a separate future review, NOT declared here.
+- Evidence: owner order this turn; `docs/DECISIONS.md` D-042.
+- Confidence: FACT for the record.
+- Impact: CK9 is criteria-defined but OPEN. Docs-only change (no code/config/production).
+- Action: run the CK9 watch through the window; hold the closure review after 2026-10-04 19:32:35Z.
+- Experiment: governance (CK9 criteria adoption). Decision: criteria ADOPTED, CK9 NOT CLOSED. Supersedes: the "no explicit criteria" audit finding (criteria now exist).
+
 ## R-036 — 2026-09-27 — Final provenance close: R-035 ledger committed, candidate frozen, production NOT deployed
 
 - Finding: committed the R-035 ledger/changelog files by explicit path (2 files, docs-only, inspected before staging — no code, config, secret, or unrelated content). No SSH to any host, no push, no rotation, no FCM change, no test run in this step (all R-035 checks already evidenced; re-running them would be new testing, explicitly out of scope). Post-commit verification: working tree clean; release code identical to the verified R-035 candidate (no source/config/contract diff introduced by this step — the commit carries ledger prose only).

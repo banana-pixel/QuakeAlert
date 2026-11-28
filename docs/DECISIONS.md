@@ -1575,6 +1575,99 @@ decision, because it changes what a shipped build writes about a user.
 
 ---
 
+### D-044 — Admin Node PRELIM production early warning: dedicated 20 km sender, generic alert semantics, validity BLOCKED
+
+**Recorded:** 2026-10-27 (owner authorization for staged implementation; validity still blocked). **Status:** SERVER CODE PREPARED, PRODUCTION DISABLED pending the DPE-6 measurement and an explicit validity approval.
+
+**Context.** The sole verified Admin Node must be able to warn before FINAL
+confirmation (doc 12 §A/§E2; D-043 advisory is evidence-only). Fixing the
+evaluation point (commit 0f6497c) and the test path (S4, `is_test` on
+`test_alerts`) is not production delivery: release Android drops `is_test`,
+D10 forbids pushing UNCONFIRMED through the ordinary dispatcher, and the
+single-node GeoTopic guard must stay intact.
+
+**Decision (production line).**
+1. A dedicated sender, `Dispatcher.DispatchPrelimEarlyWarningFrame`, delivers
+   provisional frames: WebSocket broadcast plus FCM to device tokens within
+   `TrustedLocalRadiusKm` = 20 km. **No GeoTopic or national fallback in any
+   state**; the one-node guard is neither touched nor bypassable from this
+   path. Tokens come from the existing `FCMTokensWithin` finder (the same
+   primitive as trusted-local). Every emission writes an `alert_emissions`
+   row: `TOKENS_RADIUS_20KM` when tokens were attempted, `NONE` otherwise.
+2. Frames are **not test-tagged** (`is_test=false`) and **not
+   `trusted_local`**. This deliberately does **not** amend or broaden D-036:
+   a single-station provisional warning is not an authority alarm. Android
+   therefore uses its ordinary alert path: title "Earthquake detected",
+   `PRIORITY_MAX` / `CATEGORY_ALARM` / `IMPORTANCE_HIGH` / full-screen intent,
+   the ordinary 200 km gate with severity override, type+event_id
+   revision-gated dedup, `validity_ms` consumption, and `EVENT_RESOLVED`
+   stand-down. **Documented mismatch:** the server's FCM audience is the 20 km
+   token set, but (a) the hub WebSocket broadcast is global and (b) the
+   ordinary client gate is 200 km, so foreground/WS clients between 20 and
+   200 km can raise while background FCM delivery is 20 km. Accepting this
+   superset is part of v1 approval; narrowing WS requires either
+   `trusted_local=true` (rejected here) or an Android change (out of scope).
+3. **Validity remains BLOCKED.** The 90 s DPE-6 placeholder is test-only and
+   is never promoted. Production requires `PRELIM_EARLY_WARNING_VALIDITY_MS`
+   explicitly; the sender rejects `validity_ms <= 0`, and the config parser
+   keeps the path off when the value is absent or invalid. No default exists.
+4. **Fail-closed activation.** `PRELIM_EARLY_WARNING_BROADCAST=enabled` AND a
+   valid explicit validity are both required; otherwise the sink is not
+   wired. The production and test lines are mutually exclusive
+   (`PRELIM_TEST_WARNING=test` together with the production flag disables
+   both) so one episode never has two audiences.
+5. Lifecycle is the S4 shared pending/spend-once map: raise once per
+   `event_id`; an eligible FINAL is absorbed silently for the production line
+   (the real `trusted_local` alarm follows on the same 20 km tokens at a
+   higher revision); an ineligible FINAL, expiry, RESOLVED, or CANCELLED
+   withdraws with `EVENT_RESOLVED` at the raise revision; CONFIRMED is silent
+   (the normal CONFIRMED alarm is newer); replayed PRELIM never re-raises; a
+   new episode (new `event_id`) raises for itself; a PRELIM attaching after
+   the same contributor's FINAL is refused by an explicit phase gate
+   (production only — the legacy test-path behavior is unchanged).
+6. D-043 advisory, FINAL/trusted_local alarms, consensus thresholds, the
+   classification floor, and the 60 gal provisional floor are unchanged.
+
+**Consequence.** The production line exists in the binary but is inert until
+an operator supplies both env values after the D-044/DPE-6 approval; rollback
+is env-only (remove the enable flag), but that also leaves in-flight pending
+warnings to the device-side validity bound.
+
+**Does not decide:** the production validity number (DPE-6 measurement), the
+20–200 km WS superset (accepted or narrowed), and any Android presentation
+change. Those require separate approval.
+
+---
+
+### D-045 — Production Admin PRELIM validity (30000 ms) and staged D-044 commit/compose authorization (2026-11-28)
+
+**Context.** Under D-044 and DPE-6, production Admin PRELIM early warning remained
+fail-closed pending: (1) measured `prelim_walltime` baseline (`EEW-T-07`), (2) owner
+approval of `PRELIM_EARLY_WARNING_VALIDITY_MS` (`EEW-D-01`), and (3) owner authorization
+for local commit, compose pass-through, and isolated E2E validation (`EEW-D-02`).
+
+**Evidence.** On 2026-11-28, read-only analysis of all 191 production
+`sensor_observations` rows (`80` complete `PF` episodes,
+`docs/evidence/prelim-walltime/2026-11-28-prod-window/report.json`, SHA-256
+`2d2d8456fced10c8299b3aaf02551b28940cee275f231ad0a8c70ae31c844016`) measured
+`prov-lead` (`FINAL.received_ts - PRELIM.received_ts`) at p50 `3816 ms`, p95 `15505 ms`,
+and max `18416 ms`, alongside `EEW-M-05` FCM delivery tail p95 `~2000 ms`.
+
+**Decision (Owner-approved 2026-11-28).**
+
+1. **`EEW-D-01` (`PRELIM_EARLY_WARNING_VALIDITY_MS`):** Approved **`30000`** (30 s). This
+   covers 100% of measured historical PRELIM→FINAL intervals (max `18.4 s`) plus FCM
+   delivery and safety margin, while auto-expiring orphaned `prelim-only` episodes in 30 s
+   instead of 90 s.
+2. **`EEW-D-02` (Staged execution):** Owner authorized committing the reviewed D-044/EEW
+   changes locally, adding `PRELIM_EARLY_WARNING_BROADCAST` and
+   `PRELIM_EARLY_WARNING_VALIDITY_MS` pass-through (default empty/OFF) to
+   `deploy/docker-compose.prod.yml` and `deploy/.env.prod.example`, and executing
+   isolated local E2E validation (`EEW-T-06`). Production VPS push, deploy, and
+   activation remain gated for CP-7.
+
+---
+
 ## Superseded decisions
 
 Superseded decisions are preserved, never deleted.

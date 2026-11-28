@@ -1,0 +1,48 @@
+===========================================================================
+QuakeAlert — DINDING-WAKTU PRELIM/FINAL (RISET, HANYA-BACA, TANPA KEPUTUSAN)
+===========================================================================
+Logika analisis: internal/event/prelim_walltime.go (murni, diuji CI).
+Menjawab doc 12 missing #2 (trigger->PRELIM), #3 (ingest attempt-1),
+#4 parsial (bar lintas jendela PRELIM vs setelahnya, prov-lead vs FINAL).
+PERINGATAN jam: dur_ms = jam sensor; delta received/publish = campur jam.
+---------------------------------------------------------------------------
+jendela   : 1723890000000 .. 1723893000000  (2024-08-17T10:20:00Z .. 2024-08-17T11:10:00Z UTC)
+observasi : 12 baris (window by received_ts)
+bar       : [60 100 140] gal
+===========================================================================
+
+total 12 baris | OK 10 | v1 1 | tak-terverifikasi 1 | phase lain 0 | dobel 0 | attempt? 0 | attempt>1 0
+episode 6: lengkap 4 | final-only 1 (PRELIM hilang — jalur provisional gagal diam) | prelim-only 1 (FINAL tak tiba dalam window)
+
+node          obs_seq   kaki  prelimPGA   finalPGA  ratio   pDur   fDur   gain  plead  bar
+NODE-DEMO1    1001      PF      145.000    288.360   1.99   1300   6000   4700   4690  PPP
+NODE-DEMO1    1002      PF       77.890    166.000   2.13   1300   8080   6780   6775  PFF
+NODE-DEMO1    1003      PF       50.000    220.000   4.40   1300   4900   3600   3605  FFF
+NODE-DEMO1    1004      PF        8.500     42.700   5.02   1300   2000    700    700  ...
+NODE-DEMO2    5001      F                  500.000                 9000                ---
+NODE-DEMO2    5002      P        58.700                     1300                       ---
+
+kolom: pDur/fDur/gain/plead dalam ms; ratio = final/prelim.
+bar  : P = bar terlewati di jendela PRELIM (provisional lebih dini),
+       F = baru setelahnya (provisional tidak lebih awal), . = tidak pernah.
+PRELIM.dur_ms  (sensor)  n=4   min 1300 p50 1300 p95 1300 max 1300
+FINAL.dur_ms   (sensor)  n=4   min 2000 p50 4900 p95 8080 max 8080
+gain sensor    (F-P)     n=4   min 700 p50 3600 p95 6780 max 6780
+prov-lead di server     n=4   min 700 p50 3605 p95 6775 max 6775
+transport PRELIM        n=4   min 20 p50 20 p95 95 max 95
+transport FINAL         n=4   min 15 p50 20 p95 80 max 80
+ingest attempt-1        n=10  min 15 p50 30 p95 95 max 95
+growth                  n=4   min 1.9886896551724138 p50 2.131210681730646 p95 5.023529411764706 max 5.023529411764706
+
+bar 60 : terbang@PRELIM 2 [NODE-DEMO1#1001 NODE-DEMO1#1002] | hanya@FINAL 1 [NODE-DEMO1#1003]
+
+bar 100 : terbang@PRELIM 1 [NODE-DEMO1#1001] | hanya@FINAL 2 [NODE-DEMO1#1002 NODE-DEMO1#1003]
+
+bar 140 : terbang@PRELIM 1 [NODE-DEMO1#1001] | hanya@FINAL 2 [NODE-DEMO1#1002 NODE-DEMO1#1003]
+
+--- peringatan laporan ---
+1. RESEARCH ONLY. Tidak satu pun angka di berkas ini dipakai jalur keputusan; gate, ambang, dan perilaku warning TIDAK berubah (S1, S6).
+2. DUA JAM. dur_ms konsisten pada jam sensor; selisih received-publish mencampur jam node + server (skew NTP ikut). Angka transport dan prov-lead bukan pengukuran transport bersih.
+3. DUA UJUNG per episode: instan persis memotong bar TIDAK terpulihkan (F-04). Yang diketahui hanya jendela: P = bar terlewati di jendela PRELIM (~1 s pertama), F = setelahnya.
+4. Denominator bisa setipis SATU episode (S5/S9). Persentil adalah deskripsi baris yang ada, BUKAN laju; jangan klaim false-positive atau detection-rate dari sini (doc 12 Q4 item 5).
+5. FinalOnly adalah evidence bahwa jalur QoS0 bisa menggugurkan PRELIM: tanpa PRELIM, tidak ada provisional. PrelimOnly berarti provisional akan terpuruk tanpa penarikan sepanjang window itu.
