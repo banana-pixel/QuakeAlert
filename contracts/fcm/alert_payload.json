@@ -85,6 +85,12 @@
               "pattern": "^[0-9]{13}$",
               "examples": ["1723891234120"]
             },
+            "node_count": {
+              "type": "string",
+              "description": "Jumlah sensor unik penyumbang event sebagai string desimal (batasan FCM). Aditif dan OPSIONAL: hanya disertakan bila > 0 agar payload lama tetap valid.",
+              "pattern": "^[0-9]+$",
+              "examples": ["3"]
+            },
             "event_state": {
               "type": "string",
               "enum": ["UNCONFIRMED", "CONFIRMED", "RESOLVED", "CANCELLED"],

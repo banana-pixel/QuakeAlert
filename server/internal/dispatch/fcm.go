@@ -52,6 +52,9 @@ func BuildAlertData(a *AlertMessage) map[string]string {
 		"location_name":   a.LocationName,
 		"timestamp":       strconv.FormatInt(a.Timestamp, 10),
 	}
+	if a.NodeCount > 0 {
+		data["node_count"] = strconv.Itoa(a.NodeCount)
+	}
 	// Hanya ditambahkan bila benar: payload gempa sungguhan tetap identik
 	// dengan kontrak yang sudah dipasang klien terdahulu, dan tidak ada
 	// "is_test": "false" yang bisa salah dibaca sebagai ada-nilainya.
