@@ -15,9 +15,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -81,10 +83,18 @@ fun AppRoot(
                         // launched it from, exactly like every other overlay here.
                         var showAddSensor by rememberSaveable { mutableStateOf(false) }
                         val appLang by viewModel.displayLang.collectAsStateWithLifecycle()
+                        val recommendedUpdate by viewModel.recommendedUpdate.collectAsStateWithLifecycle()
+                        val uriHandler = LocalUriHandler.current
+                        val openUpdateUrl: (String) -> Unit = remember(uriHandler) {
+                            { url -> runCatching { uriHandler.openUri(url) } }
+                        }
                         MainScreen(
                             modifier = Modifier.fillMaxSize(),
                             lang = appLang,
-                            onAddSensor = { showAddSensor = true }
+                            onAddSensor = { showAddSensor = true },
+                            recommendedUpdate = recommendedUpdate,
+                            onOpenUpdateUrl = openUpdateUrl,
+                            onDismissUpdate = viewModel::dismissRecommendedUpdate
                         )
                         if (showAddSensor) {
                             val wizard: AddSensorViewModel = viewModel()

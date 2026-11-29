@@ -13,6 +13,7 @@ import id.web.quakealert.data.network.QuakeNetwork
 import id.web.quakealert.data.network.mapper.QuakeFormat
 import id.web.quakealert.device.canPostNotifications
 import id.web.quakealert.device.isBatteryUnrestricted
+import id.web.quakealert.domain.AppUpdateInfo
 import id.web.quakealert.domain.DisplayLanguage
 import id.web.quakealert.domain.ProtectionStatus
 import id.web.quakealert.domain.SafetyPolicy
@@ -52,6 +53,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = AppSettingsRepository(application)
 
     private val network = QuakeNetwork.from(application)
+
+    /** Non-blocking update prompt when below `min_supported_version_code`. */
+    val recommendedUpdate: StateFlow<AppUpdateInfo?> =
+        network.appUpdateChecker.recommendedBannerUpdate
 
     /** Current unit system, for the status notification's radius line. */
     private val unitSystem = MutableStateFlow(UnitSystem.METRIC)
@@ -139,6 +144,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         network.applicationScope.launch {
             network.userLocationRepository.syncIfStale()
         }
+        network.applicationScope.launch {
+            network.appUpdateChecker.checkIfStale()
+        }
+    }
+
+    fun dismissRecommendedUpdate(versionCode: Int) {
+        network.appUpdateChecker.dismissRecommendedBanner(versionCode)
     }
 
     /**

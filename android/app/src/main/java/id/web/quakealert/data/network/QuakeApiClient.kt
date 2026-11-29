@@ -8,6 +8,7 @@ import id.web.quakealert.data.auth.AuthRepository
 import id.web.quakealert.data.local.SessionStore
 import id.web.quakealert.data.network.mapper.toDomain
 import id.web.quakealert.data.network.mapper.toOperatorUpdates
+import id.web.quakealert.data.network.model.AppVersionDto
 import id.web.quakealert.data.network.model.BroadcastsResponseDto
 import id.web.quakealert.data.network.model.ChatChannelsResponseDto
 import id.web.quakealert.data.network.model.ChatMessageDto
@@ -449,6 +450,24 @@ class QuakeApiClient(
                 fallback = "Could not load updates"
             )
             json.decodeFromString<BroadcastsResponseDto>(body).toOperatorUpdates()
+        }
+
+    /**
+     * `GET /api/v1/app/version` — public, identity-free release metadata for
+     * sideload update checks. Uses [performOnce] directly so it never triggers
+     * anonymous identity bootstrap or attaches a Bearer token.
+     */
+    suspend fun fetchAppVersion(): Result<AppVersionDto> =
+        guarded {
+            val request = Request.Builder()
+                .url(QuakeApiConfig.url(QuakeApiConfig.PATH_APP_VERSION))
+                .get()
+                .build()
+            val body = performOnce(
+                request = request,
+                fallback = "Could not check for updates"
+            )
+            json.decodeFromString<AppVersionDto>(body)
         }
 
     /**

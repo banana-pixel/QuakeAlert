@@ -6,6 +6,8 @@ The project exists to explore low-cost, community-deployable early warning. A fe
 
 > **Safety status.** This is experimental software, not a certified public warning service. Real-earthquake performance has not yet been demonstrated, and nothing here guarantees detection, timely delivery, or coverage. Do not rely on it as your only source of earthquake warning. See [Project status and limitations](#project-status-and-limitations).
 
+> **Download Android APK:** Prebuilt APKs and release notes are published on the [**GitHub Releases**](https://github.com/banana-pixel/QuakeAlert/releases/latest) page ([all releases](https://github.com/banana-pixel/QuakeAlert/releases)).
+
 ## Overview
 
 When the ground shakes near a sensor, the system moves through four stages:

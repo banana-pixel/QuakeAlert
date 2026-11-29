@@ -1,0 +1,169 @@
+// Copyright (c) 2026 QuakeAlert contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+// See android/LICENSE-EXCEPTION for the Google Play Services linking permission.
+
+package id.web.quakealert.data.network
+
+import id.web.quakealert.BuildConfig
+import id.web.quakealert.data.AppSettingsRepository
+import id.web.quakealert.data.network.model.AppVersionDto
+import id.web.quakealert.domain.AppUpdateInfo
+import id.web.quakealert.domain.evaluateAppUpdate
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+enum class UpdateCheckOutcome {
+    UPDATE_AVAILABLE,
+    UP_TO_DATE,
+    FAILED
+}
+
+data class AppUpdateState(
+    val availableUpdate: AppUpdateInfo? = null,
+    val isChecking: Boolean = false,
+    val lastOutcome: UpdateCheckOutcome? = null
+)
+
+/**
+ * Coordinates cached, non-blocking app version checks against
+ * `GET /api/v1/app/version`.
+ *
+ * Strictly advisory (S1): background checks are TTL-gated (12h), errors fail
+ * silently without retrying in a loop, and nothing on the alert delivery path
+ * reads or blocks on this checker.
+ */
+class AppUpdateChecker(
+    private val apiClient: QuakeApiClient,
+    private val settings: AppSettingsRepository,
+    private val json: Json,
+    private val scope: CoroutineScope,
+    private val currentVersionCode: Int = BuildConfig.VERSION_CODE,
+    private val nowMs: () -> Long = System::currentTimeMillis
+) {
+    private val mutex = Mutex()
+
+    private val _state = MutableStateFlow(AppUpdateState())
+    val state: StateFlow<AppUpdateState> = _state.asStateFlow()
+
+    /**
+     * Non-blocking update prompt for [id.web.quakealert.ui.main.MainScreen],
+     * surfaced only when the current build is below `min_supported_version_code`
+     * and the user has not dismissed this version yet.
+     */
+    val recommendedBannerUpdate: StateFlow<AppUpdateInfo?> =
+        combine(_state, settings.dismissedUpdateVersionCode) { updateState, dismissedCode ->
+            val info = updateState.availableUpdate
+            if (info != null && info.isRecommended && dismissedCode != info.latestVersionCode) {
+                info
+            } else {
+                null
+            }
+        }.stateIn(
+            scope = scope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = null
+        )
+
+    init {
+        scope.launch { hydrateFromCache() }
+    }
+
+    private suspend fun hydrateFromCache() {
+        val raw = runCatching { settings.readCachedAppVersionJson() }.getOrNull() ?: return
+        val dto = runCatching { json.decodeFromString<AppVersionDto>(raw) }.getOrNull() ?: return
+        val info = evaluateAppUpdate(dto, currentVersionCode)
+        _state.update { it.copy(availableUpdate = info) }
+    }
+
+    /**
+     * Checks `GET /api/v1/app/version` if the 12-hour cache TTL has expired.
+     * Safe to call on every `ON_RESUME`.
+     */
+    suspend fun checkIfStale() {
+        mutex.withLock {
+            val lastCheck = runCatching { settings.readLastAppUpdateCheckMs() }.getOrNull()
+            if (lastCheck != null && nowMs() - lastCheck < CHECK_TTL_MS) {
+                hydrateFromCacheIfUnloaded()
+                return
+            }
+            performFetchLocked(recordManualOutcome = false)
+        }
+    }
+
+    /** Runs an immediate check (triggered manually from Settings). */
+    suspend fun checkNow(): UpdateCheckOutcome =
+        mutex.withLock {
+            performFetchLocked(recordManualOutcome = true)
+        }
+
+    fun dismissRecommendedBanner(versionCode: Int) {
+        settings.setDismissedUpdateVersionCode(versionCode)
+    }
+
+    private suspend fun hydrateFromCacheIfUnloaded() {
+        if (_state.value.availableUpdate == null) {
+            hydrateFromCache()
+        }
+    }
+
+    private suspend fun performFetchLocked(recordManualOutcome: Boolean): UpdateCheckOutcome {
+        _state.update { it.copy(isChecking = true) }
+        return try {
+            val result = apiClient.fetchAppVersion()
+            val dto = result.getOrNull()
+            if (dto == null) {
+                _state.update {
+                    it.copy(
+                        isChecking = false,
+                        lastOutcome = if (recordManualOutcome) UpdateCheckOutcome.FAILED else it.lastOutcome
+                    )
+                }
+                return UpdateCheckOutcome.FAILED
+            }
+
+            val info = evaluateAppUpdate(dto, currentVersionCode)
+            settings.setLastAppUpdateCheckMs(nowMs())
+            settings.setCachedAppVersionJson(json.encodeToString(dto))
+            val outcome = if (info != null) {
+                UpdateCheckOutcome.UPDATE_AVAILABLE
+            } else {
+                UpdateCheckOutcome.UP_TO_DATE
+            }
+            _state.update {
+                it.copy(
+                    availableUpdate = info,
+                    isChecking = false,
+                    lastOutcome = if (recordManualOutcome) outcome else it.lastOutcome
+                )
+            }
+            outcome
+        } catch (c: CancellationException) {
+            _state.update { it.copy(isChecking = false) }
+            throw c
+        } catch (_: Throwable) {
+            _state.update {
+                it.copy(
+                    isChecking = false,
+                    lastOutcome = if (recordManualOutcome) UpdateCheckOutcome.FAILED else it.lastOutcome
+                )
+            }
+            UpdateCheckOutcome.FAILED
+        }
+    }
+
+    companion object {
+        const val CHECK_TTL_MS: Long = 12L * 60L * 60L * 1000L
+    }
+}

@@ -135,6 +135,14 @@ services:
       # sengaja kosong, bukan "test".
       PRELIM_TEST_WARNING: ${PRELIM_TEST_WARNING:-}
       PRELIM_TEST_TARGET_PSEUDONYM: ${PRELIM_TEST_TARGET_PSEUDONYM:-}
+
+      # Metadata rilis aplikasi Android (GET /api/v1/app/version). Default 0/kosong
+      # = tidak aktif (configured: false).
+      APP_LATEST_VERSION_CODE: ${APP_LATEST_VERSION_CODE:-0}
+      APP_LATEST_VERSION_NAME: ${APP_LATEST_VERSION_NAME:-}
+      APP_MIN_SUPPORTED_VERSION_CODE: ${APP_MIN_SUPPORTED_VERSION_CODE:-0}
+      APP_DOWNLOAD_URL: ${APP_DOWNLOAD_URL:-}
+      APP_RELEASE_NOTES: ${APP_RELEASE_NOTES:-}
     volumes:
       # Service account FCM, read-only. Path di dalam container harus sama dengan
       # FCM_CREDENTIALS_FILE di .env.prod.

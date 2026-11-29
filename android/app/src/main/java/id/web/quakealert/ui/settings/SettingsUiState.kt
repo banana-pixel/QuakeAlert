@@ -8,6 +8,7 @@ import androidx.compose.runtime.Immutable
 import id.web.quakealert.BuildConfig
 import id.web.quakealert.data.AppSettingsRepository
 import id.web.quakealert.data.UnitSystem
+import id.web.quakealert.domain.AppUpdateInfo
 import id.web.quakealert.domain.DisplayLanguage
 import id.web.quakealert.domain.resolveDisplayLanguage
 import java.util.Locale
@@ -128,7 +129,9 @@ data class SettingsUiState(
     val unitSystem: UnitSystem = UnitSystem.METRIC,
     val appCredit: String = "QuakeAlert App by @banana-pixel",
     val appVersion: String = "v ${BuildConfig.VERSION_NAME}",
-    val showAboutModal: Boolean = false
+    val showAboutModal: Boolean = false,
+    val availableUpdate: AppUpdateInfo? = null,
+    val isCheckingUpdate: Boolean = false
 ) {
 
     /** Map-card header text; falls back to a prompt when no position is stored. */

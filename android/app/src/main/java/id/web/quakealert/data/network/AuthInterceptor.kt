@@ -35,8 +35,9 @@ class AuthInterceptor(private val authRepository: AuthRepository) : Interceptor 
 
         val skip = request.header(HEADER_AUTHORIZATION) != null ||
             request.url.encodedPath.endsWith(QuakeApiConfig.PATH_AUTH_ANONYMOUS) ||
-            // /healthz is public; the probe must stay an identity-free signal.
-            request.url.encodedPath.endsWith(QuakeApiConfig.PATH_HEALTHZ)
+            // /healthz and /api/v1/app/version are public, identity-free endpoints.
+            request.url.encodedPath.endsWith(QuakeApiConfig.PATH_HEALTHZ) ||
+            request.url.encodedPath.endsWith(QuakeApiConfig.PATH_APP_VERSION)
         if (skip) return chain.proceed(request)
 
         val token = authRepository.peekToken() ?: return chain.proceed(request)

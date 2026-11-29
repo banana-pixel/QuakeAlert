@@ -7,6 +7,7 @@ package config
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -193,6 +194,15 @@ type Config struct {
 	// yang membuat keputusan, jadi ia konstanta compile-time (ledger.AlgoVer).
 	// Sebagai env var, operator dapat memberi label salah pada keputusan lampau.
 	SingleNodeGeoTopicGuard bool
+
+	// Metadata rilis Android (opsional, untuk GET /api/v1/app/version).
+	// Default 0/kosong = fitur tidak aktif (configured: false). Bila
+	// AppLatestVersionCode > 0, nama versi dan tautan unduhan HTTPS wajib diisi.
+	AppLatestVersionCode       int
+	AppLatestVersionName       string
+	AppMinSupportedVersionCode int
+	AppDownloadURL             string
+	AppReleaseNotes            string
 }
 
 // minAdminKeyLen adalah panjang minimum ADMIN_API_KEY. 32 byte acak (mis.
@@ -239,6 +249,12 @@ func Load() (*Config, error) {
 		EventTrackerMaxOpen:       getEnvInt("EVENT_TRACKER_MAX_OPEN", 256),
 		TerminalRetention:         time.Duration(getEnvInt("TERMINAL_RETENTION_MS", 900000)) * time.Millisecond,
 		EventTrackerMaxTombstones: getEnvInt("EVENT_TRACKER_MAX_TOMBSTONES", 512),
+
+		AppLatestVersionCode:       getEnvInt("APP_LATEST_VERSION_CODE", 0),
+		AppLatestVersionName:       strings.TrimSpace(getEnv("APP_LATEST_VERSION_NAME", "")),
+		AppMinSupportedVersionCode: getEnvInt("APP_MIN_SUPPORTED_VERSION_CODE", 0),
+		AppDownloadURL:             strings.TrimSpace(getEnv("APP_DOWNLOAD_URL", "")),
+		AppReleaseNotes:            strings.TrimSpace(getEnv("APP_RELEASE_NOTES", "")),
 	}
 
 	cfg.CorrelationWindow, cfg.Warnings = loadCorrelationWindow()
@@ -350,6 +366,10 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 
+	if err := cfg.validateAppVersion(); err != nil {
+		return nil, err
+	}
+
 	return cfg, nil
 }
 
@@ -451,6 +471,42 @@ func (c *Config) validateEventTracker() error {
 		// justru dicegah oleh tombstone.
 		return fmt.Errorf("TERMINAL_RETENTION_MS (%s) harus >= usia trigger maksimum yang diterima (%s)",
 			c.TerminalRetention, maxAcceptedTriggerAge)
+	}
+	return nil
+}
+
+// validateAppVersion memastikan metadata rilis Android fail-closed saat boot:
+// angka negatif atau URL non-HTTPS ditolak alih-alih mengirim tautan rusak
+// ke klien.
+func (c *Config) validateAppVersion() error {
+	if c.AppLatestVersionCode < 0 {
+		return fmt.Errorf("APP_LATEST_VERSION_CODE harus >= 0, dapat %d", c.AppLatestVersionCode)
+	}
+	if c.AppMinSupportedVersionCode < 0 {
+		return fmt.Errorf("APP_MIN_SUPPORTED_VERSION_CODE harus >= 0, dapat %d", c.AppMinSupportedVersionCode)
+	}
+	if c.AppDownloadURL != "" {
+		u, err := url.Parse(c.AppDownloadURL)
+		if err != nil || u.Scheme != "https" || u.Host == "" {
+			return fmt.Errorf("APP_DOWNLOAD_URL harus berupa URL https yang sah, dapat %q", c.AppDownloadURL)
+		}
+	}
+	if c.AppLatestVersionCode == 0 {
+		if c.AppMinSupportedVersionCode > 0 {
+			return fmt.Errorf("APP_MIN_SUPPORTED_VERSION_CODE (%d) membutuhkan APP_LATEST_VERSION_CODE > 0",
+				c.AppMinSupportedVersionCode)
+		}
+		return nil
+	}
+	if c.AppLatestVersionName == "" {
+		return fmt.Errorf("APP_LATEST_VERSION_NAME wajib diisi saat APP_LATEST_VERSION_CODE > 0")
+	}
+	if c.AppDownloadURL == "" {
+		return fmt.Errorf("APP_DOWNLOAD_URL wajib diisi saat APP_LATEST_VERSION_CODE > 0")
+	}
+	if c.AppMinSupportedVersionCode > c.AppLatestVersionCode {
+		return fmt.Errorf("APP_MIN_SUPPORTED_VERSION_CODE (%d) harus <= APP_LATEST_VERSION_CODE (%d)",
+			c.AppMinSupportedVersionCode, c.AppLatestVersionCode)
 	}
 	return nil
 }

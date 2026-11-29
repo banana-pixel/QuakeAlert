@@ -84,6 +84,7 @@ DTO_TABLE = [
     ("DeleteChatMessageResponse", "deleteChatMessageResponse", "server/internal/api/admin_chat.go"),
     ("MuteChatUserRequest", "muteChatUserRequest", "server/internal/api/admin_chat.go"),
     ("MuteChatUserResponse", "muteChatUserResponse", "server/internal/api/admin_chat.go"),
+    ("AppVersionResponse", "appVersionResponse", "server/internal/api/app_version.go"),
 ]
 
 STATUS_CODES = {
@@ -269,13 +270,7 @@ def selftest_case(name, mutate_fn, expect_in_output):
         (tmp / "server/internal/api").mkdir(parents=True)
         real = repo_root()
         (tmp / OPENAPI).write_text((real / OPENAPI).read_text())
-        for rel in (
-            ROUTER,
-            "server/internal/api/api.go",
-            "server/internal/api/testalert.go",
-            "server/internal/api/prelim_bench.go",
-            "server/internal/api/admin_chat.go",
-        ):
+        for rel in sorted({ROUTER, *(rel for _, _, rel in DTO_TABLE)}):
             (tmp / rel).write_text((real / rel).read_text())
         mutate_fn(tmp)
         PASS, FAIL = 0, 0

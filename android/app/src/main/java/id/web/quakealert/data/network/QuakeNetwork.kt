@@ -220,6 +220,15 @@ class QuakeNetwork private constructor(context: Context) {
         PushRegistrar(context = appContext, apiClient = apiClient, scope = networkScope)
     }
 
+    val appUpdateChecker: AppUpdateChecker by lazy {
+        AppUpdateChecker(
+            apiClient = apiClient,
+            settings = AppSettingsRepository(appContext),
+            json = json,
+            scope = networkScope
+        )
+    }
+
     val webSocketClient: QuakeWebSocketClient by lazy {
         QuakeWebSocketClient(
             client = webSocketHttpClient,

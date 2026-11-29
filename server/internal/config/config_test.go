@@ -295,3 +295,74 @@ func TestLoadPrelimTargetPseudonym(t *testing.T) {
 		}
 	})
 }
+
+func TestLoadAppVersionValidation(t *testing.T) {
+	t.Run("default unconfigured succeeds", func(t *testing.T) {
+		setMinimalEnv(t)
+		cfg, err := Load()
+		if err != nil {
+			t.Fatalf("Load: %v", err)
+		}
+		if cfg.AppLatestVersionCode != 0 || cfg.AppMinSupportedVersionCode != 0 {
+			t.Fatalf("unexpected defaults: latest=%d min=%d",
+				cfg.AppLatestVersionCode, cfg.AppMinSupportedVersionCode)
+		}
+	})
+
+	t.Run("valid configured release succeeds", func(t *testing.T) {
+		setMinimalEnv(t)
+		t.Setenv("APP_LATEST_VERSION_CODE", "6")
+		t.Setenv("APP_LATEST_VERSION_NAME", "0.9.0-beta.5")
+		t.Setenv("APP_MIN_SUPPORTED_VERSION_CODE", "5")
+		t.Setenv("APP_DOWNLOAD_URL", "https://github.com/banana-pixel/QuakeAlert/releases/latest")
+		t.Setenv("APP_RELEASE_NOTES", "Perbaikan audio darurat.")
+
+		cfg, err := Load()
+		if err != nil {
+			t.Fatalf("Load: %v", err)
+		}
+		if cfg.AppLatestVersionCode != 6 || cfg.AppLatestVersionName != "0.9.0-beta.5" ||
+			cfg.AppMinSupportedVersionCode != 5 {
+			t.Fatalf("unexpected cfg: %+v", cfg)
+		}
+	})
+
+	cases := []struct {
+		name string
+		env  map[string]string
+	}{
+		{"negative latest", map[string]string{"APP_LATEST_VERSION_CODE": "-1"}},
+		{"negative min", map[string]string{"APP_MIN_SUPPORTED_VERSION_CODE": "-1"}},
+		{"min without latest", map[string]string{"APP_MIN_SUPPORTED_VERSION_CODE": "5"}},
+		{"latest without name", map[string]string{
+			"APP_LATEST_VERSION_CODE": "6",
+			"APP_DOWNLOAD_URL":        "https://example.test/releases",
+		}},
+		{"latest without url", map[string]string{
+			"APP_LATEST_VERSION_CODE": "6",
+			"APP_LATEST_VERSION_NAME": "0.9.0-beta.5",
+		}},
+		{"http download url rejected", map[string]string{
+			"APP_LATEST_VERSION_CODE": "6",
+			"APP_LATEST_VERSION_NAME": "0.9.0-beta.5",
+			"APP_DOWNLOAD_URL":        "http://example.test/releases",
+		}},
+		{"min greater than latest rejected", map[string]string{
+			"APP_LATEST_VERSION_CODE":        "6",
+			"APP_LATEST_VERSION_NAME":        "0.9.0-beta.5",
+			"APP_MIN_SUPPORTED_VERSION_CODE": "7",
+			"APP_DOWNLOAD_URL":               "https://example.test/releases",
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			setMinimalEnv(t)
+			for k, v := range tc.env {
+				t.Setenv(k, v)
+			}
+			if _, err := Load(); err == nil {
+				t.Fatal("expected error, got nil")
+			}
+		})
+	}
+}

@@ -17,7 +17,7 @@ import (
 // (middleware) tidak bisa memakai kunci yang berbeda.
 //
 // Tiga tingkat akses:
-//   - publik        : /healthz, POST /api/v1/auth/anonymous
+//   - publik        : /healthz, /api/v1/app/version, POST /api/v1/auth/anonymous
 //   - auth opsional : GET /api/v1/events (token boleh absen; bila ada wajib valid)
 //   - auth wajib    : sisa /api/v1/* dan /ws
 //   - kunci admin   : POST /api/v1/admin/* (X-Admin-Key, BUKAN JWT)
@@ -36,6 +36,10 @@ func (s *Server) Router(wsHandler http.HandlerFunc, log *slog.Logger) http.Handl
 	// kontrak pertama (200/503); body JSON membedakan "mati" dari "terbatas"
 	// bagi klien yang membacanya — lihat HandleHealthz.
 	r.Get("/healthz", s.HandleHealthz)
+
+	// Metadata rilis aplikasi Android (sideload update check): publik dan tanpa
+	// I/O basis data.
+	r.Get("/api/v1/app/version", s.HandleAppVersion)
 
 	// Bootstrap identitas: klien belum punya token saat memanggil ini.
 	r.Post("/api/v1/auth/anonymous", s.HandleAnonymousAuth)

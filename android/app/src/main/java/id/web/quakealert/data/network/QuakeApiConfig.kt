@@ -38,6 +38,7 @@ object QuakeApiConfig {
     const val PATH_CHAT_CHANNELS: String = "$API_PREFIX/chat/channels"
     const val PATH_CHAT_MESSAGES: String = "$API_PREFIX/chat/messages"
     const val PATH_BROADCASTS: String = "$API_PREFIX/broadcasts"
+    const val PATH_APP_VERSION: String = "$API_PREFIX/app/version"
 
     /** WebSocket path — mounted at the server root, outside [API_PREFIX]. */
     const val PATH_WS: String = "ws"

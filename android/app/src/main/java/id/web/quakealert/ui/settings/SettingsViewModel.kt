@@ -15,6 +15,7 @@ import id.web.quakealert.data.AppSettingsRepository
 import id.web.quakealert.data.UnitSystem
 import id.web.quakealert.data.network.ApiException
 import id.web.quakealert.data.network.QuakeNetwork
+import id.web.quakealert.data.network.UpdateCheckOutcome
 import id.web.quakealert.data.network.mapper.QuakeFormat
 import id.web.quakealert.data.users.LocationSyncResult
 import id.web.quakealert.device.alertPresentationHealth
@@ -62,7 +63,21 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     init {
         observePreferences()
         observeIdentity()
+        observeAppUpdate()
         refreshSystemState()
+    }
+
+    private fun observeAppUpdate() {
+        viewModelScope.launch {
+            network.appUpdateChecker.state.collect { updateState ->
+                _uiState.update {
+                    it.copy(
+                        availableUpdate = updateState.availableUpdate,
+                        isCheckingUpdate = updateState.isChecking
+                    )
+                }
+            }
+        }
     }
 
     /** Mirrors the persisted preferences into state as they change. */
@@ -409,6 +424,26 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     /** Closes the About overlay — close button, back press or outside tap. */
     fun onAboutDismissed() {
         _uiState.update { it.copy(showAboutModal = false) }
+    }
+
+    /** Manually checks GET /api/v1/app/version from the Settings About card. */
+    fun onCheckForUpdates() {
+        if (_uiState.value.isCheckingUpdate) return
+        viewModelScope.launch {
+            val outcome = network.appUpdateChecker.checkNow()
+            val lang = _uiState.value.language.toDisplay()
+            when (outcome) {
+                UpdateCheckOutcome.UP_TO_DATE -> post(
+                    if (lang == DisplayLanguage.ID) "Aplikasi sudah versi terbaru"
+                    else "You are on the latest version"
+                )
+                UpdateCheckOutcome.FAILED -> post(
+                    if (lang == DisplayLanguage.ID) "Gagal memeriksa pembaruan"
+                    else "Could not check for updates"
+                )
+                UpdateCheckOutcome.UPDATE_AVAILABLE -> Unit
+            }
+        }
     }
 
     private fun post(message: String) {

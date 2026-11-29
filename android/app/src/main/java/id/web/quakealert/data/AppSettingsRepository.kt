@@ -9,6 +9,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.SharedPreferencesMigration
@@ -197,6 +198,32 @@ class AppSettingsRepository(context: Context) {
     /** One-shot read of the last position sync, null when never synced. */
     suspend fun readLastSyncAtMs(): Long? = lastSyncAtMs.first()
 
+    /** Epoch ms of the most recent successful app-version check. */
+    val lastAppUpdateCheckMs: Flow<Long?> = read { it[KEY_LAST_APP_UPDATE_CHECK_MS] }
+
+    suspend fun readLastAppUpdateCheckMs(): Long? = lastAppUpdateCheckMs.first()
+
+    fun setLastAppUpdateCheckMs(epochMs: Long) = write {
+        it[KEY_LAST_APP_UPDATE_CHECK_MS] = epochMs
+    }
+
+    /** Cached JSON payload from `GET /api/v1/app/version` for cold-start display. */
+    val cachedAppVersionJson: Flow<String?> = read { it[KEY_CACHED_APP_VERSION_JSON] }
+
+    suspend fun readCachedAppVersionJson(): String? = cachedAppVersionJson.first()
+
+    fun setCachedAppVersionJson(payload: String?) = write {
+        if (payload.isNullOrBlank()) it.remove(KEY_CACHED_APP_VERSION_JSON)
+        else it[KEY_CACHED_APP_VERSION_JSON] = payload
+    }
+
+    /** Latest `versionCode` whose MainScreen recommended banner was dismissed by the user. */
+    val dismissedUpdateVersionCode: Flow<Int?> = read { it[KEY_DISMISSED_UPDATE_VERSION_CODE] }
+
+    fun setDismissedUpdateVersionCode(versionCode: Int) = write {
+        it[KEY_DISMISSED_UPDATE_VERSION_CODE] = versionCode
+    }
+
     private fun <T> read(transform: (Preferences) -> T): Flow<T> =
         dataStore.data.map(transform).distinctUntilChanged()
 
@@ -216,6 +243,9 @@ class AppSettingsRepository(context: Context) {
         private val KEY_LAST_ALERT_AT_MS = longPreferencesKey("last_alert_at_ms")
         private val KEY_LAST_ALERT_SUMMARY = stringPreferencesKey("last_alert_summary")
         private val KEY_LAST_LOCAL_TEST_EVENT_ID = stringPreferencesKey("last_local_test_event_id")
+        private val KEY_LAST_APP_UPDATE_CHECK_MS = longPreferencesKey("last_app_update_check_ms")
+        private val KEY_CACHED_APP_VERSION_JSON = stringPreferencesKey("cached_app_version_json")
+        private val KEY_DISMISSED_UPDATE_VERSION_CODE = intPreferencesKey("dismissed_update_version_code")
     }
 }
 

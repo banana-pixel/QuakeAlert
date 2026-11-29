@@ -16,6 +16,9 @@ object ProjectLinks {
     /** Source repository — onboarding bug-report link and About "GitHub" action. */
     const val REPO_URL = "https://github.com/banana-pixel/QuakeAlert"
 
+    /** Latest GitHub Releases page for sideloaded Android APK downloads. */
+    const val RELEASES_URL = "$REPO_URL/releases/latest"
+
     /** Author profile — onboarding credit link. */
     const val PROFILE_URL = "https://github.com/banana-pixel"
 }

@@ -106,7 +106,8 @@ fun AboutModalDialog(
     onGithubClick: () -> Unit,
     onEmailClick: () -> Unit,
     onDonateClick: () -> Unit,
-    lang: DisplayLanguage = DisplayLanguage.EN
+    lang: DisplayLanguage = DisplayLanguage.EN,
+    onReleasesClick: () -> Unit = {}
 ) {
     Dialog(
         onDismissRequest = onDismiss,
@@ -117,6 +118,7 @@ fun AboutModalDialog(
             onGithubClick = onGithubClick,
             onEmailClick = onEmailClick,
             onDonateClick = onDonateClick,
+            onReleasesClick = onReleasesClick,
             lang = lang,
             modifier = Modifier.padding(Dimens.ScreenHorizontalPadding)
         )
@@ -146,7 +148,8 @@ fun AboutModal(
     onEmailClick: () -> Unit,
     onDonateClick: () -> Unit,
     modifier: Modifier = Modifier,
-    lang: DisplayLanguage = DisplayLanguage.EN
+    lang: DisplayLanguage = DisplayLanguage.EN,
+    onReleasesClick: () -> Unit = {}
 ) {
     val shape = RoundedCornerShape(Dimens.RadiusCard)
 
@@ -167,7 +170,8 @@ fun AboutModal(
             lang = lang,
             onGithubClick = onGithubClick,
             onEmailClick = onEmailClick,
-            onDonateClick = onDonateClick
+            onDonateClick = onDonateClick,
+            onReleasesClick = onReleasesClick
         )
     }
 }
@@ -232,11 +236,13 @@ private fun AboutModalActions(
     onEmailClick: () -> Unit,
     onDonateClick: () -> Unit,
     modifier: Modifier = Modifier,
-    lang: DisplayLanguage = DisplayLanguage.EN
+    lang: DisplayLanguage = DisplayLanguage.EN,
+    onReleasesClick: () -> Unit = {}
 ) {
     // "GitHub" is a proper noun: identical in both languages, so no new strings.
     val githubLabel = "GitHub"
     val emailLabel = "Email"
+    val releasesLabel = if (lang == DisplayLanguage.ID) "Rilis (APK)" else "Releases (APK)"
     val donateLabel = if (lang == DisplayLanguage.ID) "Donasi" else "Donate"
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -260,6 +266,13 @@ private fun AboutModalActions(
                 modifier = Modifier.weight(1f)
             )
         }
+
+        AboutActionButton(
+            label = releasesLabel,
+            fill = AboutActionGithubFill,
+            onClick = onReleasesClick,
+            modifier = Modifier.fillMaxWidth()
+        )
 
         AboutActionButton(
             label = donateLabel,

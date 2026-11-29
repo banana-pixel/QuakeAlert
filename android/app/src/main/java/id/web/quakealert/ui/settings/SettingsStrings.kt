@@ -63,7 +63,11 @@ data class SettingsStrings(
     val unrestricted: String,
     val tapToAllow: String,
     val notSignedIn: String,
-    val moreAboutUs: String
+    val moreAboutUs: String,
+    val checkForUpdates: String,
+    val checkingForUpdates: String,
+    val updateAvailable: (versionName: String) -> String,
+    val downloadUpdate: String
 )
 
 private fun settingsStringsEn(): SettingsStrings = SettingsStrings(
@@ -118,7 +122,11 @@ private fun settingsStringsEn(): SettingsStrings = SettingsStrings(
     unrestricted = "Unrestricted",
     tapToAllow = "Tap to allow",
     notSignedIn = "Not signed in yet",
-    moreAboutUs = "More About Us"
+    moreAboutUs = "More About Us",
+    checkForUpdates = "Check for Updates",
+    checkingForUpdates = "Checking...",
+    updateAvailable = { v -> "Update available: v$v" },
+    downloadUpdate = "Download Update"
 )
 
 // Indonesian (B2). Acuan: string sistem Android + pedoman BPBD.
@@ -174,7 +182,11 @@ private fun settingsStringsId(): SettingsStrings = SettingsStrings(
     unrestricted = "Tanpa batas",
     tapToAllow = "Ketuk untuk mengizinkan",
     notSignedIn = "Belum masuk",
-    moreAboutUs = "Selengkapnya Tentang Kami"
+    moreAboutUs = "Selengkapnya Tentang Kami",
+    checkForUpdates = "Periksa Pembaruan",
+    checkingForUpdates = "Memeriksa...",
+    updateAvailable = { v -> "Pembaruan tersedia: v$v" },
+    downloadUpdate = "Unduh Pembaruan"
 )
 
 internal fun settingsStrings(lang: DisplayLanguage): SettingsStrings =

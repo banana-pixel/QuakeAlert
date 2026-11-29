@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import id.web.quakealert.R
+import id.web.quakealert.domain.AppUpdateInfo
 import id.web.quakealert.ui.theme.AboutButtonFill
 import id.web.quakealert.ui.theme.AboutCardBorder
 import id.web.quakealert.ui.theme.AboutCardGradient
@@ -293,7 +294,15 @@ fun AboutCard(
     version: String,
     onMoreAboutUs: () -> Unit,
     modifier: Modifier = Modifier,
-    moreAboutUs: String = "More About Us"
+    moreAboutUs: String = "More About Us",
+    availableUpdate: AppUpdateInfo? = null,
+    isCheckingUpdate: Boolean = false,
+    updateAvailableLabel: String? = null,
+    downloadUpdateLabel: String = "Download Update",
+    checkForUpdatesLabel: String = "Check for Updates",
+    checkingForUpdatesLabel: String = "Checking...",
+    onCheckForUpdates: () -> Unit = {},
+    onDownloadUpdate: (String) -> Unit = {}
 ) {
     val shape = RoundedCornerShape(Dimens.SettingCardRadius)
     Column(
@@ -311,9 +320,61 @@ fun AboutCard(
         Column(verticalArrangement = Arrangement.spacedBy(Dimens.SettingCardTitleGap)) {
             Text(text = credit, style = CardTitle)
             Text(text = version, style = CardSubtitle)
+            if (availableUpdate != null && updateAvailableLabel != null) {
+                Text(
+                    text = updateAvailableLabel,
+                    style = ChipLabel,
+                    color = MmiOrange
+                )
+                availableUpdate.releaseNotes?.let { notes ->
+                    Text(
+                        text = notes,
+                        style = CardSubtitle,
+                        color = TextSecondary
+                    )
+                }
+            }
         }
 
         val buttonShape = RoundedCornerShape(Dimens.AboutButtonRadius)
+
+        if (availableUpdate != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(buttonShape)
+                    .background(AboutButtonFill, buttonShape)
+                    .border(Dimens.BorderMedium, MmiOrange, buttonShape)
+                    .clickable { onDownloadUpdate(availableUpdate.downloadUrl) }
+                    .padding(
+                        horizontal = Dimens.AboutButtonPaddingHorizontal,
+                        vertical = Dimens.AboutButtonPaddingVertical
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(text = downloadUpdateLabel, style = ChipLabel, color = MmiOrange)
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(buttonShape)
+                .background(AboutButtonFill, buttonShape)
+                .border(Dimens.BorderMedium, BorderLight, buttonShape)
+                .clickable(enabled = !isCheckingUpdate, onClick = onCheckForUpdates)
+                .padding(
+                    horizontal = Dimens.AboutButtonPaddingHorizontal,
+                    vertical = Dimens.AboutButtonPaddingVertical
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = if (isCheckingUpdate) checkingForUpdatesLabel else checkForUpdatesLabel,
+                style = ChipLabel,
+                color = if (isCheckingUpdate) TextSecondary else TextPrimary
+            )
+        }
 
         Box(
             modifier = Modifier

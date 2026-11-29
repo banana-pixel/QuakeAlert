@@ -207,6 +207,9 @@ fun SettingsRoute(
         onGithubClick = { openLink(ProjectLinks.REPO_URL) },
         onEmailClick = { openLink(AboutLinks.EMAIL) },
         onDonateClick = { openLink(AboutLinks.DONATE) },
+        onCheckForUpdates = viewModel::onCheckForUpdates,
+        onDownloadUpdate = openLink,
+        onReleasesClick = { openLink(ProjectLinks.RELEASES_URL) },
         scrollState = scrollState,
         modifier = modifier
     )
@@ -310,6 +313,9 @@ fun SettingsScreen(
     onGithubClick: () -> Unit,
     onEmailClick: () -> Unit,
     onDonateClick: () -> Unit,
+    onCheckForUpdates: () -> Unit = {},
+    onDownloadUpdate: (String) -> Unit = {},
+    onReleasesClick: () -> Unit = {},
     modifier: Modifier = Modifier,
     scrollState: ScrollState = rememberScrollState()
 ) {
@@ -592,7 +598,17 @@ fun SettingsScreen(
                 credit = uiState.appCredit,
                 version = uiState.appVersion,
                 onMoreAboutUs = onMoreAboutUs,
-                moreAboutUs = strings.moreAboutUs
+                moreAboutUs = strings.moreAboutUs,
+                availableUpdate = uiState.availableUpdate,
+                isCheckingUpdate = uiState.isCheckingUpdate,
+                updateAvailableLabel = uiState.availableUpdate?.let {
+                    strings.updateAvailable(it.latestVersionName)
+                },
+                downloadUpdateLabel = strings.downloadUpdate,
+                checkForUpdatesLabel = strings.checkForUpdates,
+                checkingForUpdatesLabel = strings.checkingForUpdates,
+                onCheckForUpdates = onCheckForUpdates,
+                onDownloadUpdate = onDownloadUpdate
             )
 
         }
@@ -606,7 +622,8 @@ fun SettingsScreen(
             onGithubClick = onGithubClick,
             onEmailClick = onEmailClick,
             onDonateClick = onDonateClick,
-            lang = uiState.language.toDisplay()
+            lang = uiState.language.toDisplay(),
+            onReleasesClick = onReleasesClick
         )
     }
 

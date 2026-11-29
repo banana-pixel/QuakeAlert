@@ -373,6 +373,13 @@ func run(log *slog.Logger) error {
 		})
 	}
 	apiSrv.SetMQTTHealthCheck(func() bool { return client.IsConnected() })
+	apiSrv.SetAppVersion(api.AppVersionConfig{
+		LatestVersionCode:       cfg.AppLatestVersionCode,
+		LatestVersionName:       cfg.AppLatestVersionName,
+		MinSupportedVersionCode: cfg.AppMinSupportedVersionCode,
+		DownloadURL:             cfg.AppDownloadURL,
+		ReleaseNotes:            cfg.AppReleaseNotes,
+	})
 	hub.SetChannelResolver(func(r *http.Request) []string {
 		userID, ok := api.UserIDFromContext(r.Context())
 		if !ok {

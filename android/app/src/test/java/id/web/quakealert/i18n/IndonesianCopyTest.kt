@@ -191,7 +191,9 @@ class IndonesianCopyTest {
                     it.appBar, it.syncNow, it.alerts, it.testNotification,
                     it.testNotificationDetail, it.units, it.permFullscreen,
                     it.language, it.disableTitle, it.disableBody, it.turnOff, it.cancel,
-                    it.resetTitle, it.resetBody, it.reset, it.tapToAllow, it.moreAboutUs
+                    it.resetTitle, it.resetBody, it.reset, it.tapToAllow, it.moreAboutUs,
+                    it.checkForUpdates, it.checkingForUpdates,
+                    it.updateAvailable("0.9.0-beta.5"), it.downloadUpdate
                 )
             },
             "chat" to chatStrings(ID).let {

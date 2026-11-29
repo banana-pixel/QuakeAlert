@@ -63,8 +63,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import id.web.quakealert.R
+import id.web.quakealert.domain.AppUpdateInfo
 import id.web.quakealert.domain.DisplayLanguage
 import id.web.quakealert.ui.app.ServerHealthViewModel
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.CompositionLocalProvider
 import id.web.quakealert.ui.chat.ChatRoute
 import id.web.quakealert.ui.common.LocalQuakeToast
@@ -76,9 +78,14 @@ import id.web.quakealert.ui.settings.SettingsRoute
 import id.web.quakealert.ui.updates.UpdatesModalDialog
 import id.web.quakealert.ui.warning.WarningRoute
 
-
 import id.web.quakealert.ui.theme.BackgroundGradientBottom
+import id.web.quakealert.ui.theme.CardBorder
+import id.web.quakealert.ui.theme.CardSubtitle
+import id.web.quakealert.ui.theme.CardSurface
+import id.web.quakealert.ui.theme.CardTitle
+import id.web.quakealert.ui.theme.ChipLabel
 import id.web.quakealert.ui.theme.Dimens
+import id.web.quakealert.ui.theme.MmiOrange
 import id.web.quakealert.ui.theme.NavActiveFill
 import id.web.quakealert.ui.theme.NavActiveText
 import id.web.quakealert.ui.theme.NavBarBorder
@@ -86,6 +93,7 @@ import id.web.quakealert.ui.theme.NavBarFill
 import id.web.quakealert.ui.theme.NavLabel
 import id.web.quakealert.ui.theme.QuakeAlertTheme
 import id.web.quakealert.ui.theme.TextPrimary
+import id.web.quakealert.ui.theme.TextSecondary
 
 /**
  * The five primary destinations shown in the bottom navigation (Figma bottom
@@ -162,7 +170,10 @@ fun MainScreen(
     modifier: Modifier = Modifier,
     onAddSensor: () -> Unit = {},
     serverHealthViewModel: ServerHealthViewModel = viewModel(),
-    lang: DisplayLanguage = DisplayLanguage.EN
+    lang: DisplayLanguage = DisplayLanguage.EN,
+    recommendedUpdate: AppUpdateInfo? = null,
+    onOpenUpdateUrl: (String) -> Unit = {},
+    onDismissUpdate: (Int) -> Unit = {}
 ) {
     var selected by rememberSaveable(stateSaver = MainDestinationSaver) {
         mutableStateOf(MainDestination.HISTORY)
@@ -201,11 +212,21 @@ fun MainScreen(
         containerColor = BackgroundGradientBottom,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            QuakeBottomNavigation(
-                selected = selected,
-                onSelect = { selected = it },
-                lang = lang
-            )
+            Column(modifier = Modifier.fillMaxWidth()) {
+                if (recommendedUpdate != null) {
+                    RecommendedUpdateBanner(
+                        update = recommendedUpdate,
+                        lang = lang,
+                        onDownload = { onOpenUpdateUrl(recommendedUpdate.downloadUrl) },
+                        onDismiss = { onDismissUpdate(recommendedUpdate.latestVersionCode) }
+                    )
+                }
+                QuakeBottomNavigation(
+                    selected = selected,
+                    onSelect = { selected = it },
+                    lang = lang
+                )
+            }
         }
     ) { innerPadding ->
         CompositionLocalProvider(LocalQuakeToast provides toastState) {
@@ -411,5 +432,74 @@ private fun QuakeBottomNavigationPreview() {
             selected = MainDestination.HISTORY,
             onSelect = {}
         )
+    }
+}
+
+/**
+ * Non-blocking, dismissible banner shown above the bottom bar only when the
+ * installed build is below `min_supported_version_code`. Never gates alerts.
+ */
+@Composable
+private fun RecommendedUpdateBanner(
+    update: AppUpdateInfo,
+    lang: DisplayLanguage,
+    onDownload: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val shape = RoundedCornerShape(Dimens.SettingCardRadius)
+    val title = if (lang == DisplayLanguage.ID) {
+        "Pembaruan tersedia: v${update.latestVersionName}"
+    } else {
+        "Update available: v${update.latestVersionName}"
+    }
+    val actionLabel = if (lang == DisplayLanguage.ID) "Unduh" else "Update"
+    val dismissLabel = if (lang == DisplayLanguage.ID) "Tutup" else "Dismiss"
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                start = Dimens.ScreenHorizontalPadding,
+                end = Dimens.ScreenHorizontalPadding,
+                bottom = Dimens.SettingCardTitleGap
+            )
+            .clip(shape)
+            .background(CardSurface, shape)
+            .border(Dimens.BorderThin, CardBorder, shape)
+            .padding(
+                start = Dimens.SettingCardPaddingHorizontal,
+                end = Dimens.SettingCardTitleGap,
+                top = Dimens.SettingCardTitleGap,
+                bottom = Dimens.SettingCardTitleGap
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = CardTitle,
+                color = MmiOrange,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            update.releaseNotes?.let { notes ->
+                Text(
+                    text = notes,
+                    style = CardSubtitle,
+                    color = TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onDismiss) {
+                Text(text = dismissLabel, style = ChipLabel, color = TextSecondary)
+            }
+            TextButton(onClick = onDownload) {
+                Text(text = actionLabel, style = ChipLabel, color = TextPrimary)
+            }
+        }
     }
 }

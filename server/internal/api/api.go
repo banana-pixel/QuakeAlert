@@ -258,6 +258,8 @@ type Server struct {
 	chatIPBurst *chatBurstLimiter
 
 	ioTimeout time.Duration
+
+	appVersion AppVersionConfig
 }
 
 // NewServer membuat Server API. TokenTTL yang kosong diisi defaultTokenTTL.

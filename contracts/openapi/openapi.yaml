@@ -114,6 +114,26 @@ paths:
                     example: down
                   mqtt:
                     type: string
+  /api/v1/app/version:
+    get:
+      tags: [ops]
+      summary: Metadata versi aplikasi Android terbaru
+      description: >
+        Mengembalikan metadata rilis aplikasi Android yang dikonfigurasi di
+        server agar klien sideload dapat mendeteksi pembaruan tanpa bergantung
+        pada layanan eksternal. Publik dan bebas-identitas (tanpa Bearer JWT)
+        serta hanya membaca konfigurasi memori server (nol I/O basis data).
+        Ketika metadata rilis tidak dikonfigurasi di server, `configured`
+        bernilai `false` dan klien tidak memunculkan ajakan pembaruan.
+      operationId: getAppVersion
+      security: []
+      responses:
+        '200':
+          description: Metadata versi aplikasi saat ini
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppVersionResponse'
   /ws:
     get:
       tags: [ops]
@@ -2475,3 +2495,44 @@ components:
             sampel kecil p95 dapat sama dengan nilai maksimum — baca bersama
             observed.
           example: 1480
+
+    AppVersionResponse:
+      type: object
+      description: >
+        Metadata rilis aplikasi Android dari konfigurasi server. Perbandingan
+        versi di klien selalu memakai integer `latest_version_code` terhadap
+        `BuildConfig.VERSION_CODE`, bukan string semver.
+      required:
+        - configured
+        - latest_version_code
+        - min_supported_version_code
+      properties:
+        configured:
+          type: boolean
+          description: True bila server memiliki metadata rilis aktif.
+          example: true
+        latest_version_code:
+          type: integer
+          minimum: 0
+          description: Kode versi integer rilis terbaru (0 bila belum dikonfigurasi).
+          example: 6
+        latest_version_name:
+          type: string
+          description: Nama versi yang ditampilkan ke pengguna.
+          example: 0.9.0-beta.5
+        min_supported_version_code:
+          type: integer
+          minimum: 0
+          description: >
+            Batas bawah kode versi sebelum klien disarankan kuat memperbarui
+            (banner non-blocking). Tidak pernah memutus jalur peringatan gempa.
+          example: 5
+        download_url:
+          type: string
+          format: uri
+          description: Tautan HTTPS ke halaman rilis atau unduhan resmi.
+          example: https://github.com/banana-pixel/QuakeAlert/releases/latest
+        release_notes:
+          type: string
+          description: Ringkasan singkat perubahan pada rilis terbaru.
+          example: Perbaikan stabilitas audio peringatan darurat.
