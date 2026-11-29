@@ -124,10 +124,11 @@ object StatusNotifier {
         // One action, and only ever the one that fits the state: a shortcut straight to
         // the system toggle when that is what is blocking delivery, otherwise the app.
         // Two actions on a MIN-importance row would be two ways to say "open something".
-        val action = if (status.notificationsPermitted) {
-            NotificationCompat.Action.Builder(0, openAppLabel(lang), open).build()
+        val settingsPendingIntent = if (status.notificationsPermitted) null else appNotificationSettings(context)
+        val action = if (settingsPendingIntent != null) {
+            NotificationCompat.Action.Builder(0, fixInSettingsLabel(lang), settingsPendingIntent).build()
         } else {
-            NotificationCompat.Action.Builder(0, fixInSettingsLabel(lang), appNotificationSettings(context)).build()
+            NotificationCompat.Action.Builder(0, openAppLabel(lang), open).build()
         }
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             // Small-icon optical variant (D-029): same motif, expanded to fill
@@ -169,13 +170,16 @@ object StatusNotifier {
      * grant is restored. `APP_NOTIFICATION_SETTINGS` has existed since API 26, below
      * `minSdk`, so there is no fallback branch to write.
      */
-    private fun appNotificationSettings(context: Context): PendingIntent {
+    private fun appNotificationSettings(context: Context): PendingIntent? {
         val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val resolved = intent.resolveActivity(context.packageManager) ?: return null
+        intent.setComponent(resolved)
         return PendingIntent.getActivity(
             context,
             SETTINGS_REQUEST_CODE,
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
     }

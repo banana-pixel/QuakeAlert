@@ -224,7 +224,7 @@ func (s *Store) ListChatMessages(
 	}
 	defer rows.Close()
 
-	messages := make([]ChatMessage, 0, limit)
+	messages := make([]ChatMessage, 0, MaxChatLimit)
 	for rows.Next() {
 		var m ChatMessage
 		if err := rows.Scan(
