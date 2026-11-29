@@ -52,6 +52,21 @@ func waitForAdminCalls(t *testing.T, src *fakeAdminSource, want int) {
 	}
 }
 
+func waitForPrelimAck(t *testing.T, ack *ackSpy, want int) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		if prelim, _ := ack.counts(); prelim >= want {
+			return
+		}
+		if time.Now().After(deadline) {
+			prelim, _ := ack.counts()
+			t.Fatalf("acknowledgment calls = %d, want %d", prelim, want)
+		}
+		runtime.Gosched()
+	}
+}
+
 // A PRELIM edge must remain retryable when the normal frame sink is absent.
 func TestPrelimAckBoundaryNilSinkDoesNotConsume(t *testing.T) {
 	src := &fakeAdminSource{state: adminEligibleState(), ok: true}
@@ -92,6 +107,7 @@ func TestPrelimAckFailurePreventsDispatch(t *testing.T) {
 
 	b.emitTrustedPrelim(context.Background(), adminSnap(PhasePrelim, 100))
 	waitForAdminCalls(t, src, 1)
+	waitForPrelimAck(t, ack, 1)
 	if prelim, _ := ack.counts(); prelim != 1 {
 		t.Fatalf("acknowledgment calls = %d, want 1", prelim)
 	}
@@ -130,6 +146,7 @@ func TestPrelimCreatedAckBoundary(t *testing.T) {
 
 		b.emitPrelimCreated(context.Background(), adminSnap(PhasePrelim, 100))
 		waitForAdminCalls(t, src, 1)
+		waitForPrelimAck(t, ack, 1)
 		if prelim, _ := ack.counts(); prelim != 1 {
 			t.Fatalf("acknowledgment calls = %d, want 1", prelim)
 		}
