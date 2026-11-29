@@ -11,6 +11,7 @@ import id.web.quakealert.domain.AppUpdateInfo
 import id.web.quakealert.domain.evaluateAppUpdate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -36,6 +37,16 @@ data class AppUpdateState(
     val lastOutcome: UpdateCheckOutcome? = null
 )
 
+/** Narrow persistence port for [AppUpdateChecker] so JVM unit tests need no Android Context. */
+interface AppUpdateStorage {
+    val dismissedUpdateVersionCode: Flow<Int?>
+    suspend fun readLastAppUpdateCheckMs(): Long?
+    fun setLastAppUpdateCheckMs(epochMs: Long)
+    suspend fun readCachedAppVersionJson(): String?
+    fun setCachedAppVersionJson(payload: String?)
+    fun setDismissedUpdateVersionCode(versionCode: Int)
+}
+
 /**
  * Coordinates cached, non-blocking app version checks against
  * `GET /api/v1/app/version`.
@@ -45,13 +56,28 @@ data class AppUpdateState(
  * reads or blocks on this checker.
  */
 class AppUpdateChecker(
-    private val apiClient: QuakeApiClient,
-    private val settings: AppSettingsRepository,
+    private val fetchAppVersion: suspend () -> Result<AppVersionDto>,
+    private val settings: AppUpdateStorage,
     private val json: Json,
     private val scope: CoroutineScope,
     private val currentVersionCode: Int = BuildConfig.VERSION_CODE,
     private val nowMs: () -> Long = System::currentTimeMillis
 ) {
+    constructor(
+        apiClient: QuakeApiClient,
+        settings: AppSettingsRepository,
+        json: Json,
+        scope: CoroutineScope,
+        currentVersionCode: Int = BuildConfig.VERSION_CODE,
+        nowMs: () -> Long = System::currentTimeMillis
+    ) : this(
+        fetchAppVersion = { apiClient.fetchAppVersion() },
+        settings = settings,
+        json = json,
+        scope = scope,
+        currentVersionCode = currentVersionCode,
+        nowMs = nowMs
+    )
     private val mutex = Mutex()
 
     private val _state = MutableStateFlow(AppUpdateState())
@@ -121,7 +147,7 @@ class AppUpdateChecker(
     private suspend fun performFetchLocked(recordManualOutcome: Boolean): UpdateCheckOutcome {
         _state.update { it.copy(isChecking = true) }
         return try {
-            val result = apiClient.fetchAppVersion()
+            val result = fetchAppVersion()
             val dto = result.getOrNull()
             if (dto == null) {
                 _state.update {

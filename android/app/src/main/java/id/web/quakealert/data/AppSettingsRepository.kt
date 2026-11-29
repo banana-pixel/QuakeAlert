@@ -14,6 +14,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.SharedPreferencesMigration
 import androidx.datastore.preferences.preferencesDataStore
+import id.web.quakealert.data.network.AppUpdateStorage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -56,7 +57,7 @@ private val Context.settingsDataStore: DataStore<Preferences> by preferencesData
  * Separate from [id.web.quakealert.data.local.SessionStore] on purpose: this is
  * disposable UI state, that one is identity.
  */
-class AppSettingsRepository(context: Context) {
+class AppSettingsRepository(context: Context) : AppUpdateStorage {
 
     private val dataStore = context.applicationContext.settingsDataStore
 
@@ -201,26 +202,26 @@ class AppSettingsRepository(context: Context) {
     /** Epoch ms of the most recent successful app-version check. */
     val lastAppUpdateCheckMs: Flow<Long?> = read { it[KEY_LAST_APP_UPDATE_CHECK_MS] }
 
-    suspend fun readLastAppUpdateCheckMs(): Long? = lastAppUpdateCheckMs.first()
+    override suspend fun readLastAppUpdateCheckMs(): Long? = lastAppUpdateCheckMs.first()
 
-    fun setLastAppUpdateCheckMs(epochMs: Long) = write {
+    override fun setLastAppUpdateCheckMs(epochMs: Long) = write {
         it[KEY_LAST_APP_UPDATE_CHECK_MS] = epochMs
     }
 
     /** Cached JSON payload from `GET /api/v1/app/version` for cold-start display. */
     val cachedAppVersionJson: Flow<String?> = read { it[KEY_CACHED_APP_VERSION_JSON] }
 
-    suspend fun readCachedAppVersionJson(): String? = cachedAppVersionJson.first()
+    override suspend fun readCachedAppVersionJson(): String? = cachedAppVersionJson.first()
 
-    fun setCachedAppVersionJson(payload: String?) = write {
+    override fun setCachedAppVersionJson(payload: String?) = write {
         if (payload.isNullOrBlank()) it.remove(KEY_CACHED_APP_VERSION_JSON)
         else it[KEY_CACHED_APP_VERSION_JSON] = payload
     }
 
     /** Latest `versionCode` whose MainScreen recommended banner was dismissed by the user. */
-    val dismissedUpdateVersionCode: Flow<Int?> = read { it[KEY_DISMISSED_UPDATE_VERSION_CODE] }
+    override val dismissedUpdateVersionCode: Flow<Int?> = read { it[KEY_DISMISSED_UPDATE_VERSION_CODE] }
 
-    fun setDismissedUpdateVersionCode(versionCode: Int) = write {
+    override fun setDismissedUpdateVersionCode(versionCode: Int) = write {
         it[KEY_DISMISSED_UPDATE_VERSION_CODE] = versionCode
     }
 

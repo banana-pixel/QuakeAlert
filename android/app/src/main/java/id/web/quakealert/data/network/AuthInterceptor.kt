@@ -33,11 +33,10 @@ class AuthInterceptor(private val authRepository: AuthRepository) : Interceptor 
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
 
-        val skip = request.header(HEADER_AUTHORIZATION) != null ||
-            request.url.encodedPath.endsWith(QuakeApiConfig.PATH_AUTH_ANONYMOUS) ||
-            // /healthz and /api/v1/app/version are public, identity-free endpoints.
-            request.url.encodedPath.endsWith(QuakeApiConfig.PATH_HEALTHZ) ||
-            request.url.encodedPath.endsWith(QuakeApiConfig.PATH_APP_VERSION)
+        val skip = shouldSkipAuth(
+            encodedPath = request.url.encodedPath,
+            hasAuthHeader = request.header(HEADER_AUTHORIZATION) != null
+        )
         if (skip) return chain.proceed(request)
 
         val token = authRepository.peekToken() ?: return chain.proceed(request)
@@ -49,7 +48,14 @@ class AuthInterceptor(private val authRepository: AuthRepository) : Interceptor 
         )
     }
 
-    private companion object {
+    internal companion object {
         const val HEADER_AUTHORIZATION = "Authorization"
+
+        fun shouldSkipAuth(encodedPath: String, hasAuthHeader: Boolean): Boolean =
+            hasAuthHeader ||
+                encodedPath.endsWith(QuakeApiConfig.PATH_AUTH_ANONYMOUS) ||
+                // /healthz and /api/v1/app/version are public, identity-free endpoints.
+                encodedPath.endsWith(QuakeApiConfig.PATH_HEALTHZ) ||
+                encodedPath.endsWith(QuakeApiConfig.PATH_APP_VERSION)
     }
 }

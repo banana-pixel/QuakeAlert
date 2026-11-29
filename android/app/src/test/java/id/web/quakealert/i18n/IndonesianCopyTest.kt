@@ -70,7 +70,7 @@ class IndonesianCopyTest {
     private val EM_DASH = "—"
     private val ID = DisplayLanguage.ID
     private val EN = DisplayLanguage.EN
-    private val ID_LOCALE = Locale("in")
+    private val ID_LOCALE = Locale.forLanguageTag("in")
 
     private fun assertNoEmDash(where: String, text: String) {
         assertFalse("$where memuat em dash: $text", text.contains(EM_DASH))

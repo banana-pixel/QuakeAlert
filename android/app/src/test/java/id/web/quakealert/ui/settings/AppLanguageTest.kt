@@ -33,14 +33,14 @@ class AppLanguageTest {
 
     @Test
     fun `System follows the device locale`() {
-        assertEquals(DisplayLanguage.ID, AppLanguage.SYSTEM.toDisplay(Locale("in")))
-        assertEquals(DisplayLanguage.ID, AppLanguage.SYSTEM.toDisplay(Locale("id")))
+        assertEquals(DisplayLanguage.ID, AppLanguage.SYSTEM.toDisplay(Locale.forLanguageTag("in")))
+        assertEquals(DisplayLanguage.ID, AppLanguage.SYSTEM.toDisplay(Locale.forLanguageTag("id")))
         assertEquals(DisplayLanguage.EN, AppLanguage.SYSTEM.toDisplay(Locale.US))
     }
 
     @Test
     fun `an explicit choice is never overridden by the device locale`() {
-        assertEquals(DisplayLanguage.EN, AppLanguage.EN.toDisplay(Locale("in")))
+        assertEquals(DisplayLanguage.EN, AppLanguage.EN.toDisplay(Locale.forLanguageTag("in")))
         assertEquals(DisplayLanguage.ID, AppLanguage.ID.toDisplay(Locale.US))
     }
 
