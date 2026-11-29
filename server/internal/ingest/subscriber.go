@@ -130,6 +130,10 @@ func (s *Subscriber) onHeartbeat(_ Client, msg Message) {
 			"topic", msg.Topic(), "payload_id", h.ID)
 		return
 	}
+	if err := s.hbValidator.VerifySignature(ctx, h); err != nil {
+		s.log.Debug("heartbeat ditolak: verifikasi signature", "topic", msg.Topic(), "err", err)
+		return
+	}
 
 	s.log.Debug("heartbeat diterima", "station_id", h.ID, "rssi", h.RSSI, "latency_ms", latencyMs)
 	s.hbHandler(ctx, h, latencyMs)

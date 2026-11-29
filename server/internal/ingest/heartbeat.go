@@ -4,6 +4,7 @@
 package ingest
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -15,6 +16,7 @@ import (
 // (^NODE-[0-9A-F]{8}$). Sama dengan node_id pada trigger; dipisah agar
 // perubahan salah satu kontrak tidak diam-diam menular ke yang lain.
 var stationIDPattern = regexp.MustCompile(`^NODE-[0-9A-F]{8}$`)
+var signatureHexPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 // Heartbeat adalah payload periodik (60s) sesuai
 // contracts/mqtt/heartbeat.schema.json. Satuan kanonik: rssi=dBm,
@@ -38,6 +40,9 @@ type Heartbeat struct {
 	// ClockOffsetMs adalah koreksi terakhir yang node terapkan pada jamnya.
 	// Diagnostik saja; bukan gerbang apa pun.
 	ClockOffsetMs *int64 `json:"clock_offset_ms,omitempty"`
+	// Signature adalah HMAC-SHA256 hex (64 char) atas CanonicalHeartbeatString.
+	// Opsional selama masa transisi agar node legacy tetap terpantau.
+	Signature string `json:"signature,omitempty"`
 }
 
 // Nilai clock_source yang dikenal kontrak. RTC sudah dicantumkan meski perangkat
@@ -79,6 +84,11 @@ var (
 	// Node yang mengaku tidak punya jam namun tetap melaporkan waktu sedang
 	// melaporkan angka yang ia sendiri nyatakan tidak bermakna.
 	ErrHeartbeatUnexpectedTS = errors.New("ts hadir padahal clock_source NONE")
+
+	// ErrHeartbeatInvalidSignature menolak field signature yang bukan 64 hex lowercase.
+	ErrHeartbeatInvalidSignature = errors.New("signature heartbeat harus 64 hex lowercase")
+	// ErrHeartbeatMissingSignature menolak heartbeat tanpa signature bila mode ketat aktif.
+	ErrHeartbeatMissingSignature = errors.New("heartbeat wajib membawa signature HMAC")
 )
 
 // ParseHeartbeat meng-unmarshal dan memvalidasi struktur payload terhadap
@@ -113,25 +123,80 @@ func ParseHeartbeat(raw []byte) (*Heartbeat, error) {
 	default:
 		return nil, ErrHeartbeatInvalidClockSource
 	}
+	if h.Signature != "" && !signatureHexPattern.MatchString(h.Signature) {
+		return nil, ErrHeartbeatInvalidSignature
+	}
 	return &h, nil
 }
 
 // HeartbeatValidator memvalidasi heartbeat (struktur + clock skew) dan
 // menghitung latency satu-arah node→server.
 //
-// CATATAN KEAMANAN: kontrak heartbeat TIDAK memuat signature, jadi payload ini
-// tidak terautentikasi — heartbeat hanya boleh memutakhirkan telemetri liveness
-// (rssi/latency/last_heartbeat), JANGAN dipakai untuk keputusan life-safety.
-// Anti-spoof pada level transport: MQTTS + auth broker (ADR-0003) dan
-// pemeriksaan kecocokan station_id pada topik (lihat Subscriber).
+// Bila WithSecretAuth dipasang, signature HMAC pada heartbeat diverifikasi
+// terhadap secret per-node. Heartbeat tanpa signature diterima selama masa
+// transisi (kecuali requireSignature diset) agar node legacy tidak langsung
+// putus, namun setiap signature yang hadir WAJIB valid.
 type HeartbeatValidator struct {
-	log *slog.Logger
-	now func() time.Time // diinjeksi untuk test
+	log              *slog.Logger
+	now              func() time.Time // diinjeksi untuk test
+	store            nodeSource
+	cipher           secretDecryptor
+	requireSignature bool
 }
 
 // NewHeartbeatValidator membuat validator heartbeat.
 func NewHeartbeatValidator(log *slog.Logger) *HeartbeatValidator {
 	return &HeartbeatValidator{log: log, now: time.Now}
+}
+
+// WithSecretAuth mengaktifkan verifikasi HMAC signature heartbeat memakai
+// secret per-node dari store.
+func (v *HeartbeatValidator) WithSecretAuth(st nodeSource, c secretDecryptor) *HeartbeatValidator {
+	v.store = st
+	v.cipher = c
+	return v
+}
+
+// VerifySignature memverifikasi HMAC heartbeat bila field signature hadir (atau
+// wajib bila requireSignature aktif). Aman dipanggil saat store/cipher belum
+// dipasang (mode unit test tanpa DB).
+func (v *HeartbeatValidator) VerifySignature(ctx context.Context, h *Heartbeat) error {
+	if h == nil {
+		return nil
+	}
+	if h.Signature == "" {
+		if v.requireSignature {
+			v.log.Warn("heartbeat ditolak: tanpa signature", "station_id", h.ID)
+			return ErrHeartbeatMissingSignature
+		}
+		v.log.Debug("heartbeat tanpa signature (legacy)", "station_id", h.ID)
+		return nil
+	}
+	if v.store == nil || v.cipher == nil {
+		return nil
+	}
+	node, err := v.store.GetNodeSecret(ctx, h.ID)
+	if err != nil {
+		return err
+	}
+	if !node.IsActive {
+		v.log.Warn("heartbeat ditolak: node non-aktif", "station_id", h.ID)
+		return ErrNodeInactive
+	}
+	secret, err := v.cipher.Decrypt(node.SecretEnc, node.SecretNonce)
+	if err != nil {
+		v.log.Error("gagal decrypt secret node (heartbeat)", "station_id", h.ID, "err", err)
+		return err
+	}
+	var tsVal int64
+	if h.TS != nil {
+		tsVal = *h.TS
+	}
+	if !VerifyHMAC(secret, CanonicalHeartbeatString(h.ID, h.RSSI, h.UptimeS, tsVal), h.Signature) {
+		v.log.Warn("heartbeat ditolak: HMAC invalid", "station_id", h.ID)
+		return ErrBadSignature
+	}
+	return nil
 }
 
 // Validate mem-parse payload, menolak ts yang menyimpang > MaxClockSkew, dan

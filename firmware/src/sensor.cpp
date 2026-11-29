@@ -373,7 +373,7 @@ void processSensorData() {
 }
 
 void updateSensorStatusLed() {
-    if (mpuErrorCounter > 5) {
+    if (!DMPReady || mpuErrorCounter > 5) {
         if (millis() - lastBlinkTime > 150) {
             lastBlinkTime = millis();
             ledState = !ledState;
@@ -395,17 +395,30 @@ void sensorTask(void* pvParameters) {
 
     Serial.println("Sensor Task running on Core 0");
     esp_task_wdt_add(nullptr);
+    unsigned long lastReinitAttemptMs = 0UL;
 
     for (;;) {
         if (mpuInterruptSemaphore == nullptr) {
+            esp_task_wdt_reset();
             vTaskDelay(pdMS_TO_TICKS(100));
             continue;
         }
 
-        if (xSemaphoreTake(mpuInterruptSemaphore, portMAX_DELAY) == pdTRUE) {
+        // FW-001: tunggu berbatas agar jika MPU gagal init / interrupt berhenti,
+        // task tetap memberi makan WDT dan mencoba pemulihan berkala alih-alih
+        // reboot-loop tiap 30 detik yang menggerus NVS flash.
+        if (xSemaphoreTake(mpuInterruptSemaphore, pdMS_TO_TICKS(1000)) == pdTRUE) {
             esp_task_wdt_reset();
             processSensorData();
             updateSensorStatusLed();
+        } else {
+            esp_task_wdt_reset();
+            updateSensorStatusLed();
+            if (!DMPReady && (millis() - lastReinitAttemptMs >= MPU_REINIT_INTERVAL_MS)) {
+                lastReinitAttemptMs = millis();
+                Serial.println("MPU6050 not ready — attempting recovery init...");
+                initMPU();
+            }
         }
     }
 }

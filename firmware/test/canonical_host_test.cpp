@@ -135,11 +135,21 @@ static void testComposeObsSeq() {
     }
 }
 
+static void testHeartbeatCanonical() {
+    char buf[CANONICAL_BUFFER_SIZE];
+    buildCanonicalHeartbeatString(buf, sizeof(buf), "NODE-0A1B2C3D", -61, 86400, 1723891234000LL);
+    expectStr("kanonik heartbeat NTP", buf, "hb|NODE-0A1B2C3D|-61|86400|1723891234000");
+
+    buildCanonicalHeartbeatString(buf, sizeof(buf), "NODE-0A1B2C3D", -75, 95, 0);
+    expectStr("kanonik heartbeat NONE", buf, "hb|NODE-0A1B2C3D|-75|95|0");
+}
+
 int main() {
     testV1();
     testV2GoldenVectors();
     testWorstCaseFitsBuffer();
     testComposeObsSeq();
+    testHeartbeatCanonical();
 
     if (failures != 0) {
         std::printf("\n%d pemeriksaan GAGAL\n", failures);

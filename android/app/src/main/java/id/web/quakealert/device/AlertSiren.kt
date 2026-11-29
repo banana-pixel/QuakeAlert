@@ -46,6 +46,8 @@ import android.util.Log
 class AlertSiren(private val context: Context) {
 
     private var player: MediaPlayer? = null
+    private var isPrepared = false
+    private var mutedBeforePrepared = false
 
     /** Device epoch ms when the current player was started; 0 while idle. */
     private var startedAtMs = 0L
@@ -84,7 +86,10 @@ class AlertSiren(private val context: Context) {
             return
         }
 
-        player = runCatching {
+        isPrepared = false
+        mutedBeforePrepared = false
+
+        val created = runCatching {
             MediaPlayer().apply {
                 setWakeMode(context.applicationContext, PowerManager.PARTIAL_WAKE_LOCK)
                 setAudioAttributes(
@@ -95,14 +100,31 @@ class AlertSiren(private val context: Context) {
                 )
                 setDataSource(context, uri)
                 isLooping = true
-                prepare()
-                start()
+                setOnPreparedListener { mp ->
+                    if (player !== mp) return@setOnPreparedListener
+                    isPrepared = true
+                    if (!mutedBeforePrepared) {
+                        runCatching { mp.start() }
+                            .onFailure { Log.w(TAG, "Could not start prepared alert siren", it) }
+                    }
+                }
+                setOnErrorListener { mp, what, extra ->
+                    Log.w(TAG, "Alert siren MediaPlayer error what=$what extra=$extra")
+                    if (player === mp) {
+                        release()
+                    } else {
+                        runCatching { mp.release() }
+                    }
+                    true
+                }
+                prepareAsync()
             }
         }.onFailure { throwable ->
             Log.w(TAG, "Could not start alert siren", throwable)
         }.getOrNull()
 
-        if (player != null) {
+        player = created
+        if (created != null) {
             startedAtMs = System.currentTimeMillis()
             handler.removeCallbacks(expiry)
             handler.postDelayed(expiry, SIREN_DURATION_MS)
@@ -130,6 +152,8 @@ class AlertSiren(private val context: Context) {
     /** Silences the siren while leaving it prepared, for "MUTE ALERT". */
     fun mute() {
         val current = player ?: return
+        mutedBeforePrepared = true
+        if (!isPrepared) return
         runCatching { if (current.isPlaying) current.pause() }
             .onFailure { Log.w(TAG, "Could not pause alert siren", it) }
     }
@@ -137,6 +161,8 @@ class AlertSiren(private val context: Context) {
     /** Resumes a [mute]d siren. */
     fun unmute() {
         val current = player ?: return
+        mutedBeforePrepared = false
+        if (!isPrepared) return
         runCatching { if (!current.isPlaying) current.start() }
             .onFailure { Log.w(TAG, "Could not resume alert siren", it) }
     }
@@ -145,9 +171,12 @@ class AlertSiren(private val context: Context) {
     fun release() {
         handler.removeCallbacks(expiry)
         val current = player ?: return
+        val wasPrepared = isPrepared
         player = null
+        isPrepared = false
+        mutedBeforePrepared = false
         runCatching {
-            if (current.isPlaying) current.stop()
+            if (wasPrepared && current.isPlaying) current.stop()
             current.release()
         }.onFailure { Log.w(TAG, "Could not release alert siren", it) }
     }

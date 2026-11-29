@@ -92,6 +92,21 @@ func CanonicalStringV2(
 		strconv.FormatInt(ts, 10)
 }
 
+// CanonicalHeartbeatString membangun string kanonik heartbeat, IDENTIK
+// byte-per-byte dengan firmware ESP32 (buildCanonicalHeartbeatString di
+// firmware/src/canonical.cpp):
+//
+//	hb|node_id|rssi|uptime_s|ts_ms
+//
+// tsMs diserialisasi sebagai 0 bila clock_source == "NONE" (ts tidak hadir),
+// menjaga aritas tetap seperti CanonicalStringV2.
+func CanonicalHeartbeatString(nodeID string, rssi int, uptimeS int64, tsMs int64) string {
+	return "hb|" + nodeID + "|" +
+		strconv.Itoa(rssi) + "|" +
+		strconv.FormatInt(uptimeS, 10) + "|" +
+		strconv.FormatInt(tsMs, 10)
+}
+
 // canonicalFor memilih bentuk kanonik menurut ADA/TIDAKNYA proto_ver — satu
 // titik pemilihan, sehingga tidak ada jalur verifikasi yang dapat memilih
 // bentuk yang salah. Tanpa proto_ver payload adalah v1 legacy; nilai v2 yang

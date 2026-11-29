@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://quakealert.id/contracts/mqtt/heartbeat.schema.json",
   "title": "SensorHeartbeat",
-  "description": "Payload periodik (interval 60s) yang dipublish ESP32 ke topic 'sensor/<station_id>/heartbeat'. Dipakai server untuk menandai node online, RSSI, dan uptime. Seperti trigger, PUBACK tidak ditunggu, jadi jangan mengandalkan pengiriman at-least-once; heartbeat yang hilang cukup digantikan oleh heartbeat berikutnya. Payload ini TIDAK ditandatangani dan karena itu TIDAK PERNAH boleh mempengaruhi keputusan life-safety — ia diagnostik liveness, bukan bukti. Satuan kanonik: ts=ms epoch UTC, rssi=dBm, uptime_s=detik.",
+  "description": "Payload periodik (interval 60s) yang dipublish ESP32 ke topic 'sensor/<station_id>/heartbeat'. Dipakai server untuk menandai node online, RSSI, dan uptime. Seperti trigger, PUBACK tidak ditunggu, jadi jangan mengandalkan pengiriman at-least-once; heartbeat yang hilang cukup digantikan oleh heartbeat berikutnya. Field opsional 'signature' (HMAC-SHA256 hex atas string kanonik hb|id|rssi|uptime_s|ts) diautentikasi server bila hadir; node legacy tanpa signature diterima selama masa transisi dan tetap tidak menjadi bukti seismik. Satuan kanonik: ts=ms epoch UTC, rssi=dBm, uptime_s=detik.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -46,6 +46,13 @@
     "clock_offset_ms": {
       "type": "integer",
       "description": "Koreksi terakhir yang diterapkan node pada jamnya sendiri, dalam milidetik (positif = jam node tertinggal lalu dimajukan). Diagnostik kualitas sinkronisasi; server tidak memakainya sebagai gerbang apa pun."
+    },
+    "signature": {
+      "type": "string",
+      "description": "Opsional (masa transisi). HMAC-SHA256 hex lowercase (64 char) atas string kanonik 'hb|<id>|<rssi>|<uptime_s>|<ts>' (ts=0 bila clock_source='NONE') memakai secret per-node.",
+      "pattern": "^[0-9a-f]{64}$",
+      "minLength": 64,
+      "maxLength": 64
     }
   },
   "examples": [

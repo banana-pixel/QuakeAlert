@@ -509,7 +509,13 @@ void loop() {
 
         if (millis() - lastHeartbeat >= HEARTBEAT_INTERVAL_MS) {
             lastHeartbeat = millis();
-            sendHeartbeat();
+            // FW-001: jangan kirim heartbeat normal jika MPU/DMP gagal — node yang
+            // buta gempa tidak boleh tampak Online di /sensors.
+            if (DMPReady) {
+                sendHeartbeat();
+            } else {
+                Serial.println("Heartbeat suppressed: MPU6050 DMP not ready");
+            }
         }
     }
 

@@ -79,6 +79,23 @@ size_t buildCanonicalStringV2(char* out, size_t outSize,
     return (size_t)written;
 }
 
+size_t buildCanonicalHeartbeatString(char* out, size_t outSize,
+                                     const char* nodeId, int32_t rssi,
+                                     uint32_t uptimeS, int64_t tsMs) {
+    if (out == nullptr || outSize == 0 || nodeId == nullptr) {
+        return 0;
+    }
+    const int written = snprintf(out, outSize, "hb|%s|%ld|%lu|%lld",
+                                 nodeId,
+                                 (long)rssi,
+                                 (unsigned long)uptimeS,
+                                 (long long)tsMs);
+    if (written <= 0 || (size_t)written >= outSize) {
+        return 0;
+    }
+    return (size_t)written;
+}
+
 int64_t composeObsSeq(int32_t bootCount, uint16_t inBootSeq) {
     // bootCount negatif tidak dapat terjadi (penghitung NVS monotonik), tetapi
     // menggesernya ke kiri bila terjadi adalah undefined behaviour; jepit ke 0

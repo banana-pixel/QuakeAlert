@@ -6,6 +6,7 @@ package ingest
 import (
 	"context"
 	"errors"
+	"github.com/banana-pixel/quakealert/server/internal/store"
 	"strconv"
 	"testing"
 	"time"
@@ -216,6 +217,29 @@ func TestOnHeartbeat_ClocklessNodeReachesHandler(t *testing.T) {
 	})
 	if len(f.heartbeats) != 1 || f.heartbeats[0] != "NODE-AAAAAAAA" {
 		t.Fatalf("heartbeat tanpa jam harus diteruskan, dapat %v", f.heartbeats)
+	}
+}
+
+func TestOnHeartbeat_ForgedSignatureDropped(t *testing.T) {
+	f := newSubFixture(nil)
+	secret := []byte("sec_0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF")
+	src := &fakeNodeSource{node: &store.NodeSecret{StationID: "NODE-AAAAAAAA", IsActive: true}}
+	v := NewHeartbeatValidator(hbTestLogger()).WithSecretAuth(src, &fakeDecryptor{secret: secret})
+	v.now = func() time.Time { return fixedNow }
+	f.sub.WithHeartbeat(v, func(_ context.Context, h *Heartbeat, _ *int) {
+		f.heartbeats = append(f.heartbeats, h.ID)
+	})
+
+	ts := fixedNow.UnixMilli()
+	forged := `{"id":"NODE-AAAAAAAA","rssi":-61,"uptime_s":10,"ts":` +
+		strconv.FormatInt(ts, 10) +
+		`,"signature":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`
+	f.sub.onHeartbeat(nil, fakeMessage{
+		topic:   "sensor/NODE-AAAAAAAA/heartbeat",
+		payload: []byte(forged),
+	})
+	if len(f.heartbeats) != 0 {
+		t.Fatalf("forged heartbeat must be dropped, got %v", f.heartbeats)
 	}
 }
 

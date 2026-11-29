@@ -4,12 +4,15 @@
 package ingest
 
 import (
+	"context"
 	"errors"
 	"io"
 	"log/slog"
 	"strconv"
 	"testing"
 	"time"
+
+	"github.com/banana-pixel/quakealert/server/internal/store"
 )
 
 func hbTestLogger() *slog.Logger {
@@ -243,5 +246,69 @@ func TestHeartbeat_ClocklessSkipsSkewGate(t *testing.T) {
 	if _, _, err := v.Validate([]byte(
 		`{"id":"NODE-163A149F","rssi":-61,"uptime_s":95,"clock_source":"NONE"}`)); err != nil {
 		t.Fatalf("heartbeat tanpa jam ditolak karena jam server: %v", err)
+	}
+}
+
+func TestHeartbeat_SignatureVerification(t *testing.T) {
+	secret := []byte("sec_0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF")
+	src := &fakeNodeSource{node: &store.NodeSecret{
+		StationID: "NODE-163A149F",
+		IsActive:  true,
+		Verified:  true,
+	}}
+	v := newTestHeartbeatValidator().WithSecretAuth(src, &fakeDecryptor{secret: secret})
+
+	ts := fixedNow.UnixMilli()
+	sigNTP := ComputeHMAC(secret, CanonicalHeartbeatString("NODE-163A149F", -61, 86400, ts))
+	rawNTP := []byte(`{"id":"NODE-163A149F","rssi":-61,"uptime_s":86400,"ts":` +
+		strconv.FormatInt(ts, 10) + `,"clock_source":"NTP","signature":"` + sigNTP + `"}`)
+	h, _, err := v.Validate(rawNTP)
+	if err != nil {
+		t.Fatalf("Validate NTP signed err = %v", err)
+	}
+	if err := v.VerifySignature(context.Background(), h); err != nil {
+		t.Fatalf("VerifySignature NTP valid gagal: %v", err)
+	}
+
+	// Clockless (NONE) signs ts=0.
+	sigNone := ComputeHMAC(secret, CanonicalHeartbeatString("NODE-163A149F", -75, 95, 0))
+	rawNone := []byte(`{"id":"NODE-163A149F","rssi":-75,"uptime_s":95,"clock_source":"NONE","signature":"` + sigNone + `"}`)
+	hNone, _, err := v.Validate(rawNone)
+	if err != nil {
+		t.Fatalf("Validate NONE signed err = %v", err)
+	}
+	if err := v.VerifySignature(context.Background(), hNone); err != nil {
+		t.Fatalf("VerifySignature NONE valid gagal: %v", err)
+	}
+
+	// Forged signature must fail with ErrBadSignature.
+	hForged := *h
+	hForged.Signature = "0000000000000000000000000000000000000000000000000000000000000000"
+	if err := v.VerifySignature(context.Background(), &hForged); !errors.Is(err, ErrBadSignature) {
+		t.Fatalf("forged signature err = %v, want ErrBadSignature", err)
+	}
+
+	// Malformed signature rejected at ParseHeartbeat.
+	if _, err := ParseHeartbeat([]byte(`{"id":"NODE-163A149F","rssi":-61,"uptime_s":10,"ts":` +
+		strconv.FormatInt(ts, 10) + `,"signature":"not-hex"}`)); !errors.Is(err, ErrHeartbeatInvalidSignature) {
+		t.Fatalf("malformed signature err = %v, want ErrHeartbeatInvalidSignature", err)
+	}
+
+	// Inactive node rejected when signed.
+	src.node.IsActive = false
+	if err := v.VerifySignature(context.Background(), h); !errors.Is(err, ErrNodeInactive) {
+		t.Fatalf("inactive node err = %v, want ErrNodeInactive", err)
+	}
+	src.node.IsActive = true
+
+	// Legacy unsigned allowed by default, rejected when requireSignature is true.
+	hUnsigned := *h
+	hUnsigned.Signature = ""
+	if err := v.VerifySignature(context.Background(), &hUnsigned); err != nil {
+		t.Fatalf("legacy unsigned must pass during transition, got %v", err)
+	}
+	v.requireSignature = true
+	if err := v.VerifySignature(context.Background(), &hUnsigned); !errors.Is(err, ErrHeartbeatMissingSignature) {
+		t.Fatalf("strict mode unsigned err = %v, want ErrHeartbeatMissingSignature", err)
 	}
 }

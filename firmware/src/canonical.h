@@ -59,6 +59,12 @@ size_t buildCanonicalStringV2(char* out, size_t outSize,
                               int64_t onsetTsMs, int64_t detriggerTsMs,
                               int64_t tsMs);
 
+// Bangun string kanonik heartbeat: "hb|node_id|rssi|uptime_s|ts_ms"
+// (tsMs=0 bila belum sinkron NTP). Mengembalikan panjang >0 atau 0 bila penuh.
+size_t buildCanonicalHeartbeatString(char* out, size_t outSize,
+                                     const char* nodeId, int32_t rssi,
+                                     uint32_t uptimeS, int64_t tsMs);
+
 // obs_seq = (boot_count << 16) | in_boot_seq.
 //
 // boot_count di bit tinggi berarti node yang reboot dan memulai ulang penghitung

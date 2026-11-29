@@ -275,7 +275,7 @@ func run(log *slog.Logger) error {
 
 	// Handler heartbeat -> perbarui telemetri liveness node (RSSI, latency,
 	// last_heartbeat) yang dibaca endpoint /sensors.
-	hbValidator := ingest.NewHeartbeatValidator(log)
+	hbValidator := ingest.NewHeartbeatValidator(log).WithSecretAuth(st, cipher)
 	hbHandler := func(ctx context.Context, h *ingest.Heartbeat, latencyMs *int) {
 		known, uerr := st.UpdateHeartbeat(ctx, h.ID, h.RSSI, latencyMs)
 		if uerr != nil {

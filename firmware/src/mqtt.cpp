@@ -17,6 +17,7 @@
 #include "state.h"
 #include "utils.h"
 #include "crypto.h"
+#include "canonical.h"
 #include "mqtt_tls.h"
 
 #include <WiFi.h>
@@ -219,6 +220,23 @@ void sendHeartbeat() {
     const uint32_t uptimeSec = millis() / 1000UL;
     const int64_t tsMs = getEpochMillis();
 
+    char signature[HMAC_HEX_LENGTH + 1];
+    bool hasSignature = false;
+    char hmacKey[HMAC_KEY_MAX_LEN];
+    const size_t keyLen = getHmacKeyCopy(hmacKey, sizeof(hmacKey));
+    if (keyLen > 0) {
+        char canonical[CANONICAL_BUFFER_SIZE];
+        const int64_t canonicalTs = (tsMs > 0) ? tsMs : 0;
+        const size_t canonLen = buildCanonicalHeartbeatString(
+            canonical, sizeof(canonical), nodeId, rssi, uptimeSec, canonicalTs);
+        if (canonLen > 0 &&
+            computeHmacHex(reinterpret_cast<const uint8_t*>(hmacKey), keyLen,
+                           canonical, canonLen, signature, sizeof(signature))) {
+            hasSignature = true;
+        }
+    }
+    memset(hmacKey, 0, sizeof(hmacKey));
+
     StaticJsonDocument<MQTT_HEARTBEAT_JSON_CAPACITY> doc;
     doc["id"]       = nodeId;
     doc["rssi"]     = rssi;
@@ -233,6 +251,9 @@ void sendHeartbeat() {
         // pembanding, dan 0 di sana berarti "tidak ada drift" — sebuah klaim yang
         // tidak pernah diukur.
         doc["clock_offset_ms"] = offsetMs;
+    }
+    if (hasSignature) {
+        doc["signature"] = signature;
     }
 
     char jsonBuffer[MQTT_HEARTBEAT_BUFFER_SIZE];
