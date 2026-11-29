@@ -7,16 +7,27 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/google"
 )
+
+// ErrFCMTokenUnregistered menandakan token FCM tidak lagi terdaftar (404 UNREGISTERED).
+var ErrFCMTokenUnregistered = errors.New("fcm token unregistered")
+
+// IsFCMTokenUnregistered mengembalikan true bila error berasal dari token FCM yang
+// sudah tidak terdaftar (UNREGISTERED / ErrFCMTokenUnregistered).
+func IsFCMTokenUnregistered(err error) bool {
+	return err != nil && (errors.Is(err, ErrFCMTokenUnregistered) || strings.Contains(err.Error(), "UNREGISTERED"))
+}
 
 // fcmScope adalah OAuth2 scope untuk FCM HTTP v1.
 const fcmScope = "https://www.googleapis.com/auth/firebase.messaging"
@@ -164,7 +175,11 @@ func (s *HTTPV1Sender) Send(ctx context.Context, msg *FCMMessage) error {
 
 	if resp.StatusCode >= 300 {
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
-		return fmt.Errorf("fcm status %d: %s", resp.StatusCode, string(b))
+		bodyStr := string(b)
+		if resp.StatusCode == http.StatusNotFound && strings.Contains(bodyStr, "UNREGISTERED") {
+			return fmt.Errorf("%w (status %d): %s", ErrFCMTokenUnregistered, resp.StatusCode, bodyStr)
+		}
+		return fmt.Errorf("fcm status %d: %s", resp.StatusCode, bodyStr)
 	}
 	return nil
 }

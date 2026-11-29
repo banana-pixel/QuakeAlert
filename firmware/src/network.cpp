@@ -261,7 +261,7 @@ void initWifi() {
             "fetch('/config',{method:'POST',headers:{'Content-Type':'application/json'},"
             "body:JSON.stringify({ssid:document.getElementById('s').value,password:document.getElementById('p').value})})"
             ".then(r=>r.json()).then(d=>{document.getElementById('m').textContent=JSON.stringify(d);})"
-            ".catch(e=>document.getElementById('m').textContent='Error: '+e);}"
+            ".catch(e=>document.getElementById('m').textContent='Koneksi ke portal terputus ('+e+'). Ini wajar saat ESP32 pindah channel Wi-Fi atau reboot. Cek lampu LED sensor (mati=terhubung Wi-Fi, berkedip/portal muncul lagi=gagal).');}"
             "</script></body></html>",
             StationID);
         configServer->send(200, "text/html", html);
@@ -381,6 +381,7 @@ void initWifi() {
                 snprintf(response, sizeof(response),
                          "{\"status\":\"success\",\"station_id\":\"%s\"}", effectiveId);
                 configServer->send(200, "application/json", response);
+                delay(300);
                 Serial.printf("Config saved via /config API. Station ID: %s\n", effectiveId);
                 extern volatile bool rebootRequestReceived;
                 rebootRequestReceived = true;

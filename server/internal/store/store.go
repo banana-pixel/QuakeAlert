@@ -782,6 +782,20 @@ func (s *Store) FCMTokensWithin(ctx context.Context, lat, lon float64, rangeKm i
 	return out, nil
 }
 
+// ClearFCMToken mengosongkan fcm_token yang sudah tidak terdaftar (UNREGISTERED)
+// agar tidak dikirim ulang pada event berikutnya.
+func (s *Store) ClearFCMToken(ctx context.Context, token string) error {
+	if token == "" {
+		return nil
+	}
+	_, err := s.pool.Exec(ctx,
+		`UPDATE user_profiles SET fcm_token = NULL WHERE fcm_token = $1`, token)
+	if err != nil {
+		return fmt.Errorf("clear fcm token: %w", err)
+	}
+	return nil
+}
+
 // EventFilter membatasi ListEvents. nil = tanpa filter sama sekali.
 //
 // Keempat kriteria saling independen dan digabung dengan AND:

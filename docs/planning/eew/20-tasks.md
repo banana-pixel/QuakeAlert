@@ -14,12 +14,12 @@ Validation: [50-validation.md](50-validation.md).
 
 | Task ID | Objective | Description | Priority | Status |
 |---|---|---|---|---|
-| `EEW-T-01` | OBJ-1 | Activate the existing D-044 production PRELIM path through reviewed code, configuration, approved validity, and controlled deployment | P0 | `BLOCKED` |
+| `EEW-T-01` | OBJ-1 | Activate the existing D-044 production PRELIM path through reviewed code, configuration, approved validity, and controlled deployment | P0 | `DONE` (D-045/D-046 live 2026-11-29) |
 | `EEW-T-02` | OBJ-1 | Fix Admin edge ownership and eligibility retry | P0 | `VERIFIED` |
 | `EEW-T-03` | OBJ-1 | Enforce PRELIM raise-before-withdraw ordering | P0 | `VERIFIED` |
 | `EEW-T-04` | OBJ-1 | Fix Android deduplication and legitimate PRELIM-to-FINAL updates | P1 | `IMPLEMENTED` |
 | `EEW-T-05` | OBJ-2 | Consolidate hot-path node lookup to remove the separate location database round trip | P1 | `VERIFIED` |
-| `EEW-T-06` | OBJ-1 | Perform controlled end-to-end Admin PRELIM validation | P1 | `BLOCKED` |
+| `EEW-T-06` | OBJ-1 | Perform controlled end-to-end Admin PRELIM validation | P1 | `DONE` (live PRELIM→FINAL→RESOLVED verified 2026-11-29) |
 | `EEW-T-07` | OBJ-2 | Capture baseline latency using existing logs, metrics, and tools | P2 | `APPROVED` |
 | `EEW-T-08` | OBJ-1 | Correct emission ledger status for UNCONFIRMED `TypeAlert` | P2 | `VERIFIED` |
 | `EEW-T-09` | OBJ-1 | WS-only fixed-scenario device harness for T-04 validation | P1 | `IMPLEMENTED` |
@@ -36,7 +36,7 @@ pending device execution; all other tasks remain unstarted or blocked.
 
 - **Objective:** OBJ-1
 - **Priority:** P0
-- **Status:** `BLOCKED`
+- **Status:** `DONE` (D-045/D-046 live 2026-11-29)
 - **Evidence:** [EEW-E-01](10-evidence.md#eew-e-01),
   [EEW-E-11](10-evidence.md#eew-e-11),
   [EEW-E-12](10-evidence.md#eew-e-12)

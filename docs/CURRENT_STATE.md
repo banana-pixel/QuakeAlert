@@ -2,6 +2,8 @@
 
 **Baseline commit:** `211f3cd` (`fix(android): audible emergency channel for unlocked heads-up + record 2026-09-01 U-012 validation`)
 
+> **Update 2026-11-29 (`v0.9.0-beta.4`):** Production VPS now runs D-044/D-045/D-046 Admin Node PRELIM early warning (`NODE-7AA8B39A`, `AdminNodeMinPGAGal = 30.0`, `PRELIM_WINDOW_MS = 2000`, `PRELIM_EARLY_WARNING_VALIDITY_MS = 65000`), verified end-to-end (`PRELIM` → `FINAL` → `RESOLVED`) with `v0.9.0-beta.3`+ Android double-siren fix and 100 Hz MPU6050 DMP sampling.
+
 This is the authoritative record of what actually exists. It supersedes
 `docs/GAP_ANALYSIS.md`, which is a historical snapshot of an older commit.
 

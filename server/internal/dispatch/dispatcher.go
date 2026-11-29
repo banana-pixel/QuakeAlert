@@ -55,6 +55,11 @@ type tokenFinder interface {
 	FCMTokensWithin(ctx context.Context, lat, lon float64, rangeKm int) ([]string, error)
 }
 
+// tokenCleaner menghapus token FCM mati (UNREGISTERED) secara opsional via type assertion.
+type tokenCleaner interface {
+	ClearFCMToken(ctx context.Context, token string) error
+}
+
 // regionTokenFinder mengabstraksi pencarian token FCM per wilayah administratif
 // (siaran admin). Terpisah dari tokenFinder dan dideteksi lewat type assertion
 // dengan alasan yang sama: penyedia yang tidak mengimplementasikannya jatuh ke
@@ -514,6 +519,19 @@ func (d *Dispatcher) sendToTokens(ctx context.Context, tokens []string, data map
 				failed.Add(1)
 				// Token tidak ikut dicatat: itu identifier perangkat.
 				d.log.Warn("gagal kirim FCM ke token", "err", err, "event_id", msg.EventID)
+				if IsFCMTokenUnregistered(err) {
+					if cleaner, ok := d.saver.(tokenCleaner); ok {
+						go func(tok string) {
+							cctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+							defer cancel()
+							if cerr := cleaner.ClearFCMToken(cctx, tok); cerr != nil {
+								d.log.Warn("gagal hapus token FCM unregistered", "err", cerr)
+							} else {
+								d.log.Info("token FCM unregistered dibersihkan", "event_id", msg.EventID)
+							}
+						}(token)
+					}
+				}
 			}
 		}(token)
 	}
