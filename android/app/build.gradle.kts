@@ -49,6 +49,12 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    androidResources {
+        // Keep only the app's supported locales (English + Indonesian) and drop
+        // unused translations bundled by Play Services / Firebase / AndroidX.
+        localeFilters += listOf("en", "in")
+    }
+
     /**
      * Release signing, supplied by the environment rather than by a file in the
      * repository.
@@ -138,6 +144,14 @@ android {
             // Null when the environment holds no credentials, which leaves the APK
             // unsigned instead of failing the build. See signingConfigs above.
             signingConfig = signingConfigs.findByName("release")
+            // Strip emulator-only ABIs (x86/x86_64) from sideload release APKs so
+            // users do not download unused MapLibre native binaries, while keeping
+            // all ABIs intact when building an Android App Bundle (.aab).
+            if (gradle.startParameter.taskNames.none { it.contains("bundle", ignoreCase = true) }) {
+                ndk {
+                    abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+                }
+            }
         }
     }
     compileOptions {
