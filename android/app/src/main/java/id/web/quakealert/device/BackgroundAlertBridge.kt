@@ -150,6 +150,7 @@ object BackgroundAlertBridge {
                         // Pass the event_id so lifecycleCoordinator.standDown() only removes the
                         // notification it actually posted — not one from a different event.
                         network.lifecycleCoordinator.standDown(message.eventId, message.eventState)
+                        WarningNotifier.stopFallbackSirenOnStandDownIfIdle(appContext)
                         val elapsed = (network.systemClock.snapshot().elapsedRealtimeMs - t0).coerceAtLeast(0L)
                         network.lifecycleCoordinator.persistTerminalLedgerBounded(elapsed)
                         // A withdrawal and an all-clear arrive as the SAME wire type and
@@ -235,6 +236,7 @@ object BackgroundAlertBridge {
         if (!posted) {
             android.util.Log.w(TAG, "background alert could not be posted (no permission or already handled)")
         } else {
+            WarningNotifier.startFallbackSirenIfNeeded(context, message.eventId)
             // D4-1: remember that this bridge owns this event's notification, so a
             // same-event update arriving while the full-screen activity is foreground
             // can fall through to this same chain and update the notification in

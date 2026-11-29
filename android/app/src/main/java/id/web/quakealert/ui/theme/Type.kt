@@ -5,13 +5,14 @@
 package id.web.quakealert.ui.theme
 
 import androidx.compose.material3.Typography
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.googlefonts.Font
-import androidx.compose.ui.text.googlefonts.GoogleFont
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
@@ -38,16 +39,29 @@ private val CenteredLineHeight = LineHeightStyle(
 
 
 /**
- * Downloadable Google Fonts provider (backed by Google Play Services).
- * Certificates are declared in res/values/font_certs.xml.
+ * Builds one [FontWeight]/[FontStyle] entry from the bundled Nunito variable font
+ * assets (`res/font/nunito_variable.ttf` and `nunito_italic_variable.ttf`) so
+ * typography loads synchronously on frame 1 with zero FOUT and zero Play Services IPC.
  */
-private val provider = GoogleFont.Provider(
-    providerAuthority = "com.google.android.gms.fonts",
-    providerPackage = "com.google.android.gms",
-    certificates = R.array.com_google_android_gms_fonts_certs
-)
-
-private val nunitoGoogleFont = GoogleFont("Nunito")
+@OptIn(ExperimentalTextApi::class)
+private fun nunitoFont(
+    weight: FontWeight,
+    style: FontStyle = FontStyle.Normal,
+): Font {
+    val resId = if (style == FontStyle.Italic) {
+        R.font.nunito_italic_variable
+    } else {
+        R.font.nunito_variable
+    }
+    return Font(
+        resId = resId,
+        weight = weight,
+        style = style,
+        variationSettings = FontVariation.Settings(
+            FontVariation.weight(weight.weight)
+        ),
+    )
+}
 
 /**
  * Nunito font family — the typeface used across the QuakeAlert
@@ -68,19 +82,14 @@ private val nunitoGoogleFont = GoogleFont("Nunito")
  * [EventDetailMeta], where a synthesized oblique would shear the wrong weight.
  */
 val NunitoFontFamily = FontFamily(
-    Font(googleFont = nunitoGoogleFont, fontProvider = provider, weight = FontWeight.Light),
-    Font(
-        googleFont = nunitoGoogleFont,
-        fontProvider = provider,
-        weight = FontWeight.Light,
-        style = FontStyle.Italic
-    ),
-    Font(googleFont = nunitoGoogleFont, fontProvider = provider, weight = FontWeight.Normal),
-    Font(googleFont = nunitoGoogleFont, fontProvider = provider, weight = FontWeight.Medium),
-    Font(googleFont = nunitoGoogleFont, fontProvider = provider, weight = FontWeight.SemiBold),
-    Font(googleFont = nunitoGoogleFont, fontProvider = provider, weight = FontWeight.Bold),
-    Font(googleFont = nunitoGoogleFont, fontProvider = provider, weight = FontWeight.ExtraBold),
-    Font(googleFont = nunitoGoogleFont, fontProvider = provider, weight = FontWeight.Black)
+    nunitoFont(FontWeight.Light),
+    nunitoFont(FontWeight.Light, FontStyle.Italic),
+    nunitoFont(FontWeight.Normal),
+    nunitoFont(FontWeight.Medium),
+    nunitoFont(FontWeight.SemiBold),
+    nunitoFont(FontWeight.Bold),
+    nunitoFont(FontWeight.ExtraBold),
+    nunitoFont(FontWeight.Black),
 )
 
 // Material typography wired to the Nunito family, with sizes reflecting

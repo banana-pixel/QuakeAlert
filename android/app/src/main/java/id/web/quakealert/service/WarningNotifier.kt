@@ -10,6 +10,8 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -121,6 +123,47 @@ object WarningNotifier {
         standDownEventId: String = ""
     ): ActiveAlertBoard.StandDownResult {
         return QuakeNetwork.from(context).lifecycleCoordinator.standDown(standDownEventId)
+    }
+
+    /**
+     * Fallback audible siren when `USE_FULL_SCREEN_INTENT` is denied (e.g. after a sideload
+     * update on Android 14+): the heads-up notification cannot auto-launch [WarningActivity],
+     * so without this the 90 s `USAGE_ALARM` siren would never sound while locked/silent.
+     */
+    fun startFallbackSirenIfNeeded(context: Context, eventId: String) {
+        if (eventId.isBlank() || canUseFullScreen(context)) return
+        val appContext = context.applicationContext
+        val network = QuakeNetwork.from(appContext)
+        if (network.isWarningActivityActive) return
+        val snap = network.lifecycleCoordinator.currentSnapshot()
+        if (snap.boardState.isMuted(eventId)) return
+        runOnMainThread {
+            if (!network.isWarningActivityActive) {
+                network.alertSiren.start()
+            }
+        }
+    }
+
+    /** Stops the fallback siren when the last active event stands down off-Activity. */
+    fun stopFallbackSirenOnStandDownIfIdle(context: Context) {
+        val network = QuakeNetwork.from(context.applicationContext)
+        if (network.isWarningActivityActive) return
+        if (network.lifecycleCoordinator.currentSnapshot().boardState.selectedId() == null) {
+            runOnMainThread {
+                if (!network.isWarningActivityActive) {
+                    network.alertSiren.release()
+                }
+            }
+        }
+    }
+
+    private fun runOnMainThread(block: () -> Unit) {
+        val mainLooper = Looper.getMainLooper()
+        if (Looper.myLooper() == mainLooper) {
+            block()
+        } else {
+            Handler(mainLooper).post(block)
+        }
     }
 
     /**

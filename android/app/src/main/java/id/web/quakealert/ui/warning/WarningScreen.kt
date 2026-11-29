@@ -66,6 +66,7 @@ fun WarningRoute(
 
     LifecycleResumeEffect(Unit) {
         viewModel.refreshProtectionFacts()
+        viewModel.syncWithCoordinatorOnResume()
         onPauseOrDispose { }
     }
 

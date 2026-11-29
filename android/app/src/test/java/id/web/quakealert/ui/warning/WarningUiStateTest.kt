@@ -5,8 +5,13 @@
 package id.web.quakealert.ui.warning
 
 import id.web.quakealert.data.UnitSystem
+import id.web.quakealert.domain.AcceptedAlert
+import id.web.quakealert.domain.DisplayLanguage
 import id.web.quakealert.domain.EarthquakeEvent
 import id.web.quakealert.domain.EventStatus
+import id.web.quakealert.service.BoardSlotSnapshot
+import id.web.quakealert.service.CoordinatorSnapshot
+import id.web.quakealert.service.ImmutableBoardState
 import id.web.quakealert.ui.common.MapMarkerKind
 import id.web.quakealert.ui.history.MmiSeverity
 import id.web.quakealert.ui.history.QuakeHistoryItem
@@ -307,6 +312,49 @@ class WarningUiStateTest {
         latitude = -6.91750,
         longitude = 107.61910
     )
+
+    @Test
+    fun `shouldStandDownDisplayedAlert detects coordinator stand-down and terminal state`() {
+        val activeSlot = BoardSlotSnapshot(
+            eventId = "evt_1",
+            notificationId = 4301,
+            sounded = true,
+            muted = false
+        )
+        val liveSnap = CoordinatorSnapshot(
+            boardState = ImmutableBoardState(
+                fullEntries = mapOf("evt_1" to activeSlot),
+                collapsedIds = emptySet(),
+                freeIds = emptyList()
+            ),
+            activeAlerts = mapOf(
+                "evt_1" to AcceptedAlert(
+                    eventId = "evt_1",
+                    eventRevision = 1,
+                    semanticRank = 1,
+                    intensityValue = "IV (moderate)",
+                    locationName = "Bandung",
+                    distanceKm = 3,
+                    isTest = false,
+                    isLocalWarning = false,
+                    lang = DisplayLanguage.EN
+                )
+            )
+        )
+        assertFalse(shouldStandDownDisplayedAlert("evt_1", liveSnap))
+        assertFalse(shouldStandDownDisplayedAlert("", liveSnap))
+
+        // Event removed from board & active store by another path (e.g. FCM AlertRaiser)
+        assertTrue(shouldStandDownDisplayedAlert("evt_1", CoordinatorSnapshot.EMPTY))
+
+        // Event marked terminal even if snapshot still reflects it transiently
+        assertTrue(
+            shouldStandDownDisplayedAlert(
+                "evt_1",
+                liveSnap.copy(terminalEventIds = setOf("evt_1"))
+            )
+        )
+    }
 
     private fun quakeEvent(id: String, latitude: Double, longitude: Double) = EarthquakeEvent(
         eventId = id,

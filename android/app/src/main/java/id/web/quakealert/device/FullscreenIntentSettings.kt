@@ -32,19 +32,26 @@ import android.provider.Settings
  * no-arg overload keeps the direct-`startActivity` behaviour for callers with
  * no launcher (e.g. the Settings checklist row, which refreshes on resume).
  */
-fun Context.openFullscreenIntentSettings(): Boolean =
-    openFullscreenIntentSettings({ startActivity(it) })
-
-fun Context.openFullscreenIntentSettings(launch: (Intent) -> Unit): Boolean {
+/** Builds the OS settings intent for full-screen alerts (API 34+ dedicated page, fallback app notifications). */
+fun Context.fullscreenIntentSettingsIntent(): Intent {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
         val manage = Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).apply {
             data = Uri.fromParts("package", packageName, null)
         }
         if (manage.resolveActivity(packageManager) != null) {
-            if (runCatching { launch(manage) }.isSuccess) return true
-            // else fall through to the fallback below, as before
+            return manage
         }
     }
+    return Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+        .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+}
+
+fun Context.openFullscreenIntentSettings(): Boolean =
+    openFullscreenIntentSettings({ startActivity(it) })
+
+fun Context.openFullscreenIntentSettings(launch: (Intent) -> Unit): Boolean {
+    val primary = fullscreenIntentSettingsIntent()
+    if (runCatching { launch(primary) }.isSuccess) return true
     val fallback = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
         .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
     return runCatching { launch(fallback) }.isSuccess

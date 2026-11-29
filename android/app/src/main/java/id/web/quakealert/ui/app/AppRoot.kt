@@ -19,7 +19,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import id.web.quakealert.device.openFullscreenIntentSettings
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -84,9 +86,14 @@ fun AppRoot(
                         var showAddSensor by rememberSaveable { mutableStateOf(false) }
                         val appLang by viewModel.displayLang.collectAsStateWithLifecycle()
                         val recommendedUpdate by viewModel.recommendedUpdate.collectAsStateWithLifecycle()
+                        val showFullscreenBanner by viewModel.showFullscreenIntentBanner.collectAsStateWithLifecycle()
+                        val context = LocalContext.current
                         val uriHandler = LocalUriHandler.current
                         val openUpdateUrl: (String) -> Unit = remember(uriHandler) {
                             { url -> runCatching { uriHandler.openUri(url) } }
+                        }
+                        val openFullscreenSettings: () -> Unit = remember(context) {
+                            { context.openFullscreenIntentSettings() }
                         }
                         MainScreen(
                             modifier = Modifier.fillMaxSize(),
@@ -94,7 +101,10 @@ fun AppRoot(
                             onAddSensor = { showAddSensor = true },
                             recommendedUpdate = recommendedUpdate,
                             onOpenUpdateUrl = openUpdateUrl,
-                            onDismissUpdate = viewModel::dismissRecommendedUpdate
+                            onDismissUpdate = viewModel::dismissRecommendedUpdate,
+                            showFullscreenBanner = showFullscreenBanner,
+                            onEnableFullscreenAlerts = openFullscreenSettings,
+                            onDismissFullscreenBanner = viewModel::dismissFullscreenIntentBanner
                         )
                         if (showAddSensor) {
                             val wizard: AddSensorViewModel = viewModel()

@@ -173,7 +173,10 @@ fun MainScreen(
     lang: DisplayLanguage = DisplayLanguage.EN,
     recommendedUpdate: AppUpdateInfo? = null,
     onOpenUpdateUrl: (String) -> Unit = {},
-    onDismissUpdate: (Int) -> Unit = {}
+    onDismissUpdate: (Int) -> Unit = {},
+    showFullscreenBanner: Boolean = false,
+    onEnableFullscreenAlerts: () -> Unit = {},
+    onDismissFullscreenBanner: () -> Unit = {}
 ) {
     var selected by rememberSaveable(stateSaver = MainDestinationSaver) {
         mutableStateOf(MainDestination.HISTORY)
@@ -213,6 +216,13 @@ fun MainScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             Column(modifier = Modifier.fillMaxWidth()) {
+                if (showFullscreenBanner) {
+                    FullscreenIntentBanner(
+                        lang = lang,
+                        onEnable = onEnableFullscreenAlerts,
+                        onDismiss = onDismissFullscreenBanner
+                    )
+                }
                 if (recommendedUpdate != null) {
                     RecommendedUpdateBanner(
                         update = recommendedUpdate,
@@ -446,15 +456,61 @@ private fun RecommendedUpdateBanner(
     onDownload: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val shape = RoundedCornerShape(Dimens.SettingCardRadius)
     val title = if (lang == DisplayLanguage.ID) {
         "Pembaruan tersedia: v${update.latestVersionName}"
     } else {
         "Update available: v${update.latestVersionName}"
     }
-    val actionLabel = if (lang == DisplayLanguage.ID) "Unduh" else "Update"
-    val dismissLabel = if (lang == DisplayLanguage.ID) "Tutup" else "Dismiss"
+    BottomActionBanner(
+        title = title,
+        subtitle = update.releaseNotes,
+        actionLabel = if (lang == DisplayLanguage.ID) "Unduh" else "Update",
+        dismissLabel = if (lang == DisplayLanguage.ID) "Tutup" else "Dismiss",
+        onAction = onDownload,
+        onDismiss = onDismiss
+    )
+}
 
+/**
+ * Non-blocking banner alerting the user when OS full-screen alert access is off
+ * (for example after a sideloaded APK update on Android 14+), with one-tap recovery.
+ */
+@Composable
+private fun FullscreenIntentBanner(
+    lang: DisplayLanguage,
+    onEnable: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val title = if (lang == DisplayLanguage.ID) {
+        "Peringatan layar penuh nonaktif"
+    } else {
+        "Full-screen alerts disabled"
+    }
+    val subtitle = if (lang == DisplayLanguage.ID) {
+        "Izinkan agar alarm tampil di layar kunci"
+    } else {
+        "Allow access so alarms wake your lock screen"
+    }
+    BottomActionBanner(
+        title = title,
+        subtitle = subtitle,
+        actionLabel = if (lang == DisplayLanguage.ID) "Aktifkan" else "Enable",
+        dismissLabel = if (lang == DisplayLanguage.ID) "Tutup" else "Dismiss",
+        onAction = onEnable,
+        onDismiss = onDismiss
+    )
+}
+
+@Composable
+private fun BottomActionBanner(
+    title: String,
+    subtitle: String?,
+    actionLabel: String,
+    dismissLabel: String,
+    onAction: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val shape = RoundedCornerShape(Dimens.SettingCardRadius)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -483,9 +539,9 @@ private fun RecommendedUpdateBanner(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            update.releaseNotes?.let { notes ->
+            subtitle?.let { text ->
                 Text(
-                    text = notes,
+                    text = text,
                     style = CardSubtitle,
                     color = TextSecondary,
                     maxLines = 1,
@@ -497,7 +553,7 @@ private fun RecommendedUpdateBanner(
             TextButton(onClick = onDismiss) {
                 Text(text = dismissLabel, style = ChipLabel, color = TextSecondary)
             }
-            TextButton(onClick = onDownload) {
+            TextButton(onClick = onAction) {
                 Text(text = actionLabel, style = ChipLabel, color = TextPrimary)
             }
         }

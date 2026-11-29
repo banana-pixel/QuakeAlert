@@ -36,6 +36,7 @@ import id.web.quakealert.domain.distanceKmTo
 import id.web.quakealert.domain.resolveDisplayLanguage
 import id.web.quakealert.domain.standDownCopyFor
 import id.web.quakealert.domain.unconfirmedActivityLabel
+import id.web.quakealert.service.CoordinatorSnapshot
 import id.web.quakealert.service.WarningNotifier
 import id.web.quakealert.ui.common.errorCopy
 import id.web.quakealert.ui.history.QuakeHistoryItem
@@ -222,7 +223,15 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
     init {
         load()
         observeAlerts()
+        observeCoordinatorState()
         observeLanguage()
+    }
+
+    /** Re-syncs the displayed alert card with [QuakeAlertLifecycleCoordinator] on resume. */
+    fun syncWithCoordinatorOnResume() {
+        viewModelScope.launch {
+            reconcileWithCoordinator(network.lifecycleCoordinator.currentSnapshot())
+        }
     }
 
     /**
@@ -475,6 +484,20 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
     }
 
     /**
+     * Keeps the Warning tab aligned with [QuakeAlertLifecycleCoordinator] even when
+     * stand-down happens outside this ViewModel's WebSocket collector (for example via
+     * FCM [id.web.quakealert.service.AlertRaiser], [BackgroundAlertBridge], or
+     * [WarningActivity] / local test completion).
+     */
+    private fun observeCoordinatorState() {
+        viewModelScope.launch {
+            network.lifecycleCoordinator.snapshot.collect { snap ->
+                reconcileWithCoordinator(snap)
+            }
+        }
+    }
+
+    /**
      * Applies one realtime frame, from either the WebSocket or an FCM data payload.
      *
      * Public because push delivery arrives outside this ViewModel's collection: a
@@ -714,50 +737,81 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
 
     /**
      * Stands down one event (D-020): routes once through [QuakeAlertLifecycleCoordinator],
-     * which owns board mutation and notification cancellation, then renders what
-     * remains. A promoted event renders SILENTLY — never auto-sounded (approved
-     * D-020 edge). Siren and torch stop only when something actually ended; an
-     * unknown id while others live changes nothing.
+     * which owns board mutation and notification cancellation, then reconciles the UI card
+     * against the resulting snapshot.
+     *
+     * Even when another delivery path ([id.web.quakealert.service.AlertRaiser] via FCM,
+     * [WarningActivity], or [BackgroundAlertBridge]) already stood down the coordinator slot
+     * moments earlier (`removedAny == false`), reconciling against `postSnap` still clears a
+     * stale [WarningUiState.ActiveAlert] on this screen instead of leaving it stuck until restart.
      */
     private suspend fun standDown(eventId: String = "", eventState: EventState? = null) {
-        val lang = currentLang()
         val coordinator = network.lifecycleCoordinator
-        val preSnap = coordinator.currentSnapshot()
-        val soundingId = preSnap.boardState.selectedId() ?: eventId
-        val result = coordinator.standDown(eventId, eventState)
-        if (!result.removedAny) return
-        val since = siren.activeSinceMs
-        Log.i(
-            TAG,
-            RaiseOutcomeLog.sirenEnded(
-                soundingId,
-                cause = "resolve",
-                playedMs = since?.let { System.currentTimeMillis() - it } ?: -1L,
-                stMs = System.currentTimeMillis()
-            )
-        )
-        val postSnap = coordinator.currentSnapshot()
-        liveCards.keys.retainAll(postSnap.boardState.fullEntries.keys)
-        siren.release()
-        torch.stop()
-        if (postSnap.boardState.selectedId() == null) {
-            activeAlertDetails = null
-            val snapshot = restingSnapshot(recentActivity, lang)
-            val copy = standDownCopyFor(eventState, lang)
-            _uiState.update { state ->
-                WarningUiState.Idle(
-                    banner = SeismicActivityBanner(
-                        title = copy.title,
-                        activityLabel = copy.detail
-                    ),
-                    sectionTitle = snapshot.sectionTitle,
-                    tips = snapshot.tips,
-                    unitSystem = state.unitSystem
-                )
+        coordinator.standDown(eventId, eventState)
+        reconcileWithCoordinator(coordinator.currentSnapshot(), eventState)
+    }
+
+    private suspend fun reconcileWithCoordinator(
+        snap: CoordinatorSnapshot,
+        eventState: EventState? = null,
+    ) {
+        liveCards.keys.retainAll(snap.boardState.fullEntries.keys)
+        val current = _uiState.value as? WarningUiState.ActiveAlert ?: return
+
+        if (!shouldStandDownDisplayedAlert(current.eventId, snap)) {
+            if (liveCards.containsKey(snap.boardState.selectedId())) {
+                renderSelected(snap)
+            } else {
+                _uiState.update { state ->
+                    if (state is WarningUiState.ActiveAlert) {
+                        state.copy(
+                            isMuted = state.isMuted || snap.isMuted(state.eventId),
+                            extraActiveCount = snap.extraActiveCount()
+                        )
+                    } else {
+                        state
+                    }
+                }
             }
             return
         }
-        renderSelected(postSnap)
+
+        val since = siren.activeSinceMs
+        if (since != null) {
+            Log.i(
+                TAG,
+                RaiseOutcomeLog.sirenEnded(
+                    current.eventId,
+                    cause = "resolve",
+                    playedMs = System.currentTimeMillis() - since,
+                    stMs = System.currentTimeMillis()
+                )
+            )
+        }
+        siren.release()
+        torch.stop()
+
+        val promotedId = snap.boardState.selectedId()
+        if (promotedId != null && liveCards.containsKey(promotedId)) {
+            renderSelected(snap)
+            return
+        }
+
+        val lang = currentLang()
+        activeAlertDetails = null
+        val snapshot = restingSnapshot(recentActivity, lang)
+        val copy = standDownCopyFor(eventState, lang)
+        _uiState.update { state ->
+            WarningUiState.Idle(
+                banner = SeismicActivityBanner(
+                    title = copy.title,
+                    activityLabel = copy.detail
+                ),
+                sectionTitle = snapshot.sectionTitle,
+                tips = snapshot.tips,
+                unitSystem = state.unitSystem
+            )
+        }
     }
 
     /**
@@ -1092,4 +1146,17 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
                 isLocalWarning = trustedLocal
             )
     }
+}
+
+/**
+ * Pure check for whether the currently displayed [displayedEventId] card should stand down
+ * given the coordinator's latest [snap]: true once the event is neither active nor non-terminal.
+ */
+internal fun shouldStandDownDisplayedAlert(
+    displayedEventId: String,
+    snap: CoordinatorSnapshot,
+): Boolean {
+    if (displayedEventId.isBlank()) return false
+    return !snap.isEventActive(displayedEventId) ||
+        snap.terminalEventIds.contains(displayedEventId)
 }

@@ -143,6 +143,17 @@ class IndonesianCopyTest {
         )
         assertEquals("Peringatan diblokir oleh pengaturan sistem", status.headline(ID))
         status.lines(ID).forEach { assertNoEmDash("protection", it) }
+
+        val fsiOff = ProtectionStatus(
+            alertsEnabled = true,
+            notificationsPermitted = true,
+            autoSyncEnabled = true,
+            batteryUnrestricted = true,
+            lastSyncLabel = "2 menit yang lalu",
+            fullscreenIntentGranted = false
+        )
+        assertEquals("Memantau, peringatan layar penuh nonaktif", fsiOff.headline(ID))
+        fsiOff.lines(ID).forEach { assertNoEmDash("protection-fsi", it) }
     }
 
     @Test

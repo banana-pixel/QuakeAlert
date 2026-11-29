@@ -12,6 +12,7 @@ import id.web.quakealert.data.UnitSystem
 import id.web.quakealert.data.network.QuakeNetwork
 import id.web.quakealert.data.network.mapper.QuakeFormat
 import id.web.quakealert.device.canPostNotifications
+import id.web.quakealert.device.canUseFullScreenIntentCompat
 import id.web.quakealert.device.isBatteryUnrestricted
 import id.web.quakealert.domain.AppUpdateInfo
 import id.web.quakealert.domain.DisplayLanguage
@@ -80,8 +81,24 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val systemState = MutableStateFlow(
         SystemState(
             notificationsPermitted = application.canPostNotifications(),
-            batteryUnrestricted = application.isBatteryUnrestricted()
+            batteryUnrestricted = application.isBatteryUnrestricted(),
+            fullscreenIntentGranted = application.canUseFullScreenIntentCompat()
         )
+    )
+
+    private val fullscreenBannerDismissed = MutableStateFlow(false)
+
+    /** Non-blocking banner shown when alerts are enabled but OS full-screen access is off. */
+    val showFullscreenIntentBanner: StateFlow<Boolean> = combine(
+        repository.notificationsEnabled,
+        systemState,
+        fullscreenBannerDismissed
+    ) { alertsEnabled, system, dismissed ->
+        alertsEnabled && !system.fullscreenIntentGranted && !dismissed
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = false
     )
 
     init {
@@ -136,9 +153,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         // the app sits in the background, and none of them is observable — re-reading
         // them on every resume is what keeps the status notification from claiming a
         // permission the user has since revoked.
+        val fsiGranted = getApplication<Application>().canUseFullScreenIntentCompat()
+        if (fsiGranted) {
+            // Reset session dismissal if user grants FSI so a later OS revocation surfaces again.
+            fullscreenBannerDismissed.value = false
+        }
         systemState.value = SystemState(
             notificationsPermitted = getApplication<Application>().canPostNotifications(),
-            batteryUnrestricted = getApplication<Application>().isBatteryUnrestricted()
+            batteryUnrestricted = getApplication<Application>().isBatteryUnrestricted(),
+            fullscreenIntentGranted = fsiGranted
         )
 
         network.applicationScope.launch {
@@ -151,6 +174,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun dismissRecommendedUpdate(versionCode: Int) {
         network.appUpdateChecker.dismissRecommendedBanner(versionCode)
+    }
+
+    fun dismissFullscreenIntentBanner() {
+        fullscreenBannerDismissed.value = true
     }
 
     /**
@@ -204,7 +231,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         },
                         radiusLabel = unitSystem.value.formatDistance(
                             SafetyPolicy.ALERT_RADIUS_KM
-                        )
+                        ),
+                        fullscreenIntentGranted = system.fullscreenIntentGranted
                     ),
                     lang,
                     prefs.enabled
@@ -242,5 +270,6 @@ private data class StatusPreferences(
 /** The OS-owned half of [ProtectionStatus], polled rather than observed. */
 private data class SystemState(
     val notificationsPermitted: Boolean,
-    val batteryUnrestricted: Boolean
+    val batteryUnrestricted: Boolean,
+    val fullscreenIntentGranted: Boolean
 )

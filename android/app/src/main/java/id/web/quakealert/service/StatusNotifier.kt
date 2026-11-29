@@ -18,6 +18,7 @@ import androidx.core.app.NotificationManagerCompat
 import id.web.quakealert.MainActivity
 import id.web.quakealert.R
 import id.web.quakealert.device.canPostNotifications
+import id.web.quakealert.device.fullscreenIntentSettingsIntent
 import id.web.quakealert.domain.DisplayLanguage
 import id.web.quakealert.domain.ProtectionStatus
 
@@ -124,7 +125,11 @@ object StatusNotifier {
         // One action, and only ever the one that fits the state: a shortcut straight to
         // the system toggle when that is what is blocking delivery, otherwise the app.
         // Two actions on a MIN-importance row would be two ways to say "open something".
-        val settingsPendingIntent = if (status.notificationsPermitted) null else appNotificationSettings(context)
+        val settingsPendingIntent = when {
+            !status.notificationsPermitted -> appNotificationSettings(context)
+            !status.fullscreenIntentGranted -> fullscreenIntentSettingsPendingIntent(context)
+            else -> null
+        }
         val action = if (settingsPendingIntent != null) {
             NotificationCompat.Action.Builder(0, fixInSettingsLabel(lang), settingsPendingIntent).build()
         } else {
@@ -170,15 +175,28 @@ object StatusNotifier {
      * grant is restored. `APP_NOTIFICATION_SETTINGS` has existed since API 26, below
      * `minSdk`, so there is no fallback branch to write.
      */
-    private fun appNotificationSettings(context: Context): PendingIntent? {
-        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    private fun appNotificationSettings(context: Context): PendingIntent? =
+        settingsPendingIntent(
+            context = context,
+            requestCode = SETTINGS_REQUEST_CODE,
+            intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        )
+
+    private fun fullscreenIntentSettingsPendingIntent(context: Context): PendingIntent? =
+        settingsPendingIntent(
+            context = context,
+            requestCode = SETTINGS_REQUEST_CODE + 1,
+            intent = context.fullscreenIntentSettingsIntent()
+        )
+
+    private fun settingsPendingIntent(context: Context, requestCode: Int, intent: Intent): PendingIntent? {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val resolved = intent.resolveActivity(context.packageManager) ?: return null
         intent.setComponent(resolved)
         return PendingIntent.getActivity(
             context,
-            SETTINGS_REQUEST_CODE,
+            requestCode,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )

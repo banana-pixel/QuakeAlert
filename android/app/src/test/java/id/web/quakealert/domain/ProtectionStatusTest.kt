@@ -26,7 +26,8 @@ class ProtectionStatusTest {
         batteryUnrestricted: Boolean = true,
         lastSyncLabel: String? = "2 minutes ago",
         lastAlertLabel: String? = null,
-        radiusLabel: String = "200 km"
+        radiusLabel: String = "200 km",
+        fullscreenIntentGranted: Boolean = true
     ) = ProtectionStatus(
         alertsEnabled = alertsEnabled,
         notificationsPermitted = notificationsPermitted,
@@ -34,7 +35,8 @@ class ProtectionStatusTest {
         batteryUnrestricted = batteryUnrestricted,
         lastSyncLabel = lastSyncLabel,
         lastAlertLabel = lastAlertLabel,
-        radiusLabel = radiusLabel
+        radiusLabel = radiusLabel,
+        fullscreenIntentGranted = fullscreenIntentGranted
     )
 
     @Test
@@ -141,5 +143,18 @@ class ProtectionStatusTest {
             "Last alert: Intensity IV near Cianjur, 20 minutes ago",
             status(lastAlertLabel = "Intensity IV near Cianjur, 20 minutes ago").lines().last()
         )
+    }
+
+    @Test
+    fun `disabled full-screen alerts surface as degraded rather than all clear`() {
+        val fsiOff = status(fullscreenIntentGranted = false)
+        assertEquals("Watching, full-screen alerts off", fsiOff.headline())
+        assertTrue(
+            fsiOff.lines().contains(
+                "Full-screen alerts are off, so warnings cannot wake the lock screen."
+            )
+        )
+        assertFalse(fsiOff.lines().contains("Watching within 200 km of you."))
+        assertTrue(fsiOff.deliverable)
     }
 }

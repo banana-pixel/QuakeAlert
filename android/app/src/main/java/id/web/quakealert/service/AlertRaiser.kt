@@ -64,6 +64,7 @@ object AlertRaiser {
         // being told something ended, and being told that too far away is harmless.
         if (message.type == AlertType.EVENT_RESOLVED) {
             network.lifecycleCoordinator.standDown(message.eventId, message.eventState)
+            WarningNotifier.stopFallbackSirenOnStandDownIfIdle(appContext)
             val elapsed = (network.systemClock.snapshot().elapsedRealtimeMs - t0).coerceAtLeast(0L)
             network.lifecycleCoordinator.persistTerminalLedgerBounded(elapsed)
             // CANCELLED and RESOLVED share this wire type and differ only in
@@ -115,6 +116,8 @@ object AlertRaiser {
         )
         if (!posted) {
             Log.i(TAG, "push alert ${message.eventId} already handled or not posted")
+        } else {
+            WarningNotifier.startFallbackSirenIfNeeded(appContext, message.eventId)
         }
     }
 

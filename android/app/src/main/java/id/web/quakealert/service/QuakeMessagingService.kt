@@ -4,6 +4,8 @@
 
 package id.web.quakealert.service
 
+import android.content.Context
+import android.os.PowerManager
 import android.util.Log
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
@@ -17,6 +19,7 @@ import id.web.quakealert.domain.resolveDisplayLanguage
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Background delivery path for earthquake alerts.
@@ -101,19 +104,43 @@ class QuakeMessagingService : FirebaseMessagingService() {
             )
         )
 
-        // The raise itself lives in AlertRaiser, shared with the local drill
-        // test: parsing is push-specific, everything after it is not.
-        network.applicationScope.launch {
-            val t0 = network.systemClock.snapshot().elapsedRealtimeMs
-            AlertRaiser.raiseAlertFrame(applicationContext, message)
-            if (message.type == AlertType.EVENT_RESOLVED) {
-                val elapsed = (network.systemClock.snapshot().elapsedRealtimeMs - t0).coerceAtLeast(0L)
-                network.lifecycleCoordinator.persistTerminalLedgerBounded(elapsed)
+        // Run bounded under an explicit PARTIAL_WAKE_LOCK before onMessageReceived returns:
+        // Firebase's receiver wake lock is released as soon as this method returns, which
+        // in deep sleep (Doze) can suspend the CPU before hydration/DataStore/notify finishes.
+        val powerManager = getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val wakeLock = runCatching {
+            powerManager?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, WAKE_LOCK_TAG)?.apply {
+                setReferenceCounted(false)
+                acquire(WAKE_LOCK_TIMEOUT_MS)
+            }
+        }.getOrNull()
+
+        try {
+            runBlocking {
+                val completed = withTimeoutOrNull(RAISE_TIMEOUT_MS) {
+                    val t0 = network.systemClock.snapshot().elapsedRealtimeMs
+                    AlertRaiser.raiseAlertFrame(applicationContext, message)
+                    if (message.type == AlertType.EVENT_RESOLVED) {
+                        val elapsed = (network.systemClock.snapshot().elapsedRealtimeMs - t0).coerceAtLeast(0L)
+                        network.lifecycleCoordinator.persistTerminalLedgerBounded(elapsed)
+                    }
+                    true
+                }
+                if (completed == null) {
+                    Log.w(TAG, "push alert raise timed out after ${RAISE_TIMEOUT_MS}ms for ${message.eventId}")
+                }
+            }
+        } finally {
+            runCatching {
+                if (wakeLock?.isHeld == true) wakeLock.release()
             }
         }
     }
 
     private companion object {
         const val TAG = "QuakeMessaging"
+        const val WAKE_LOCK_TAG = "QuakeAlert:FcmRaise"
+        const val RAISE_TIMEOUT_MS = 10_000L
+        const val WAKE_LOCK_TIMEOUT_MS = 12_000L
     }
 }

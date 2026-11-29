@@ -72,7 +72,9 @@ not distributed code; their own licenses apply to those programs.
 ## Android dependencies (app licensed GPLv3; see qualification below)
 
 - AndroidX (core-ktx, lifecycle, activity, datastore), Jetpack Compose
-  (BoM, ui, graphics, material3, tooling, google-fonts) — Apache-2.0.
+  (BoM, ui, graphics, material3, tooling) — Apache-2.0.
+- Nunito variable font (`android/app/src/main/res/font/nunito_variable.ttf`,
+  `nunito_italic_variable.ttf`) — SIL Open Font License 1.1 (Google Fonts).
 - Kotlin stdlib, kotlinx-coroutines (+play-services bindings, test),
   kotlinx-serialization-json — Apache-2.0.
 - OkHttp 4.12.0 (Square) — Apache-2.0.
