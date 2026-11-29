@@ -197,7 +197,25 @@ void initWifi() {
 
     Serial.println("No WiFi credentials found. Starting in AP mode for provisioning.");
     WiFi.mode(WIFI_AP);
-    WiFi.softAP("QuakeSetup");
+#ifdef SECRET_SOFTAP_PASS
+    const char* softApPass = SECRET_SOFTAP_PASS;
+    const bool usingCustomSoftApPass = true;
+#else
+    const char* softApPass = SOFTAP_DEFAULT_PASS;
+    const bool usingCustomSoftApPass = false;
+#endif
+    const size_t softApPassLen = strlen(softApPass);
+    if (softApPassLen < SOFTAP_MIN_PASS_LEN || softApPassLen > SOFTAP_MAX_PASS_LEN) {
+        Serial.println("WARNING: SoftAP passphrase length invalid (must be 8..63); falling back to default");
+        softApPass = SOFTAP_DEFAULT_PASS;
+    }
+    if (!WiFi.softAP(SOFTAP_SSID, softApPass)) {
+        Serial.println("ERROR: Failed to start WPA2 SoftAP");
+    } else if (usingCustomSoftApPass) {
+        Serial.println("SoftAP 'QuakeSetup' started (WPA2, custom SECRET_SOFTAP_PASS)");
+    } else {
+        Serial.println("SoftAP 'QuakeSetup' started (WPA2, public default passphrase)");
+    }
     isProvisioningMode = true;
 
     configServer = new WebServer(80);
@@ -383,7 +401,7 @@ void initWifi() {
                             break;
                         }
                     }
-                    if (!duplicate && currentSSID != "QuakeSetup") {
+                    if (!duplicate && currentSSID != SOFTAP_SSID) {
                         array.add(currentSSID);
                     }
                 }

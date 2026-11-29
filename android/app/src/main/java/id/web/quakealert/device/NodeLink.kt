@@ -70,6 +70,7 @@ class NodeLink(context: Context) {
     @SuppressLint("MissingPermission")
     suspend fun bindToNode(
         apSsid: String = NODE_AP_SSID,
+        apPassphrase: String? = NODE_AP_PASSPHRASE,
         openSettingsFallback: () -> Unit = ::openWifiSettings
     ): Network? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
@@ -81,14 +82,15 @@ class NodeLink(context: Context) {
         releaseNode()
         Log.i(TAG, "binding to SoftAP \"$apSsid\"")
 
+        val specifierBuilder = android.net.wifi.WifiNetworkSpecifier.Builder()
+            .setSsid(apSsid)
+        if (!apPassphrase.isNullOrEmpty()) {
+            specifierBuilder.setWpa2Passphrase(apPassphrase)
+        }
         val request = NetworkRequest.Builder()
             .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
             .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-            .setNetworkSpecifier(
-                android.net.wifi.WifiNetworkSpecifier.Builder()
-                    .setSsid(apSsid)
-                    .build()
-            )
+            .setNetworkSpecifier(specifierBuilder.build())
             .build()
 
         // A specifier request with no answer (dialog left open) never times out on
@@ -218,6 +220,12 @@ class NodeLink(context: Context) {
 
         /** The SoftAP name the firmware broadcasts while provisioning. */
         const val NODE_AP_SSID = "QuakeSetup"
+
+        /**
+         * Default WPA2 passphrase matching `SOFTAP_DEFAULT_PASS` in firmware/src/config.h
+         * so plug-and-play users without a serial monitor can connect automatically.
+         */
+        const val NODE_AP_PASSPHRASE = "QuakeAlertSetup26"
 
         /** The node's address inside its own SoftAP network. */
         const val NODE_ADDRESS = "192.168.4.1"

@@ -156,4 +156,14 @@
 #define SDA_PIN 21
 #define SCL_PIN 22
 
+// ========================================
+// 8. PROVISIONING SOFTAP (WPA2-PSK)
+// ========================================
+// Must stay synchronized with NodeLink.NODE_AP_SSID / NODE_AP_PASSPHRASE in Android.
+// Custom private builds can override the passphrase via SECRET_SOFTAP_PASS in secrets.h.
+#define SOFTAP_SSID          "QuakeSetup"
+#define SOFTAP_DEFAULT_PASS  "QuakeAlertSetup26"
+#define SOFTAP_MIN_PASS_LEN  8
+#define SOFTAP_MAX_PASS_LEN  63
+
 #endif  // CONFIG_H

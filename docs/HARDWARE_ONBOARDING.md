@@ -37,7 +37,7 @@ For Beta 1, public nodes connect to `broker.quakealert.web.id:8883` (TLS) using 
    ```bash
    esptool.py --chip esp32 --baud 460800 write_flash 0x10000 quakealert-esp32-beta1.bin
    ```
-3. On first boot without Wi-Fi credentials in NVS, the ESP32 starts a SoftAP named **`QuakeSetup`** (`192.168.4.1`).
+3. On first boot without Wi-Fi credentials in NVS, the ESP32 starts a WPA2-protected SoftAP named **`QuakeSetup`** (`192.168.4.1`; default passphrase `QuakeAlertSetup26`, or custom `SECRET_SOFTAP_PASS` in `secrets.h` for private builds).
 
 ---
 
