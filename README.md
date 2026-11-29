@@ -1,6 +1,6 @@
 <div align="center">
   <img src="docs/brand/exports/play-listing-512.png" alt="QuakeAlert logo" width="120" />
-  <h1>QuakeAlert26</h1>
+  <h1>QuakeAlert</h1>
   <p>Open-source, crowdsourced earthquake early-warning prototype (ESP32 + Go + Android)</p>
   <p>
     <a href="https://github.com/banana-pixel/QuakeAlert/actions/workflows/ci.yml"><img src="https://github.com/banana-pixel/QuakeAlert/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
@@ -10,7 +10,7 @@
   </p>
 </div>
 
-QuakeAlert26 is an open-source earthquake early-warning prototype: ESP32-based seismic sensors publish shaking observations over MQTT, a Go server verifies and tracks events, and an Android app delivers warnings to users.
+QuakeAlert is an open-source earthquake early-warning prototype: ESP32-based seismic sensors publish shaking observations over MQTT, a Go server verifies and tracks events, and an Android app delivers warnings to users.
 
 The project exists to explore low-cost, community-deployable early warning. A few seconds of notice before strong shaking can let people take cover, stop machinery, or trigger automated responses. This repository contains the full system — sensor firmware, backend, and mobile client — as built and operated by the project so far.
 
@@ -163,4 +163,4 @@ Contributions are welcome under the project's contribution guidelines — see [C
 
 ## Maintainer
 
-QuakeAlert26 is maintained by the repository owner ([banana-pixel](https://github.com/banana-pixel)). For questions and contributions, use the repository's issues and the process in [CONTRIBUTING.md](CONTRIBUTING.md).
+QuakeAlert is maintained by the repository owner ([banana-pixel](https://github.com/banana-pixel)). For questions and contributions, use the repository's issues and the process in [CONTRIBUTING.md](CONTRIBUTING.md).
