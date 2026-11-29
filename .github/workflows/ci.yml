@@ -247,6 +247,19 @@ jobs:
           run_migrate up
           run_migrate version
 
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+
+      - name: SQL integration tests (PostGIS)
+        working-directory: server
+        env:
+          TEST_DATABASE_URL: "postgres://quakealert:check@localhost:5432/quakealert?sslmode=disable"
+        # -p 1 because migration down/up tests in internal/store temporarily drop
+        # columns/tables while cleaning up in t.Cleanup (admin_node_test.go).
+        run: go test -race -p 1 -count=1 ./internal/store/... ./internal/event/...
+
   simulation:
     # P4-M5' — the two end-to-end simulation harnesses, run in CI, with their
     # JSON evidence archived (D-014).

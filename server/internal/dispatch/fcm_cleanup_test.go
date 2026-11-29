@@ -65,10 +65,10 @@ func TestSendToTokens_CleansUpUnregisteredOnly(t *testing.T) {
 	saver := &cleanupFakeSaver{}
 	fcm := &cleanupFakeFCM{
 		errs: map[string]error{
-			"tok-ok":         nil,
-			"tok-dead":       fmt.Errorf("%w (status 404): UNREGISTERED", ErrFCMTokenUnregistered),
-			"tok-transient":  errors.New("fcm status 500: internal error"),
-			"tok-dead-str":   errors.New(`fcm status 404: {"errorCode":"UNREGISTERED"}`),
+			"tok-ok":        nil,
+			"tok-dead":      fmt.Errorf("%w (status 404): UNREGISTERED", ErrFCMTokenUnregistered),
+			"tok-transient": errors.New("fcm status 500: internal error"),
+			"tok-dead-str":  errors.New(`fcm status 404: {"errorCode":"UNREGISTERED"}`),
 		},
 	}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
