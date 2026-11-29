@@ -23,6 +23,7 @@
 #include "state.h"
 #include "utils.h"
 #include "mqtt.h"
+#include "portal_validation.h"
 
 #include <WiFi.h>
 #include <WebServer.h>
@@ -52,38 +53,8 @@ float maskCoord(float coord) {
     return roundf(coord * 100.0f) / 100.0f;
 }
 
-// ------------------------------------------------------------------
-// Validasi station_id dari portal (sisi firmware dari migrasi 000005):
-// NODE- + 8 hex kapital, panjang tepat 13 — pola yang sama dengan
-// stationIDPattern server (internal/api/api.go). Pemeriksaan manual,
-// bukan <regex>: polanya sederhana dan menghindari menarik library
-// regex besar ke dalam image firmware.
-// ------------------------------------------------------------------
-bool isValidStationId(const char* id) {
-    if (id == nullptr || strlen(id) != 13) return false;
-    if (strncmp(id, "NODE-", 5) != 0) return false;
-    for (size_t i = 5; i < 13; ++i) {
-        const char c = id[i];
-        const bool hexUpper = (c >= '0' && c <= '9') || (c >= 'A' && c <= 'F');
-        if (!hexUpper) return false;
-    }
-    return true;
-}
-
-// ------------------------------------------------------------------
-// Validasi hmac_key dari portal (FW-005): tepat 64 karakter hex (32 byte).
-// ------------------------------------------------------------------
-bool isValidHmacKey(const char* key) {
-    if (key == nullptr || strlen(key) != HMAC_HEX_LENGTH) return false;
-    for (size_t i = 0; i < HMAC_HEX_LENGTH; ++i) {
-        const char c = key[i];
-        const bool isHex = (c >= '0' && c <= '9') ||
-                           (c >= 'a' && c <= 'f') ||
-                           (c >= 'A' && c <= 'F');
-        if (!isHex) return false;
-    }
-    return true;
-}
+// Validasi station_id dan hmac_key (FW-005 + prefix sec_) hidup di
+// portal_validation.cpp agar dapat diuji langsung lewat host test g++.
 
 // ------------------------------------------------------------------
 // Thread-safe location state writers

@@ -46,3 +46,9 @@ g++ -std=c++17 -Wall -Wextra -Werror -O1 \
     test/onset_host_test.cpp src/onset.cpp src/canonical.cpp
 
 "$out/onset_host_test"
+
+g++ -std=c++17 -Wall -Wextra -Werror -O1 \
+    -o "$out/portal_validation_host_test" \
+    test/portal_validation_host_test.cpp src/portal_validation.cpp
+
+"$out/portal_validation_host_test"
