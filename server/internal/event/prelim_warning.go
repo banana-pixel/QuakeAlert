@@ -25,7 +25,7 @@ import (
 //     sudah ada.
 //   - Gerbang kelayakan: shadowPrelimVerdict APA ADANYA (evaluator FINAL
 //     asli; satu-satunya relaksasi veto ADMIN_NOT_FINAL kaki PRELIM; lantai
-//     60 gal D-038, verified, designated, heartbeat, UNCONFIRMED tetap).
+//     AdminNodeMinPGAGal (D-046), verified, designated, heartbeat, UNCONFIRMED tetap).
 //   - Validity DPE-6 placeholder 90 s (basis "DPE-6-PLACEHOLDER-90S") —
 //     eksplisit hanya uji, diganti angka ukur setelah data produksi ada.
 //

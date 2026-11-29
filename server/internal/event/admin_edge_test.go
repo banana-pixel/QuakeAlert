@@ -166,7 +166,7 @@ func TestAdminEdge_IneligibleEmitsNone(t *testing.T) {
 		ok    bool
 		pga   float64
 	}{
-		{"di bawah lantai", adminEligibleState(), true, 59},
+		{"di bawah lantai", adminEligibleState(), true, AdminNodeMinPGAGal - 1},
 		{"denyut basi", AdminNodeState{Designated: true, StationID: adminTestStation, Verified: true, HeartbeatAge: time.Hour}, true, 150},
 		{"unverified", AdminNodeState{Designated: true, StationID: adminTestStation, HeartbeatAge: time.Minute}, true, 150},
 		{"tanpa designasi", AdminNodeState{}, false, 150},
@@ -176,7 +176,7 @@ func TestAdminEdge_IneligibleEmitsNone(t *testing.T) {
 			r := newEdgeRig(t, tc.state, tc.ok)
 			// PRELIM sengaja di bawah lantai (10 gal) agar puncak kontribusi =
 			// max(PRELIM, FINAL) tidak mengangkat kasus "di bawah lantai" (FINAL
-			// 59) ke atas lantai V1 60 gal (D-038); kasus lain memakai FINAL 150.
+			// di bawah lantai) ke atas lantai AdminNodeMinPGAGal (D-046); kasus lain memakai FINAL 150.
 			r.ingestPrelimFinal(10, tc.pga)
 			// Tepi TERCATAT (flip fase terjadi) tetapi evaluasi menolak:
 			// beri goroutine async kesempatan, lalu pastikan nihil.

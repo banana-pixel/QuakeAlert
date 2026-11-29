@@ -1668,6 +1668,37 @@ and max `18416 ms`, alongside `EEW-M-05` FCM delivery tail p95 `~2000 ms`.
 
 ---
 
+### D-046 — Admin Node V2 PGA floor (30.0 gal), PRELIM window (2000 ms), and production PRELIM validity (65000 ms) (2026-11-29)
+
+**Context.** Field shake verification on `NODE-7AA8B39A` after D-045 activation showed
+an event peaking at `179.075 gal` on `FINAL` whose `1000 ms` `PRELIM` window only
+reached `56.718 gal` (`ADMIN_PGA_BELOW_FLOOR` under the `60.0 gal` V1 floor), causing
+users to miss the `PRELIM` early warning and only receive `FINAL`. Additionally, the
+Admin Node is mounted rigidly/tightly (minimal ambient false vibrations), and the
+`30000 ms` production PRELIM validity was shorter than firmware `MAX_EVENT_DURATION_MS`
+(`60000 ms`), creating a latent risk where an expired PRELIM could record a terminal
+tombstone on Android before a long event's `FINAL` arrived.
+
+**Decision (Owner-approved 2026-11-29).**
+
+1. **`AdminNodeMinPGAGal = 30.0` (symmetric PRELIM & FINAL):** Lowered from `60.0` gal
+   (D-038) to `30.0` gal (`server/internal/event/admin_node.go`), remaining above
+   `consensus.MinPGAGal` (`16.6` gal) so `UNCONFIRMED` events form reliably while
+   preventing PRELIM→FINAL `CANCELLED` flap by keeping both edges on the same constant.
+2. **`PRELIM_WINDOW_MS = 2000`:** Extended from `1000` ms (D-039) to `2000` ms
+   (`firmware/src/config.h`) so ramping shakes have ~2.3 s from onset (~2.0 s after
+   300 ms confirmation) to capture higher peak acceleration, while preserving early
+   detrigger PRELIM flush for short events.
+3. **`PRELIM_EARLY_WARNING_VALIDITY_MS = 65000`:** Raised from `30000` ms (D-045) to
+   `65000` ms in production `.env.prod` so PRELIM validity covers `MAX_EVENT_DURATION_MS`
+   (`60000` ms) plus transport margin.
+
+**Reversibility.** Compile-time constants (`AdminNodeMinPGAGal`, `PRELIM_WINDOW_MS`)
+and `.env.prod` (`PRELIM_EARLY_WARNING_VALIDITY_MS`) can be reverted to V1 values
+(`60.0` gal / `1000` ms / `30000` ms) without schema or protocol migration.
+
+---
+
 ## Superseded decisions
 
 Superseded decisions are preserved, never deleted.

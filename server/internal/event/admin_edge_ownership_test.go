@@ -20,7 +20,7 @@ func TestAdminFinalEdge_IneligibleFirstDoesNotConsume(t *testing.T) {
 	r.h.node("NODE-B", -6.87, 107.55)
 	r.h.ingest(v2("NODE-B", 60, edgeOnset, PhasePrelim, 700))
 	r.h.ingest(v2admin(adminTestStation, 10, edgeOnset, PhasePrelim, 701))
-	r.h.ingest(v2admin(adminTestStation, 59, edgeOnset, PhaseFinal, 702))
+	r.h.ingest(v2admin(adminTestStation, AdminNodeMinPGAGal-1, edgeOnset, PhaseFinal, 702))
 	time.Sleep(60 * time.Millisecond)
 	if r.h.only().adminEdgeFired {
 		t.Fatal("ineligible Admin FINAL consumed adminEdgeFired")

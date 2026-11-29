@@ -61,7 +61,7 @@ func TestEvaluateAdminNodeEligibility(t *testing.T) {
 	}{
 		{"positif FINAL 150 gal denyut segar",
 			eligible, adminSnap(PhaseFinal, 150), ReasonAdminNodeEligible},
-		{"batas PGA tepat 60 gal layak",
+		{"batas PGA tepat lantai layak",
 			eligible, adminSnap(PhaseFinal, AdminNodeMinPGAGal), ReasonAdminNodeEligible},
 		{"batas heartbeat tepat 5 menit layak",
 			AdminNodeState{Designated: true, StationID: adminTestStation, Verified: true, HeartbeatAge: AdminNodeHeartbeatMaxAge},
@@ -71,8 +71,8 @@ func TestEvaluateAdminNodeEligibility(t *testing.T) {
 		{"designate tetapi unverified",
 			AdminNodeState{Designated: true, StationID: adminTestStation, HeartbeatAge: time.Minute},
 			adminSnap(PhaseFinal, 150), ReasonAdminNodeUnverified},
-		{"59.999 gal di bawah lantai",
-			eligible, adminSnap(PhaseFinal, 59.999), ReasonAdminNodeBelowFloor},
+		{"di bawah lantai (-0.001 gal)",
+			eligible, adminSnap(PhaseFinal, AdminNodeMinPGAGal-0.001), ReasonAdminNodeBelowFloor},
 		{"PRELIM bukan FINAL",
 			eligible, adminSnap(PhasePrelim, 300), ReasonAdminNodeNotFinal},
 		{"heartbeat basi 5m1s",
@@ -146,8 +146,8 @@ func TestTrustedLocalFrameFor(t *testing.T) {
 		t.Errorf("event_state = %q, mau UNCONFIRMED yang jujur", msg.EventState)
 	}
 
-	if _, ok := TrustedLocalFrameFor(adminEligibleState(), adminSnap(PhaseFinal, 59)); ok {
-		t.Error("59 gal membangun frame lokal")
+	if _, ok := TrustedLocalFrameFor(adminEligibleState(), adminSnap(PhaseFinal, AdminNodeMinPGAGal-1)); ok {
+		t.Error("di bawah lantai membangun frame lokal")
 	}
 	if _, ok := TrustedLocalFrameFor(AdminNodeState{}, s); ok {
 		t.Error("tanpa designate membangun frame lokal")
@@ -400,7 +400,7 @@ func TestBridgeTrustedLocalNoDoubleAllClearWhenConfirmed(t *testing.T) {
 }
 
 // All-clear diutangkan TEPAT kepada yang menerima alarm: event yang tak pernah
-// membangunkan audiens lokal (di bawah lantai 60) tidak menghasilkan penarikan
+// membangunkan audiens lokal (di bawah lantai AdminNodeMinPGAGal) tidak menghasilkan penarikan
 // lokal saat RESOLVED.
 func TestBridgeTrustedLocalNoAllClearWhenNeverAlarmed(t *testing.T) {
 	sink := &recSink{}
@@ -408,8 +408,8 @@ func TestBridgeTrustedLocalNoAllClearWhenNeverAlarmed(t *testing.T) {
 	b := NewBridge(sink)
 	b.SetAdminNodeHook(&fakeAdminSource{state: adminEligibleState(), ok: true}, local)
 
-	// 30 gal < lantai 60: tidak ada alarm lokal.
-	b.EmitTransition(context.Background(), adminSnap(PhaseFinal, 30))
+	// Di bawah lantai AdminNodeMinPGAGal: tidak ada alarm lokal.
+	b.EmitTransition(context.Background(), adminSnap(PhaseFinal, AdminNodeMinPGAGal-1))
 	time.Sleep(50 * time.Millisecond)
 	if local.count() != 0 {
 		t.Fatalf("alarm lokal di bawah lantai = %d, mau 0", local.count())

@@ -42,7 +42,7 @@ func TestShadowPrelimVerdictTable(t *testing.T) {
 		{"PRELIM dengan heartbeat basi: gate heartbeat tetap memutus", stale, PhasePrelim, 100, false, ReasonAdminNodeHeartbeatStale},
 		{"FINAL heartbeat basi: evaluator apa adanya", stale, PhaseFinal, 100, false, ReasonAdminNodeHeartbeatStale},
 		{"FINAL di atas lantai: layak apa adanya", adminEligibleState(), PhaseFinal, 100, true, ReasonAdminNodeEligible},
-		{"FINAL di bawah lantai: tetap gagal", adminEligibleState(), PhaseFinal, 59, false, ReasonAdminNodeBelowFloor},
+		{"FINAL di bawah lantai: tetap gagal", adminEligibleState(), PhaseFinal, AdminNodeMinPGAGal - 1, false, ReasonAdminNodeBelowFloor},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

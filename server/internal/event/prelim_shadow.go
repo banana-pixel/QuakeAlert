@@ -74,7 +74,7 @@ func (p *prelimShadow) logger() *slog.Logger {
 //
 // KELengkapan GERBANG: pada urutan evaluator asli, veto ADMIN_NOT_FINAL
 // MENUTUPI gerbang di belakangnya (lantai PGA, heartbeat). Relaksasi hanya
-// pada veto itu sendiri — lantai 60 gal (D-038) dan kesegaran heartbeat
+// pada veto itu sendiri — lantai AdminNodeMinPGAGal (D-046) dan kesegaran heartbeat
 // TETAP dinilai apa adanya terhadap kontribusi PRELIM. Tanpa ini, PGA di
 // bawah lantai akan tercatat would=true padahal DPE-1 menjamin sebaliknya.
 // Murni: tidak membaca I/O, jam, maupun state global.

@@ -107,7 +107,7 @@
 #define STA_LTA_DETRIGGER_RATIO  1.5f              // STA/LTA ratio to close event
 #define MIN_STA_THRESHOLD_GAL    1.5f              // Minimum STA (gal) — suppresses noise triggers
 #define CONFIRMATION_DURATION_MS 300               // ms STA/LTA must stay triggered before confirming
-#define PRELIM_WINDOW_MS         1000              // ms peak window for PRELIM, measured from confirmation (D-039)
+#define PRELIM_WINDOW_MS         2000              // ms peak window for PRELIM, measured from confirmation (D-046; was 1000 D-039)
 #define MAX_EVENT_DURATION_MS    60000             // Maximum event duration cap (ms)
 #define EVENT_COOLDOWN_PERIOD_MS 60000             // Minimum gap between reported events (ms)
 #define LTA_WARMUP_TIME_MS       45000             // Boot time before detection activates (ms)

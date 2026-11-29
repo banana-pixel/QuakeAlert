@@ -80,11 +80,11 @@ func TestPrelimBenchRaisesThroughWarnOnly(t *testing.T) {
 }
 
 // TestPrelimBenchRefusesBelowFloor: gate nyata menilai bench — PGA di bawah
-// lantai 60 gal ditolak dan TIDAK ada frame (ini pengamatan, bukan galat).
+// lantai AdminNodeMinPGAGal ditolak dan TIDAK ada frame (ini pengamatan, bukan galat).
 func TestPrelimBenchRefusesBelowFloor(t *testing.T) {
 	b, ps, rec, local := newPrelimBridge(t)
 
-	outcome, reason := b.PrelimTestBench(context.Background(), benchIn(t, "test-bench-02", 40))
+	outcome, reason := b.PrelimTestBench(context.Background(), benchIn(t, "test-bench-02", AdminNodeMinPGAGal-1))
 	if outcome != PrelimBenchRefused {
 		t.Fatalf("outcome = %q, mau refused", outcome)
 	}

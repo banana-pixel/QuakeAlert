@@ -147,14 +147,14 @@ func TestPrelimWarningRaisesOnCreatedTransition(t *testing.T) {
 	}
 }
 
-// --- 4: lantai 60 gal TIDAK direlaksasi pada jalur pembuatan -------------------
+// --- 4: lantai AdminNodeMinPGAGal TIDAK direlaksasi pada jalur pembuatan ---
 
 func TestPrelimWarningFloorHeldOnCreatedTransition(t *testing.T) {
 	r := newWarnRig(t)
 
-	// PRELIM 59,99 gal: event tetap menjadi publik (UNCONFIRMED, advisory),
+	// PRELIM di bawah AdminNodeMinPGAGal: event tetap menjadi publik (UNCONFIRMED, advisory),
 	// tetapi pengangkatan menolak lantainya.
-	r.h.ingest(v2admin(adminTestStation, 59.99, onsetBase, PhasePrelim, 700))
+	r.h.ingest(v2admin(adminTestStation, AdminNodeMinPGAGal-0.01, onsetBase, PhasePrelim, 700))
 	waitLockedAdvisory(t, r.sink, 1)
 	time.Sleep(120 * time.Millisecond)
 

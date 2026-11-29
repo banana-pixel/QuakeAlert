@@ -31,13 +31,13 @@ const (
 	// adalah guncangan yang diukur node itu, bukan puncak event dari node
 	// lain.
 	//
-	// V1 = 60.0 gal (D-038, sensitivitas-lebih-dulu). Sebelumnya 140.0 (D-007).
-	// Ini konfigurasi operasional AWAL yang dapat dibalik: lantai diturunkan
-	// agar guncangan lokal sedang (kira-kira MMI V ke atas) membangunkan audiens
-	// 20 km lebih dini, dengan laju peringatan-palsu dipantau pasca-rilis (D-038
-	// mencatat kriteria pembalikan). Tetap konstanta compile-time (D-007): lihat
-	// alasan di komentar paket di atas.
-	AdminNodeMinPGAGal = 60.0
+	// V2 = 30.0 gal (D-046, simetris PRELIM & FINAL, pemasangan Admin Node yang
+	// kokoh/ketat, dapat dibalik). Sebelumnya V1 = 60.0 (D-038), awal 140.0 (D-007).
+	// Tetap di atas lantai konsensus (16.6 gal) agar event UNCONFIRMED terbentuk,
+	// sekaligus menangkap guncangan ringan-sedang (MMI IV) lebih dini untuk audiens
+	// 20 km. Tetap konstanta compile-time (D-007): lihat alasan di komentar paket
+	// di atas.
+	AdminNodeMinPGAGal = 30.0
 
 	// AdminNodeHeartbeatMaxAge adalah umur last_heartbeat maksimum agar
 	// memenuhi syarat. Basi menahan peringatan lokal, tetapi TIDAK PERNAH
@@ -397,7 +397,7 @@ func (b *Bridge) emitPrelimCreated(ctx context.Context, s Snapshot) {
 		// titik PERTAMA yang tercatat untuk KAPANYA event. Lihat prelim_shadow.go.
 		b.prelimShadow.observePrelim(state, s)
 		// Pengangkatan pra-wujud (S4, pemilik menyetujui): gate bayangan yang
-		// sama (lantai 60 gal, verified, designated, heartbeat); tepat-sekali
+		// sama (lantai AdminNodeMinPGAGal 30 gal D-046, verified, designated, heartbeat); tepat-sekali
 		// per event_id dijaga map pending penadahan. Lihat prelim_warning.go.
 		b.prelimWarning.observePrelim(state, s)
 	}()
