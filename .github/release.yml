@@ -1,0 +1,23 @@
+changelog:
+  exclude:
+    labels:
+      - skip-changelog
+  categories:
+    - title: Android
+      labels:
+        - android
+    - title: Firmware (ESP32)
+      labels:
+        - firmware
+    - title: Server & Contracts
+      labels:
+        - server
+        - contracts
+    - title: Docs & CI
+      labels:
+        - docs
+        - ci
+        - dependencies
+    - title: Other Changes
+      labels:
+        - "*"
