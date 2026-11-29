@@ -116,7 +116,7 @@ class TombstonePool(
                 other = normIncoming,
                 current = snap,
                 horizonMs = horizonMs,
-            )!!
+            ) ?: existing.deadline
             val stickyCarry = existing.deadline.carryUsed || (normIncoming?.carryUsed == true)
             val winningDeadline = if (merged.carryUsed == stickyCarry) {
                 merged
@@ -134,7 +134,9 @@ class TombstonePool(
         val newEntry = TombstoneEntry(eventId, validIncoming)
         if (entries.size >= capacity) {
             val oldestKey = entries.keys.first()
-            val evicted = entries.remove(oldestKey)!!
+            val evicted = checkNotNull(entries.remove(oldestKey)) {
+                "oldestKey $oldestKey missing from TombstonePool entries"
+            }
             extendSaturation(evicted.deadline, snap)
             entries[eventId] = newEntry
             return PutResult.Evicted(inserted = newEntry, evicted = evicted)

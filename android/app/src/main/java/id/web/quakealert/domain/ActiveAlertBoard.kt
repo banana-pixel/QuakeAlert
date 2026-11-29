@@ -188,7 +188,9 @@ class ActiveAlertBoard(
         val cancelIds = mutableListOf<Int>()
         if (entries.size >= maxFull) {
             val oldestKey = entries.keys.first()
-            val oldest = entries.remove(oldestKey)!!
+            val oldest = checkNotNull(entries.remove(oldestKey)) {
+                "oldestKey $oldestKey missing from ActiveAlertBoard entries"
+            }
             freeIds.addLast(oldest.notificationId)
             cancelIds.add(oldest.notificationId)
             collapsedIds.add(oldestKey)

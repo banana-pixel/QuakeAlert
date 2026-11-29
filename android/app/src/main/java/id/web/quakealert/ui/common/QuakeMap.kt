@@ -179,10 +179,9 @@ fun QuakeMap(
     Box(modifier = modifier.background(MapSurfaceFallback)) {
         // LocalInspectionMode: Android Studio's preview renderer has no GL context,
         // so a MapView there fails the whole preview rather than the map card.
-        val canRender = focus != null && !LocalInspectionMode.current
-        if (canRender) {
+        if (focus != null && !LocalInspectionMode.current) {
             Basemap(
-                focus = focus!!,
+                focus = focus,
                 markers = markers,
                 modifier = Modifier.matchParentSize()
             )

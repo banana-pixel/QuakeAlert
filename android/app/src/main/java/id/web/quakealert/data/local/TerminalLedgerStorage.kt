@@ -252,12 +252,12 @@ class TerminalLedgerStorage(
             val removedTestOrder = testOrderMap.remove(eventId)
 
             val candidateDeadline = if (removedTest != null) {
-                mergeDeadlineRecords(
+                (mergeDeadlineRecords(
                     preferredOnTie = freshDeadline,
                     other = removedTest.deadline,
                     current = snap,
                     horizonMs = registry.horizonMs,
-                )!!.let { merged ->
+                ) ?: freshDeadline).let { merged ->
                     if (merged.carryUsed == stickyCarry) merged else merged.copy(carryUsed = true)
                 }
             } else {
@@ -280,7 +280,7 @@ class TerminalLedgerStorage(
                 }
             }
             realOrderMap.putIfAbsent(eventId, orderIdx)
-            val finalOrderIdx = realOrderMap[eventId]!!
+            val finalOrderIdx = realOrderMap[eventId] ?: orderIdx
             pendingPersistenceTombstones[eventId] = PendingTombstone(
                 seq = seq,
                 orderIndex = finalOrderIdx,
@@ -308,7 +308,7 @@ class TerminalLedgerStorage(
                 }
             }
             testOrderMap.putIfAbsent(eventId, orderIdx)
-            val finalOrderIdx = testOrderMap[eventId]!!
+            val finalOrderIdx = testOrderMap[eventId] ?: orderIdx
             pendingPersistenceTombstones[eventId] = PendingTombstone(
                 seq = seq,
                 orderIndex = finalOrderIdx,
@@ -367,7 +367,7 @@ class TerminalLedgerStorage(
                     realOrderMap.putIfAbsent(eventId, orderIdx)
                     pendingPersistenceTombstones[eventId] = PendingTombstone(
                         seq = seq,
-                        orderIndex = realOrderMap[eventId]!!,
+                        orderIndex = realOrderMap[eventId] ?: orderIdx,
                         eventId = eventId,
                         classification = IncomingFrameClassification.REAL,
                         deadline = resultingEntry.deadline,
@@ -720,8 +720,9 @@ class TerminalLedgerStorage(
             )
             prefs.remove(KEY_FILE_RESET_ON_CORRUPTION)
         }
-        if (fileCorruptDeadline != null) {
-            prefs[KEY_FILE_CORRUPT_DEADLINE] = TerminalLedgerSerializer.encodeDeadline(fileCorruptDeadline!!)
+        val resolvedFileCorrupt = fileCorruptDeadline
+        if (resolvedFileCorrupt != null) {
+            prefs[KEY_FILE_CORRUPT_DEADLINE] = TerminalLedgerSerializer.encodeDeadline(resolvedFileCorrupt)
         } else {
             prefs.remove(KEY_FILE_CORRUPT_DEADLINE)
         }
@@ -746,8 +747,9 @@ class TerminalLedgerStorage(
                 horizonMs = registry.horizonMs,
             )
         }
-        if (partialCorruptDeadline != null) {
-            prefs[KEY_PARTIAL_CORRUPT_DEADLINE] = TerminalLedgerSerializer.encodeDeadline(partialCorruptDeadline!!)
+        val resolvedPartialCorrupt = partialCorruptDeadline
+        if (resolvedPartialCorrupt != null) {
+            prefs[KEY_PARTIAL_CORRUPT_DEADLINE] = TerminalLedgerSerializer.encodeDeadline(resolvedPartialCorrupt)
         } else {
             prefs.remove(KEY_PARTIAL_CORRUPT_DEADLINE)
         }
@@ -805,12 +807,12 @@ class TerminalLedgerStorage(
             IncomingFrameClassification.TEST
         }
         val stickyCarry = preferred.deadline.carryUsed || other.deadline.carryUsed
-        val mergedDeadline = mergeDeadlineRecords(
+        val mergedDeadline = (mergeDeadlineRecords(
             preferredOnTie = preferred.deadline,
             other = other.deadline,
             current = snap,
             horizonMs = registry.horizonMs,
-        )!!.let { d ->
+        ) ?: preferred.deadline).let { d ->
             if (d.carryUsed == stickyCarry) d else d.copy(carryUsed = true)
         }
         return ConsolidatedEntry(
