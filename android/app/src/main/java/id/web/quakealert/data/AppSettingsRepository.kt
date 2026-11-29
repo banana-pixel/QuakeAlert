@@ -126,13 +126,13 @@ class AppSettingsRepository(context: Context) : AppUpdateStorage {
     }
 
     /**
-     * Whether the quiet ongoing status notification is shown.
+     * Whether the ongoing readiness status notification is shown in the shade.
      *
-     * Default **false**: an ongoing notification the user did not ask for is clutter,
-     * and the app is no less protective without it. See
+     * Default **true**: keeps delivery gaps (missing permissions or disabled alerts)
+     * visible in the shade; users can still toggle it off in Settings. See
      * [id.web.quakealert.service.StatusNotifier].
      */
-    val statusNotification: Flow<Boolean> = read { it[KEY_STATUS_NOTIFICATION] ?: false }
+    val statusNotification: Flow<Boolean> = read { it[KEY_STATUS_NOTIFICATION] ?: true }
 
     fun setStatusNotification(enabled: Boolean) = write {
         it[KEY_STATUS_NOTIFICATION] = enabled

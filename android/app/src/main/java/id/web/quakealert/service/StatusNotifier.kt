@@ -18,7 +18,6 @@ import androidx.core.app.NotificationManagerCompat
 import id.web.quakealert.MainActivity
 import id.web.quakealert.R
 import id.web.quakealert.device.canPostNotifications
-import id.web.quakealert.device.fullscreenIntentSettingsIntent
 import id.web.quakealert.domain.DisplayLanguage
 import id.web.quakealert.domain.ProtectionStatus
 
@@ -121,17 +120,31 @@ object StatusNotifier {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val openSettingsIntent = Intent(context, MainActivity::class.java)
+            .putExtra(MainActivity.EXTRA_OPEN_SETTINGS, true)
+            .setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val openSettings = PendingIntent.getActivity(
+            context,
+            SETTINGS_REQUEST_CODE + 2,
+            openSettingsIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
         val body = status.lines(lang).joinToString(separator = "\n")
-        // One action, and only ever the one that fits the state: a shortcut straight to
-        // the system toggle when that is what is blocking delivery, otherwise the app.
-        // Two actions on a MIN-importance row would be two ways to say "open something".
-        val settingsPendingIntent = when {
+        val hasDegradedPermissionOrDisabled =
+            !status.notificationsPermitted ||
+                !status.alertsEnabled ||
+                !status.fullscreenIntentGranted ||
+                !status.batteryUnrestricted ||
+                !status.locationPermitted
+        val actionIntent = when {
             !status.notificationsPermitted -> appNotificationSettings(context)
-            !status.fullscreenIntentGranted -> fullscreenIntentSettingsPendingIntent(context)
+            !status.alertsEnabled || !status.fullscreenIntentGranted || !status.batteryUnrestricted || !status.locationPermitted ->
+                openSettings
             else -> null
         }
-        val action = if (settingsPendingIntent != null) {
-            NotificationCompat.Action.Builder(0, fixInSettingsLabel(lang), settingsPendingIntent).build()
+        val action = if (actionIntent != null && hasDegradedPermissionOrDisabled) {
+            NotificationCompat.Action.Builder(0, fixInSettingsLabel(lang), actionIntent).build()
         } else {
             NotificationCompat.Action.Builder(0, openAppLabel(lang), open).build()
         }
@@ -181,13 +194,6 @@ object StatusNotifier {
             requestCode = SETTINGS_REQUEST_CODE,
             intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                 .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-        )
-
-    private fun fullscreenIntentSettingsPendingIntent(context: Context): PendingIntent? =
-        settingsPendingIntent(
-            context = context,
-            requestCode = SETTINGS_REQUEST_CODE + 1,
-            intent = context.fullscreenIntentSettingsIntent()
         )
 
     private fun settingsPendingIntent(context: Context, requestCode: Int, intent: Intent): PendingIntent? {

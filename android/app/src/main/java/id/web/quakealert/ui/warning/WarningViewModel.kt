@@ -185,6 +185,26 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
     private suspend fun currentLang(): DisplayLanguage =
         resolveDisplayLanguage(runCatching { repository.language.first() }.getOrNull())
 
+    private suspend fun alertsEnabledOrDefault(): Boolean =
+        runCatching { repository.notificationsEnabled.first() }.getOrDefault(true)
+
+    private fun showIdleBannerSnapshot(snapshot: WarningSnapshot) {
+        _uiState.update { state ->
+            if (state is WarningUiState.Idle) {
+                state.copy(
+                    banner = snapshot.banner,
+                    sectionTitle = snapshot.sectionTitle,
+                    tips = snapshot.tips,
+                    isLoading = false,
+                    isError = false,
+                    errorCopy = null
+                )
+            } else {
+                state
+            }
+        }
+    }
+
     /**
      * Detail payload behind the idle banner's "SEE DETAILS" capsule, built from
      * whichever source last described a quake. Held outside [WarningUiState] because
@@ -284,30 +304,8 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
                         semanticRank = outcome.semanticRank,
                         lang = outcome.lang,
                     )
-                    is LoadOutcome.DistantEmergency -> _uiState.update { state ->
-                        if (state is WarningUiState.Idle) {
-                            state.copy(
-                                banner = outcome.snapshot.banner,
-                                sectionTitle = outcome.snapshot.sectionTitle,
-                                tips = outcome.snapshot.tips,
-                                isLoading = false
-                            )
-                        } else {
-                            state
-                        }
-                    }
-                    is LoadOutcome.Resting -> _uiState.update { state ->
-                        if (state is WarningUiState.Idle) {
-                            state.copy(
-                                banner = outcome.snapshot.banner,
-                                sectionTitle = outcome.snapshot.sectionTitle,
-                                tips = outcome.snapshot.tips,
-                                isLoading = false
-                            )
-                        } else {
-                            state
-                        }
-                    }
+                    is LoadOutcome.DistantEmergency -> showIdleBannerSnapshot(outcome.snapshot)
+                    is LoadOutcome.Resting -> showIdleBannerSnapshot(outcome.snapshot)
                 }
             } catch (cancellation: CancellationException) {
                 // Never treat scope cancellation as a load failure — rethrow so the
@@ -383,7 +381,7 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
             mmi = latest.mmi,
             pgaGal = latest.pgaGal
         )
-        if (!decision.shouldAlarm) {
+        if (!decision.shouldAlarm || !alertsEnabledOrDefault()) {
             return LoadOutcome.DistantEmergency(
                 activeSnapshot(
                     intensityLabel = latest.intensityBannerLabel(locale),
@@ -592,23 +590,15 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
             userLocation = userLocation
         )
 
+        if (!alertsEnabledOrDefault()) {
+            Log.i(TAG, "user disabled alert notifications; suppressing foreground raise for ${message.eventId}")
+            showIdleBannerSnapshot(distantSnapshot(message, lang))
+            return
+        }
+
         if (!decision.shouldAlarm) {
             Log.i(TAG, RaiseOutcomeLog.gatedOut(message.eventId, decision.reason))
-            _uiState.update { state ->
-                if (state is WarningUiState.Idle) {
-                    val snapshot = distantSnapshot(message, lang)
-                    state.copy(
-                        banner = snapshot.banner,
-                        sectionTitle = snapshot.sectionTitle,
-                        tips = snapshot.tips,
-                        isLoading = false,
-                        isError = false,
-                        errorCopy = null
-                    )
-                } else {
-                    state
-                }
-            }
+            showIdleBannerSnapshot(distantSnapshot(message, lang))
             return
         }
 

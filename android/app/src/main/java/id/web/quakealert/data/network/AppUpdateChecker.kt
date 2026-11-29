@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -83,27 +83,35 @@ class AppUpdateChecker(
     private val _state = MutableStateFlow(AppUpdateState())
     val state: StateFlow<AppUpdateState> = _state.asStateFlow()
 
+    private val _isHydrated = MutableStateFlow(false)
+    /** True once the initial cached update payload has been evaluated (for atomic startup UI). */
+    val isHydrated: StateFlow<Boolean> = _isHydrated.asStateFlow()
+
     /**
-     * Non-blocking update prompt for [id.web.quakealert.ui.main.MainScreen],
-     * surfaced only when the current build is below `min_supported_version_code`
-     * and the user has not dismissed this version yet.
+     * Non-blocking critical update prompt for [id.web.quakealert.ui.main.MainScreen],
+     * surfaced whenever the current build is below `min_supported_version_code`.
+     * Critical updates are non-dismissible so the user always sees the prompt while
+     * emergency alert delivery remains unblocked.
      */
     val recommendedBannerUpdate: StateFlow<AppUpdateInfo?> =
-        combine(_state, settings.dismissedUpdateVersionCode) { updateState, dismissedCode ->
-            val info = updateState.availableUpdate
-            if (info != null && info.isRecommended && dismissedCode != info.latestVersionCode) {
-                info
-            } else {
-                null
+        _state
+            .map { updateState ->
+                updateState.availableUpdate?.takeIf { it.isRecommended }
             }
-        }.stateIn(
-            scope = scope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = null
-        )
+            .stateIn(
+                scope = scope,
+                started = SharingStarted.WhileSubscribed(5_000),
+                initialValue = null
+            )
 
     init {
-        scope.launch { hydrateFromCache() }
+        scope.launch {
+            try {
+                hydrateFromCache()
+            } finally {
+                _isHydrated.value = true
+            }
+        }
     }
 
     private suspend fun hydrateFromCache() {

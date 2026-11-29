@@ -125,10 +125,10 @@ class AppUpdateCheckerTest {
             nowMs = { 2_000L }
         )
 
-        advanceUntilIdle()
+        assertTrue(checker.isHydrated.first { it })
+        assertEquals("0.9.0-beta.6", checker.state.value.availableUpdate?.latestVersionName)
         checker.checkIfStale()
         assertEquals(0, calls)
-        assertEquals("0.9.0-beta.6", checker.state.value.availableUpdate?.latestVersionName)
     }
 
     @Test
@@ -158,7 +158,7 @@ class AppUpdateCheckerTest {
     }
 
     @Test
-    fun `recommendedBannerUpdate hides when dismissed and returns for newer release`() = runTest {
+    fun `recommendedBannerUpdate stays non-dismissible when below min_supported_version_code`() = runTest {
         var latestCode = 7
         val storage = InMemoryAppUpdateStorage()
         val checkerScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
@@ -175,13 +175,13 @@ class AppUpdateCheckerTest {
         assertEquals(UpdateCheckOutcome.UPDATE_AVAILABLE, checker.checkNow())
         assertEquals(7, checker.recommendedBannerUpdate.first { it != null }?.latestVersionCode)
 
+        // Critical updates remain surfaced even if dismiss is called on legacy callers.
         checker.dismissRecommendedBanner(7)
-        assertNull(checker.recommendedBannerUpdate.first { it == null })
+        assertEquals(7, checker.recommendedBannerUpdate.value?.latestVersionCode)
 
-        // Newer release supersedes dismissal of v7.
         latestCode = 8
         assertEquals(UpdateCheckOutcome.UPDATE_AVAILABLE, checker.checkNow())
-        assertEquals(8, checker.recommendedBannerUpdate.first { it != null }?.latestVersionCode)
+        assertEquals(8, checker.recommendedBannerUpdate.first { it?.latestVersionCode == 8 }?.latestVersionCode)
         collectJob.cancel()
     }
 

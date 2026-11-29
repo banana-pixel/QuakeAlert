@@ -13,11 +13,14 @@ import id.web.quakealert.data.network.QuakeNetwork
 import id.web.quakealert.data.network.mapper.QuakeFormat
 import id.web.quakealert.device.canPostNotifications
 import id.web.quakealert.device.canUseFullScreenIntentCompat
+import id.web.quakealert.device.hasLocationPermission
 import id.web.quakealert.device.isBatteryUnrestricted
 import id.web.quakealert.domain.AppUpdateInfo
 import id.web.quakealert.domain.DisplayLanguage
+import id.web.quakealert.domain.MissingPermission
 import id.web.quakealert.domain.ProtectionStatus
 import id.web.quakealert.domain.SafetyPolicy
+import id.web.quakealert.domain.computeMissingPermissions
 import id.web.quakealert.domain.resolveDisplayLanguage
 import id.web.quakealert.service.StatusNotifier
 import id.web.quakealert.service.WarningNotifier
@@ -26,7 +29,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -34,13 +36,19 @@ import java.time.Instant
 /**
  * Top-level UI state that gates the application entry point.
  *
- * [Loading] is emitted until the persisted onboarding flag has been read for the
- * first time so the root can hold a neutral surface and avoid a flash of the
- * wrong screen (flicker) before state resolves.
+ * [Loading] is held until all initial persisted startup preferences and cached
+ * update metadata have resolved, so the very first rendered frame of Onboarding or
+ * MainScreen appears atomically in the exact language with banners already laid out.
  */
 sealed interface AppUiState {
     data object Loading : AppUiState
-    data class Ready(val onboardingCompleted: Boolean) : AppUiState
+    data class Ready(
+        val onboardingCompleted: Boolean,
+        val displayLang: DisplayLanguage,
+        val alertsEnabled: Boolean,
+        val missingPermissions: List<MissingPermission>,
+        val recommendedUpdate: AppUpdateInfo?,
+    ) : AppUiState
 }
 
 /**
@@ -55,17 +63,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private val network = QuakeNetwork.from(application)
 
-    /** Non-blocking update prompt when below `min_supported_version_code`. */
-    val recommendedUpdate: StateFlow<AppUpdateInfo?> =
-        network.appUpdateChecker.recommendedBannerUpdate
-
     /** Current unit system, for the status notification's radius line. */
     private val unitSystem = MutableStateFlow(UnitSystem.METRIC)
-
-    /** Language user strings render in; shells (nav, root) collect this. */
-    val displayLang: StateFlow<DisplayLanguage> = repository.language
-        .map { resolveDisplayLanguage(it) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DisplayLanguage.EN)
 
     init {
         viewModelScope.launch {
@@ -74,31 +73,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * The two OS-owned facts behind the status notification, refreshed on every
-     * resume. Held as state rather than read at post time so a revocation the user
-     * performs in system Settings updates the shade as soon as they come back.
+     * The OS-owned facts behind readiness banners and the status notification,
+     * refreshed on every resume.
      */
-    private val systemState = MutableStateFlow(
-        SystemState(
-            notificationsPermitted = application.canPostNotifications(),
-            batteryUnrestricted = application.isBatteryUnrestricted(),
-            fullscreenIntentGranted = application.canUseFullScreenIntentCompat()
-        )
-    )
+    private val systemState = MutableStateFlow(readSystemState(application))
 
-    private val fullscreenBannerDismissed = MutableStateFlow(false)
-
-    /** Non-blocking banner shown when alerts are enabled but OS full-screen access is off. */
-    val showFullscreenIntentBanner: StateFlow<Boolean> = combine(
-        repository.notificationsEnabled,
-        systemState,
-        fullscreenBannerDismissed
-    ) { alertsEnabled, system, dismissed ->
-        alertsEnabled && !system.fullscreenIntentGranted && !dismissed
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = false
+    private fun readSystemState(context: Application) = SystemState(
+        notificationsPermitted = context.canPostNotifications(),
+        batteryUnrestricted = context.isBatteryUnrestricted(),
+        fullscreenIntentGranted = context.canUseFullScreenIntentCompat(),
+        locationPermitted = context.hasLocationPermission()
     )
 
     init {
@@ -122,13 +106,51 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         observeStatusNotification()
     }
 
-    val uiState: StateFlow<AppUiState> = repository.isOnboardingCompleted
-        .map<Boolean, AppUiState> { AppUiState.Ready(onboardingCompleted = it) }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = AppUiState.Loading
+    private val startupPreferences = combine(
+        repository.isOnboardingCompleted,
+        repository.language,
+        repository.notificationsEnabled
+    ) { onboardingCompleted, languageTag, alertsEnabled ->
+        StartupPreferences(
+            onboardingCompleted = onboardingCompleted,
+            displayLang = resolveDisplayLanguage(languageTag),
+            alertsEnabled = alertsEnabled
         )
+    }
+
+    private val updateSnapshot = combine(
+        network.appUpdateChecker.isHydrated,
+        network.appUpdateChecker.recommendedBannerUpdate
+    ) { hydrated, recommended ->
+        UpdateSnapshot(hydrated = hydrated, recommendedUpdate = recommended)
+    }
+
+    val uiState: StateFlow<AppUiState> = combine(
+        startupPreferences,
+        systemState,
+        updateSnapshot
+    ) { prefs, system, update ->
+        if (!update.hydrated) {
+            AppUiState.Loading
+        } else {
+            AppUiState.Ready(
+                onboardingCompleted = prefs.onboardingCompleted,
+                displayLang = prefs.displayLang,
+                alertsEnabled = prefs.alertsEnabled,
+                missingPermissions = computeMissingPermissions(
+                    notificationsPermitted = system.notificationsPermitted,
+                    fullscreenIntentGranted = system.fullscreenIntentGranted,
+                    batteryUnrestricted = system.batteryUnrestricted,
+                    locationPermitted = system.locationPermitted
+                ),
+                recommendedUpdate = update.recommendedUpdate
+            )
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = AppUiState.Loading
+    )
 
     /**
      * Re-checks position staleness whenever the app comes to the foreground.
@@ -149,20 +171,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
      * Runs on the process scope, so a rotation cannot cancel a request mid-flight.
      */
     fun onAppForegrounded() {
-        // Both grants and the battery exemption can be changed in system Settings while
-        // the app sits in the background, and none of them is observable — re-reading
-        // them on every resume is what keeps the status notification from claiming a
-        // permission the user has since revoked.
-        val fsiGranted = getApplication<Application>().canUseFullScreenIntentCompat()
-        if (fsiGranted) {
-            // Reset session dismissal if user grants FSI so a later OS revocation surfaces again.
-            fullscreenBannerDismissed.value = false
-        }
-        systemState.value = SystemState(
-            notificationsPermitted = getApplication<Application>().canPostNotifications(),
-            batteryUnrestricted = getApplication<Application>().isBatteryUnrestricted(),
-            fullscreenIntentGranted = fsiGranted
-        )
+        // Grants and exemptions can change in system Settings while backgrounded, with
+        // no OS callback; re-read all of them on every resume.
+        systemState.value = readSystemState(getApplication())
 
         network.applicationScope.launch {
             network.userLocationRepository.syncIfStale()
@@ -172,12 +183,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun dismissRecommendedUpdate(versionCode: Int) {
-        network.appUpdateChecker.dismissRecommendedBanner(versionCode)
-    }
-
-    fun dismissFullscreenIntentBanner() {
-        fullscreenBannerDismissed.value = true
+    /** Re-enables earthquake alerts from the main-screen disabled-alerts banner. */
+    fun enableAlerts() {
+        repository.setNotificationsEnabled(true)
     }
 
     /**
@@ -232,7 +240,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         radiusLabel = unitSystem.value.formatDistance(
                             SafetyPolicy.ALERT_RADIUS_KM
                         ),
-                        fullscreenIntentGranted = system.fullscreenIntentGranted
+                        fullscreenIntentGranted = system.fullscreenIntentGranted,
+                        locationPermitted = system.locationPermitted
                     ),
                     lang,
                     prefs.enabled
@@ -271,5 +280,17 @@ private data class StatusPreferences(
 private data class SystemState(
     val notificationsPermitted: Boolean,
     val batteryUnrestricted: Boolean,
-    val fullscreenIntentGranted: Boolean
+    val fullscreenIntentGranted: Boolean,
+    val locationPermitted: Boolean
+)
+
+private data class StartupPreferences(
+    val onboardingCompleted: Boolean,
+    val displayLang: DisplayLanguage,
+    val alertsEnabled: Boolean
+)
+
+private data class UpdateSnapshot(
+    val hydrated: Boolean,
+    val recommendedUpdate: AppUpdateInfo?
 )

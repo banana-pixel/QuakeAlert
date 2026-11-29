@@ -43,8 +43,8 @@ android {
         applicationId = "id.web.quakealert"
         minSdk = 28
         targetSdk = 36
-        versionCode = 7
-        versionName = "0.9.0-beta.6"
+        versionCode = 8
+        versionName = "0.9.0-beta.7"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

@@ -13,9 +13,11 @@ import id.web.quakealert.domain.ChatChannelKind
 import id.web.quakealert.domain.DisplayLanguage
 import id.web.quakealert.domain.EmergencyContacts
 import id.web.quakealert.domain.EventState
+import id.web.quakealert.domain.MissingPermission
 import id.web.quakealert.domain.ProtectionStatus
 import id.web.quakealert.domain.standDownCopyFor
 import id.web.quakealert.domain.unconfirmedActivityLabel
+import id.web.quakealert.ui.main.protectionBannerCopy
 import id.web.quakealert.ui.addsensor.AddSensorWizardStep
 import id.web.quakealert.ui.addsensor.DetailsError
 import id.web.quakealert.ui.addsensor.LinkError
@@ -154,6 +156,25 @@ class IndonesianCopyTest {
         )
         assertEquals("Memantau, peringatan layar penuh nonaktif", fsiOff.headline(ID))
         fsiOff.lines(ID).forEach { assertNoEmDash("protection-fsi", it) }
+
+        val locOff = ProtectionStatus(
+            alertsEnabled = true,
+            notificationsPermitted = true,
+            autoSyncEnabled = true,
+            batteryUnrestricted = true,
+            lastSyncLabel = "2 menit yang lalu",
+            locationPermitted = false
+        )
+        assertEquals("Memantau, tetapi izin lokasi mati", locOff.headline(ID))
+        locOff.lines(ID).forEach { assertNoEmDash("protection-loc", it) }
+
+        val (bannerTitle, bannerSub) = protectionBannerCopy(
+            listOf(MissingPermission.FULLSCREEN_INTENTS, MissingPermission.LOCATION),
+            ID
+        )
+        assertEquals("Peringatan layar penuh mati (+1 lainnya)", bannerTitle)
+        assertNoEmDash("protection-banner-title", bannerTitle)
+        assertNoEmDash("protection-banner-sub", bannerSub)
     }
 
     @Test

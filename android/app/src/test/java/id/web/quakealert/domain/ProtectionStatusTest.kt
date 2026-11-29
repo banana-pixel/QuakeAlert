@@ -27,7 +27,8 @@ class ProtectionStatusTest {
         lastSyncLabel: String? = "2 minutes ago",
         lastAlertLabel: String? = null,
         radiusLabel: String = "200 km",
-        fullscreenIntentGranted: Boolean = true
+        fullscreenIntentGranted: Boolean = true,
+        locationPermitted: Boolean = true
     ) = ProtectionStatus(
         alertsEnabled = alertsEnabled,
         notificationsPermitted = notificationsPermitted,
@@ -36,7 +37,8 @@ class ProtectionStatusTest {
         lastSyncLabel = lastSyncLabel,
         lastAlertLabel = lastAlertLabel,
         radiusLabel = radiusLabel,
-        fullscreenIntentGranted = fullscreenIntentGranted
+        fullscreenIntentGranted = fullscreenIntentGranted,
+        locationPermitted = locationPermitted
     )
 
     @Test
@@ -156,5 +158,33 @@ class ProtectionStatusTest {
         )
         assertFalse(fsiOff.lines().contains("Watching within 200 km of you."))
         assertTrue(fsiOff.deliverable)
+    }
+
+    @Test
+    fun `missing location permission degrades readiness and missingPermissions preserves priority order`() {
+        val locOff = status(locationPermitted = false)
+        assertEquals("Watching, but location permission is off", locOff.headline())
+        assertTrue(
+            locOff.lines().contains(
+                "Location permission is off, so your position cannot update automatically."
+            )
+        )
+        assertFalse(locOff.lines().contains("Watching within 200 km of you."))
+
+        val allMissing = status(
+            notificationsPermitted = false,
+            fullscreenIntentGranted = false,
+            batteryUnrestricted = false,
+            locationPermitted = false
+        ).missingPermissions()
+        assertEquals(
+            listOf(
+                MissingPermission.NOTIFICATIONS,
+                MissingPermission.FULLSCREEN_INTENTS,
+                MissingPermission.BATTERY_OPTIMIZATION,
+                MissingPermission.LOCATION
+            ),
+            allMissing
+        )
     }
 }

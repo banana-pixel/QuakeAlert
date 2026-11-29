@@ -40,7 +40,9 @@ import androidx.compose.material3.Scaffold
 
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
@@ -65,6 +67,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import id.web.quakealert.R
 import id.web.quakealert.domain.AppUpdateInfo
 import id.web.quakealert.domain.DisplayLanguage
+import id.web.quakealert.domain.MissingPermission
 import id.web.quakealert.ui.app.ServerHealthViewModel
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.CompositionLocalProvider
@@ -84,8 +87,11 @@ import id.web.quakealert.ui.theme.CardSubtitle
 import id.web.quakealert.ui.theme.CardSurface
 import id.web.quakealert.ui.theme.CardTitle
 import id.web.quakealert.ui.theme.ChipLabel
+import id.web.quakealert.ui.theme.ConnectingBadgeFill
 import id.web.quakealert.ui.theme.Dimens
 import id.web.quakealert.ui.theme.MmiOrange
+import id.web.quakealert.ui.theme.MmiRed
+import id.web.quakealert.ui.theme.MmiRedContainer
 import id.web.quakealert.ui.theme.NavActiveFill
 import id.web.quakealert.ui.theme.NavActiveText
 import id.web.quakealert.ui.theme.NavBarBorder
@@ -173,13 +179,20 @@ fun MainScreen(
     lang: DisplayLanguage = DisplayLanguage.EN,
     recommendedUpdate: AppUpdateInfo? = null,
     onOpenUpdateUrl: (String) -> Unit = {},
-    onDismissUpdate: (Int) -> Unit = {},
-    showFullscreenBanner: Boolean = false,
-    onEnableFullscreenAlerts: () -> Unit = {},
-    onDismissFullscreenBanner: () -> Unit = {}
+    alertsEnabled: Boolean = true,
+    missingPermissions: List<MissingPermission> = emptyList(),
+    onEnableAlerts: () -> Unit = {},
+    openSettingsTrigger: Int = 0
 ) {
     var selected by rememberSaveable(stateSaver = MainDestinationSaver) {
         mutableStateOf(MainDestination.HISTORY)
+    }
+    var lastHandledSettingsTrigger by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(openSettingsTrigger) {
+        if (openSettingsTrigger > lastHandledSettingsTrigger) {
+            lastHandledSettingsTrigger = openSettingsTrigger
+            selected = MainDestination.SETTINGS
+        }
     }
 
     // Collected at this single point: it is also what keeps the health monitor's
@@ -216,19 +229,23 @@ fun MainScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             Column(modifier = Modifier.fillMaxWidth()) {
-                if (showFullscreenBanner) {
-                    FullscreenIntentBanner(
+                if (!alertsEnabled) {
+                    AlertsDisabledBanner(
                         lang = lang,
-                        onEnable = onEnableFullscreenAlerts,
-                        onDismiss = onDismissFullscreenBanner
+                        onTurnOn = onEnableAlerts
+                    )
+                } else if (missingPermissions.isNotEmpty() && selected != MainDestination.SETTINGS) {
+                    ProtectionWarningBanner(
+                        missingPermissions = missingPermissions,
+                        lang = lang,
+                        onFix = { selected = MainDestination.SETTINGS }
                     )
                 }
                 if (recommendedUpdate != null) {
                     RecommendedUpdateBanner(
                         update = recommendedUpdate,
                         lang = lang,
-                        onDownload = { onOpenUpdateUrl(recommendedUpdate.downloadUrl) },
-                        onDismiss = { onDismissUpdate(recommendedUpdate.latestVersionCode) }
+                        onDownload = { onOpenUpdateUrl(recommendedUpdate.downloadUrl) }
                     )
                 }
                 QuakeBottomNavigation(
@@ -446,59 +463,118 @@ private fun QuakeBottomNavigationPreview() {
 }
 
 /**
- * Non-blocking, dismissible banner shown above the bottom bar only when the
- * installed build is below `min_supported_version_code`. Never gates alerts.
+ * Non-blocking, non-dismissible critical update prompt shown above the bottom bar
+ * when the installed build is below `min_supported_version_code`. Never gates alerts.
  */
 @Composable
 private fun RecommendedUpdateBanner(
     update: AppUpdateInfo,
     lang: DisplayLanguage,
-    onDownload: () -> Unit,
-    onDismiss: () -> Unit
+    onDownload: () -> Unit
 ) {
     val title = if (lang == DisplayLanguage.ID) {
-        "Pembaruan tersedia: v${update.latestVersionName}"
+        "Pembaruan kritis: v${update.latestVersionName}"
     } else {
-        "Update available: v${update.latestVersionName}"
+        "Critical update: v${update.latestVersionName}"
     }
     BottomActionBanner(
         title = title,
         subtitle = update.releaseNotes,
         actionLabel = if (lang == DisplayLanguage.ID) "Unduh" else "Update",
-        dismissLabel = if (lang == DisplayLanguage.ID) "Tutup" else "Dismiss",
-        onAction = onDownload,
-        onDismiss = onDismiss
+        onAction = onDownload
     )
 }
 
 /**
- * Non-blocking banner alerting the user when OS full-screen alert access is off
- * (for example after a sideloaded APK update on Android 14+), with one-tap recovery.
+ * High-intensity universal warning banner when alerts are enabled but one or more
+ * OS permissions/exemptions are missing. Non-dismissible; tapping Fix navigates
+ * straight to Settings.
  */
 @Composable
-private fun FullscreenIntentBanner(
+private fun ProtectionWarningBanner(
+    missingPermissions: List<MissingPermission>,
     lang: DisplayLanguage,
-    onEnable: () -> Unit,
-    onDismiss: () -> Unit
+    onFix: () -> Unit
+) {
+    val (title, subtitle) = protectionBannerCopy(missingPermissions, lang)
+    BottomActionBanner(
+        title = title,
+        subtitle = subtitle,
+        actionLabel = if (lang == DisplayLanguage.ID) "Perbaiki" else "Fix",
+        containerColor = MmiRedContainer,
+        borderColor = MmiRed.copy(alpha = 0.75f),
+        titleColor = TextPrimary,
+        subtitleColor = TextPrimary.copy(alpha = 0.85f),
+        iconRes = R.drawable.ic_alert_triangle,
+        iconTint = MmiRed,
+        actionColor = TextPrimary,
+        onAction = onFix
+    )
+}
+
+/**
+ * Amber reminder banner shown when the user deliberately disabled Earthquake Alerts
+ * in Settings, with one-tap re-enablement.
+ */
+@Composable
+private fun AlertsDisabledBanner(
+    lang: DisplayLanguage,
+    onTurnOn: () -> Unit
 ) {
     val title = if (lang == DisplayLanguage.ID) {
-        "Peringatan layar penuh nonaktif"
+        "Peringatan gempa dimatikan"
     } else {
-        "Full-screen alerts disabled"
+        "Earthquake alerts disabled"
     }
     val subtitle = if (lang == DisplayLanguage.ID) {
-        "Izinkan agar alarm tampil di layar kunci"
+        "Alarm tidak akan berbunyi di perangkat ini"
     } else {
-        "Allow access so alarms wake your lock screen"
+        "Warnings will not sound on this device"
     }
     BottomActionBanner(
         title = title,
         subtitle = subtitle,
-        actionLabel = if (lang == DisplayLanguage.ID) "Aktifkan" else "Enable",
-        dismissLabel = if (lang == DisplayLanguage.ID) "Tutup" else "Dismiss",
-        onAction = onEnable,
-        onDismiss = onDismiss
+        actionLabel = if (lang == DisplayLanguage.ID) "Nyalakan" else "Turn On",
+        containerColor = ConnectingBadgeFill,
+        borderColor = MmiOrange.copy(alpha = 0.65f),
+        titleColor = MmiOrange,
+        subtitleColor = TextSecondary,
+        iconRes = R.drawable.ic_alert_triangle,
+        iconTint = MmiOrange,
+        actionColor = TextPrimary,
+        onAction = onTurnOn
     )
+}
+
+internal fun protectionBannerCopy(
+    missingPermissions: List<MissingPermission>,
+    lang: DisplayLanguage
+): Pair<String, String> {
+    val primary = missingPermissions.firstOrNull()
+    val lead = when (primary) {
+        MissingPermission.NOTIFICATIONS ->
+            if (lang == DisplayLanguage.ID) "Izin notifikasi diblokir" else "Notifications blocked"
+        MissingPermission.FULLSCREEN_INTENTS ->
+            if (lang == DisplayLanguage.ID) "Peringatan layar penuh mati" else "Full-screen alerts off"
+        MissingPermission.BATTERY_OPTIMIZATION ->
+            if (lang == DisplayLanguage.ID) "Optimasi baterai masih aktif" else "Battery optimisation active"
+        MissingPermission.LOCATION ->
+            if (lang == DisplayLanguage.ID) "Izin lokasi nonaktif" else "Location permission off"
+        null ->
+            if (lang == DisplayLanguage.ID) "Izin perlindungan belum lengkap" else "Protection permissions incomplete"
+    }
+    val extraCount = (missingPermissions.size - 1).coerceAtLeast(0)
+    val title = if (extraCount > 0) {
+        if (lang == DisplayLanguage.ID) "$lead (+$extraCount lainnya)" else "$lead (+$extraCount more)"
+    } else {
+        lead
+    }
+    val subtitle = if (lang == DisplayLanguage.ID) {
+        "Perbaiki di Pengaturan agar peringatan gempa masuk"
+    } else {
+        "Fix in Settings so earthquake warnings work reliably"
+    }
+    return title to subtitle
 }
 
 @Composable
@@ -506,9 +582,16 @@ private fun BottomActionBanner(
     title: String,
     subtitle: String?,
     actionLabel: String,
-    dismissLabel: String,
     onAction: () -> Unit,
-    onDismiss: () -> Unit
+    containerColor: Color = CardSurface,
+    borderColor: Color = CardBorder,
+    titleColor: Color = MmiOrange,
+    subtitleColor: Color = TextSecondary,
+    @DrawableRes iconRes: Int? = null,
+    iconTint: Color = titleColor,
+    actionColor: Color = TextPrimary,
+    dismissLabel: String? = null,
+    onDismiss: (() -> Unit)? = null
 ) {
     val shape = RoundedCornerShape(Dimens.SettingCardRadius)
     Row(
@@ -520,8 +603,8 @@ private fun BottomActionBanner(
                 bottom = Dimens.SettingCardTitleGap
             )
             .clip(shape)
-            .background(CardSurface, shape)
-            .border(Dimens.BorderThin, CardBorder, shape)
+            .background(containerColor, shape)
+            .border(Dimens.BorderThin, borderColor, shape)
             .padding(
                 start = Dimens.SettingCardPaddingHorizontal,
                 end = Dimens.SettingCardTitleGap,
@@ -529,13 +612,21 @@ private fun BottomActionBanner(
                 bottom = Dimens.SettingCardTitleGap
             ),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.spacedBy(Dimens.SettingCardTitleGap)
     ) {
+        iconRes?.let { res ->
+            Image(
+                painter = painterResource(id = res),
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(iconTint),
+                modifier = Modifier.size(Dimens.NavIconSize)
+            )
+        }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
                 style = CardTitle,
-                color = MmiOrange,
+                color = titleColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -543,18 +634,20 @@ private fun BottomActionBanner(
                 Text(
                     text = text,
                     style = CardSubtitle,
-                    color = TextSecondary,
+                    color = subtitleColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onDismiss) {
-                Text(text = dismissLabel, style = ChipLabel, color = TextSecondary)
+            if (onDismiss != null && dismissLabel != null) {
+                TextButton(onClick = onDismiss) {
+                    Text(text = dismissLabel, style = ChipLabel, color = TextSecondary)
+                }
             }
             TextButton(onClick = onAction) {
-                Text(text = actionLabel, style = ChipLabel, color = TextPrimary)
+                Text(text = actionLabel, style = ChipLabel, color = actionColor)
             }
         }
     }

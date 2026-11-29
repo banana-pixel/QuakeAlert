@@ -5,6 +5,32 @@
 package id.web.quakealert.domain
 
 /**
+ * Critical OS permissions / exemptions required for reliable earthquake alert delivery
+ * and aiming, ordered from highest impact to lowest.
+ */
+enum class MissingPermission {
+    NOTIFICATIONS,
+    FULLSCREEN_INTENTS,
+    BATTERY_OPTIMIZATION,
+    LOCATION
+}
+
+/**
+ * Computes the ordered list of currently missing OS permissions / exemptions.
+ */
+fun computeMissingPermissions(
+    notificationsPermitted: Boolean,
+    fullscreenIntentGranted: Boolean,
+    batteryUnrestricted: Boolean,
+    locationPermitted: Boolean,
+): List<MissingPermission> = buildList {
+    if (!notificationsPermitted) add(MissingPermission.NOTIFICATIONS)
+    if (!fullscreenIntentGranted) add(MissingPermission.FULLSCREEN_INTENTS)
+    if (!batteryUnrestricted) add(MissingPermission.BATTERY_OPTIMIZATION)
+    if (!locationPermitted) add(MissingPermission.LOCATION)
+}
+
+/**
  * What the app can honestly claim about alert delivery right now, reduced from the
  * flags the user can change and the grants the OS controls.
  *
@@ -31,6 +57,7 @@ package id.web.quakealert.domain
  * @param fullscreenIntentGranted whether the OS allows full-screen lock-screen alerts
  *   (`USE_FULL_SCREEN_INTENT`, API 34+ special app access). False degrades locked delivery
  *   to heads-up notifications without auto-opening `WarningActivity`.
+ * @param locationPermitted whether `ACCESS_FINE_LOCATION` or `ACCESS_COARSE_LOCATION` is granted.
  */
 data class ProtectionStatus(
     val alertsEnabled: Boolean,
@@ -40,19 +67,27 @@ data class ProtectionStatus(
     val lastSyncLabel: String?,
     val lastAlertLabel: String? = null,
     val radiusLabel: String = "",
-    val fullscreenIntentGranted: Boolean = true
+    val fullscreenIntentGranted: Boolean = true,
+    val locationPermitted: Boolean = true
 ) {
 
     /** Whether an alert would reach the screen at all: the user's switch and the grant. */
     val deliverable: Boolean get() = alertsEnabled && notificationsPermitted
 
+    fun missingPermissions(): List<MissingPermission> = computeMissingPermissions(
+        notificationsPermitted = notificationsPermitted,
+        fullscreenIntentGranted = fullscreenIntentGranted,
+        batteryUnrestricted = batteryUnrestricted,
+        locationPermitted = locationPermitted
+    )
+
     /**
      * The single line shown collapsed in the shade, worst problem first.
      *
      * Ordered by what it costs the user: a revoked grant silences everything, their
-     * own switch is the next most total, then an absent position (alerts arrive but
-     * cannot be aimed), then a delivery that may merely be late or cannot wake the
-     * lock screen in full screen.
+     * own switch is the next most total, then missing location access or an absent
+     * position (alerts arrive but cannot be aimed), then a delivery that may merely be
+     * late or cannot wake the lock screen in full screen.
      */
     fun headline(lang: DisplayLanguage = DisplayLanguage.EN): String =
         if (lang == DisplayLanguage.ID) headlineId() else headlineEn()
@@ -61,6 +96,7 @@ data class ProtectionStatus(
     private fun headlineId(): String = when {
         !notificationsPermitted -> "Peringatan diblokir oleh pengaturan sistem"
         !alertsEnabled -> "Peringatan gempa nonaktif"
+        !locationPermitted -> "Memantau, tetapi izin lokasi mati"
         lastSyncLabel == null -> "Memantau, tetapi lokasi Anda belum diatur"
         !batteryUnrestricted -> "Memantau, tetapi peringatan bisa terlambat"
         !fullscreenIntentGranted -> "Memantau, peringatan layar penuh nonaktif"
@@ -70,6 +106,7 @@ data class ProtectionStatus(
     private fun headlineEn(): String = when {
         !notificationsPermitted -> "Alerts blocked by system settings"
         !alertsEnabled -> "Earthquake protection disabled"
+        !locationPermitted -> "Watching, but location permission is off"
         lastSyncLabel == null -> "Watching, but your location is not set"
         !batteryUnrestricted -> "Watching, but alerts may arrive late"
         !fullscreenIntentGranted -> "Watching, full-screen alerts off"
@@ -98,6 +135,9 @@ data class ProtectionStatus(
             add("Notifikasi diblokir di pengaturan sistem, sehingga peringatan tidak bisa masuk.")
         }
         if (!alertsEnabled) add("Peringatan gempa dimatikan. Nyalakan lagi di Pengaturan.")
+        if (!locationPermitted) {
+            add("Izin lokasi mati, sehingga posisi tidak bisa diperbarui otomatis.")
+        }
         if (lastSyncLabel == null) {
             add(
                 if (autoSyncEnabled) {
@@ -115,7 +155,7 @@ data class ProtectionStatus(
         if (!fullscreenIntentGranted) {
             add("Izin layar penuh mati, sehingga peringatan tidak bisa muncul di layar kunci.")
         }
-        if (deliverable && lastSyncLabel != null && batteryUnrestricted && fullscreenIntentGranted) {
+        if (deliverable && lastSyncLabel != null && batteryUnrestricted && fullscreenIntentGranted && locationPermitted) {
             add("Memantau radius $radiusLabel dari lokasi Anda.")
         }
         add(lastAlertLabel?.let { "Peringatan terakhir: $it" } ?: "Belum ada peringatan sejak Anda memasang QuakeAlert.")
@@ -126,7 +166,10 @@ data class ProtectionStatus(
                 add("Notifications are blocked in system settings, so alerts cannot arrive.")
             }
             if (!alertsEnabled) add("Earthquake warnings are turned off. Re-enable them in Settings.")
-            if (lastSyncLabel == null) {
+            if (!locationPermitted) {
+                add("Location permission is off, so your position cannot update automatically.")
+            }
+        if (lastSyncLabel == null) {
                 add(
                     if (autoSyncEnabled) {
                         "Your location has not synced yet, so alerts cannot be aimed."
@@ -145,7 +188,7 @@ data class ProtectionStatus(
             }
             // All clear: one calm row instead of the absence of rows, which would leave
             // the expanded notification looking empty rather than looking fine.
-            if (deliverable && lastSyncLabel != null && batteryUnrestricted && fullscreenIntentGranted) {
+            if (deliverable && lastSyncLabel != null && batteryUnrestricted && fullscreenIntentGranted && locationPermitted) {
                 add("Watching within $radiusLabel of you.")
             }
             add(lastAlertLabel?.let { "Last alert: $it" } ?: "No alerts since you installed QuakeAlert.")
