@@ -112,7 +112,7 @@ services:
       # konfigurasi yang sebenarnya, bukan default kode yang tak terlihat.
       # CORRELATION_WINDOW_MS menang atas nama lama CONSENSUS_WINDOW_MS
       # (fallback satu-rilis di config.go); mengisinya eksplisit = tanpa warning.
-      EVENT_TRACKER_ENABLED: ${EVENT_TRACKER_ENABLED:-false}
+      EVENT_TRACKER_ENABLED: ${EVENT_TRACKER_ENABLED:-true}
       CORRELATION_WINDOW_MS: ${CORRELATION_WINDOW_MS:-20000}
       ATTACH_RADIUS_KM: ${ATTACH_RADIUS_KM:-50}
       INDEPENDENCE_CELL_KM: ${INDEPENDENCE_CELL_KM:-5}
