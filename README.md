@@ -1,4 +1,14 @@
-# QuakeAlert26
+<div align="center">
+  <img src="docs/brand/exports/play-listing-512.png" alt="QuakeAlert logo" width="120" />
+  <h1>QuakeAlert26</h1>
+  <p>Open-source, crowdsourced earthquake early-warning prototype (ESP32 + Go + Android)</p>
+  <p>
+    <a href="https://github.com/banana-pixel/QuakeAlert/actions/workflows/ci.yml"><img src="https://github.com/banana-pixel/QuakeAlert/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+    <a href="https://github.com/banana-pixel/QuakeAlert/actions/workflows/codeql.yml"><img src="https://github.com/banana-pixel/QuakeAlert/actions/workflows/codeql.yml/badge.svg" alt="CodeQL" /></a>
+    <a href="https://github.com/banana-pixel/QuakeAlert/releases"><img src="https://img.shields.io/github/v/release/banana-pixel/QuakeAlert?include_prereleases&label=release" alt="Releases" /></a>
+    <a href="LICENSING.md"><img src="https://img.shields.io/badge/license-GPLv3%20%2F%20AGPLv3-blue" alt="Licensing" /></a>
+  </p>
+</div>
 
 QuakeAlert26 is an open-source earthquake early-warning prototype: ESP32-based seismic sensors publish shaking observations over MQTT, a Go server verifies and tracks events, and an Android app delivers warnings to users.
 
