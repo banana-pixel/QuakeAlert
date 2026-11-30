@@ -171,12 +171,15 @@ satu jalur auth, dan satu logika reconnect:
 Chat adalah konten buatan pengguna pertama di aplikasi ini, artinya juga permukaan
 penyalahgunaan pertama:
 
-* **Moderasi & pelaporan belum ada.** Tidak ada block, report, mute, atau hapus oleh
-  admin. Kolom `is_admin` ada tapi belum dipakai.
+* **Moderasi & pelaporan:** endpoint operator untuk hapus pesan dan mute user
+  sudah tersedia (`server/internal/api/admin_chat.go`), sedangkan fitur
+  block/report oleh pengguna dan UI `is_admin` belum dibangun.
 * **Tidak ada verifikasi identitas.** Pseudonym anonim bisa di-reroll; "Rescue Team"
   di mock bukan identitas terverifikasi dan tidak boleh dibuat seolah begitu.
-* **Tidak ada moderasi konten otomatis** untuk misinformasi saat gempa — risiko nyata
-  pada kanal darurat.
+* **Filter konten otomatis:** filter lokal (daftar kata terlarang, larangan
+  tautan, dan spam karakter berulang) selalu aktif, serta moderasi AI OpenAI
+  opsional (`docs/DECISIONS.md` `D-047`) aktif bila `OPENAI_MODERATION_API_KEY`
+  diisi; belum ada verifikasi misinformasi gempa otomatis.
 
 Konsekuensi: chat dirilis sebagai kanal komunitas, **bukan** kanal instruksi resmi.
 Peringatan resmi tetap datang lewat alert (WS + FCM), yang tidak bisa ditulis pengguna.

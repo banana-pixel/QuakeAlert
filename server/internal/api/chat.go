@@ -20,9 +20,10 @@ import (
 const (
 	maxChatBodyLen = store.MaxChatBodyLen
 
-	// chatSendWindow adalah jeda minimum antar pesan per user. Chat adalah
-	// permukaan user-generated pertama aplikasi ini, dan tanpa moderasi
-	// (docs/CHAT_DESIGN.md §7) laju kirim adalah satu-satunya rem yang ada.
+	// chatSendWindow adalah jeda minimum antar pesan per user. Chat menegakkan
+	// rate limit plus filter konten lokal (daftar kata terlarang, larangan
+	// tautan, spam karakter), dan moderasi AI OpenAI opsional (docs/DECISIONS.md
+	// D-047) bila OPENAI_MODERATION_API_KEY diisi.
 	chatSendWindow = 2 * time.Second
 )
 
