@@ -4,6 +4,7 @@
 package dispatch
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -11,6 +12,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -414,5 +416,101 @@ func TestDispatcherFCMTopicWhenStoreHasNoTokenLookup(t *testing.T) {
 	_, topics := fcm.targets()
 	if len(topics) != 1 || topics[0] != GeoTopic {
 		t.Fatalf("topic terkirim = %v, ingin [%s]", topics, GeoTopic)
+	}
+}
+
+type fakeAllTokenSaver struct {
+	fakeSaver
+	withinTokens []string
+	withinErr    error
+	regionTokens []string
+	regionErr    error
+}
+
+func (f *fakeAllTokenSaver) FCMTokensWithin(_ context.Context, _, _ float64, _ int) ([]string, error) {
+	if f.withinErr != nil {
+		return nil, f.withinErr
+	}
+	return f.withinTokens, nil
+}
+
+func (f *fakeAllTokenSaver) FCMTokensInRegion(_ context.Context, _ string) ([]string, error) {
+	if f.regionErr != nil {
+		return nil, f.regionErr
+	}
+	return f.regionTokens, nil
+}
+
+func TestTokenLookupHelpers(t *testing.T) {
+	ctx := context.Background()
+	alertMsg := &AlertMessage{EventID: "evt-1", CentroidLat: -6.9, CentroidLon: 107.6}
+
+	methods := []struct {
+		name   string
+		errMsg string
+		call   func(d *Dispatcher) []string
+	}{
+		{
+			name:   "nearbyTokens",
+			errMsg: "gagal cari token FCM terdekat",
+			call:   func(d *Dispatcher) []string { return d.nearbyTokens(ctx, alertMsg) },
+		},
+		{
+			name:   "trustedLocalTokens",
+			errMsg: "gagal cari token FCM lokal",
+			call:   func(d *Dispatcher) []string { return d.trustedLocalTokens(ctx, alertMsg) },
+		},
+		{
+			name:   "regionTokens",
+			errMsg: "gagal cari token FCM per wilayah",
+			call:   func(d *Dispatcher) []string { return d.regionTokens(ctx, "ID-jawa-barat") },
+		},
+	}
+
+	for _, m := range methods {
+		t.Run(m.name+"/unsupported_store", func(t *testing.T) {
+			var buf bytes.Buffer
+			log := slog.New(slog.NewTextHandler(&buf, nil))
+			d := NewDispatcher(&fakeSaver{}, testHub(), &fakeFCM{}, 0, log)
+			if got := m.call(d); got != nil {
+				t.Fatalf("got %v, want nil", got)
+			}
+			if buf.Len() != 0 {
+				t.Fatalf("expected 0 logs, got %q", buf.String())
+			}
+		})
+
+		t.Run(m.name+"/query_error", func(t *testing.T) {
+			var buf bytes.Buffer
+			log := slog.New(slog.NewTextHandler(&buf, nil))
+			saver := &fakeAllTokenSaver{
+				withinErr: errors.New("db down"),
+				regionErr: errors.New("db down"),
+			}
+			d := NewDispatcher(saver, testHub(), &fakeFCM{}, 0, log)
+			if got := m.call(d); got != nil {
+				t.Fatalf("got %v, want nil", got)
+			}
+			if !strings.Contains(buf.String(), m.errMsg) {
+				t.Fatalf("expected error log %q, got %q", m.errMsg, buf.String())
+			}
+		})
+
+		t.Run(m.name+"/success", func(t *testing.T) {
+			var buf bytes.Buffer
+			log := slog.New(slog.NewTextHandler(&buf, nil))
+			saver := &fakeAllTokenSaver{
+				withinTokens: []string{"tok-1", "tok-2"},
+				regionTokens: []string{"tok-1", "tok-2"},
+			}
+			d := NewDispatcher(saver, testHub(), &fakeFCM{}, 0, log)
+			got := m.call(d)
+			if len(got) != 2 || got[0] != "tok-1" || got[1] != "tok-2" {
+				t.Fatalf("got %v, want [tok-1 tok-2]", got)
+			}
+			if buf.Len() != 0 {
+				t.Fatalf("expected 0 logs, got %q", buf.String())
+			}
+		})
 	}
 }

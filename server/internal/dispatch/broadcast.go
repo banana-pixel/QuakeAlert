@@ -98,12 +98,9 @@ func (d *Dispatcher) regionTokens(ctx context.Context, regionCode string) []stri
 	if !ok {
 		return nil
 	}
-	tokens, err := finder.FCMTokensInRegion(ctx, regionCode)
-	if err != nil {
-		d.log.Error("gagal cari token FCM per wilayah", "err", err, "region", regionCode)
-		return nil
-	}
-	return tokens
+	return d.lookupTokens(func() ([]string, error) {
+		return finder.FCMTokensInRegion(ctx, regionCode)
+	}, "gagal cari token FCM per wilayah", "region", regionCode)
 }
 
 // sendBroadcastToTokens mengirim satu message per token dengan paralelisme yang

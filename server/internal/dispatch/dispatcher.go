@@ -477,6 +477,23 @@ func emissionStatus(msg *AlertMessage) string {
 	}
 }
 
+// lookupTokens menjalankan query token FCM dan mencatat error bila gagal.
+func (d *Dispatcher) lookupTokens(
+	lookup func() ([]string, error),
+	logMsg string,
+	logAttrs ...any,
+) []string {
+	tokens, err := lookup()
+	if err != nil {
+		attrs := make([]any, 0, len(logAttrs)+2)
+		attrs = append(attrs, "err", err)
+		attrs = append(attrs, logAttrs...)
+		d.log.Error(logMsg, attrs...)
+		return nil
+	}
+	return tokens
+}
+
 // nearbyTokens mengembalikan token dalam AlertRadiusKm dari centroid, atau
 // nil bila store tidak mendukung pencarian itu / query gagal. Kegagalan di sini
 // bukan kegagalan dispatch: pemanggil tetap melanjutkan ke topic broadcast.
@@ -485,12 +502,9 @@ func (d *Dispatcher) nearbyTokens(ctx context.Context, msg *AlertMessage) []stri
 	if !ok {
 		return nil
 	}
-	tokens, err := finder.FCMTokensWithin(ctx, msg.CentroidLat, msg.CentroidLon, AlertRadiusKm)
-	if err != nil {
-		d.log.Error("gagal cari token FCM terdekat", "err", err, "event_id", msg.EventID)
-		return nil
-	}
-	return tokens
+	return d.lookupTokens(func() ([]string, error) {
+		return finder.FCMTokensWithin(ctx, msg.CentroidLat, msg.CentroidLon, AlertRadiusKm)
+	}, "gagal cari token FCM terdekat", "event_id", msg.EventID)
 }
 
 // sendToTokens mengirim satu message per token dengan paralelisme terbatas dan

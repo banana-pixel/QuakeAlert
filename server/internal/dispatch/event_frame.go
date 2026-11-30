@@ -204,10 +204,7 @@ func (d *Dispatcher) trustedLocalTokens(ctx context.Context, msg *AlertMessage) 
 	if !ok {
 		return nil
 	}
-	tokens, err := finder.FCMTokensWithin(ctx, msg.CentroidLat, msg.CentroidLon, TrustedLocalRadiusKm)
-	if err != nil {
-		d.log.Error("gagal cari token FCM lokal", "err", err, "event_id", msg.EventID)
-		return nil
-	}
-	return tokens
+	return d.lookupTokens(func() ([]string, error) {
+		return finder.FCMTokensWithin(ctx, msg.CentroidLat, msg.CentroidLon, TrustedLocalRadiusKm)
+	}, "gagal cari token FCM lokal", "event_id", msg.EventID)
 }
