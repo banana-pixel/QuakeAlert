@@ -320,6 +320,10 @@ func (s *Server) HandleCreateChatMessage(w http.ResponseWriter, r *http.Request)
 		writeError(w, http.StatusTooManyRequests, "RATE_LIMITED", "pesan yang sama baru saja dikirim")
 		return
 	}
+	if isFlaggedByOpenAIModeration(r.Context(), s.log, body) {
+		writeError(w, http.StatusBadRequest, "INVALID_ARGUMENT", "message ditolak oleh sistem moderasi")
+		return
+	}
 
 	saved, err := s.repo.InsertChatMessage(
 		r.Context(), channelID, userID,
