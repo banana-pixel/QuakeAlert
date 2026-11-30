@@ -284,9 +284,9 @@ fun MainScreen(
                     AnimatedContent(
                         targetState = selected,
                         transitionSpec = {
-                            (fadeIn(tween(200, easing = LinearOutSlowInEasing)) +
-                                scaleIn(initialScale = 0.98f, animationSpec = tween(200)))
-                                .togetherWith(fadeOut(tween(150, easing = FastOutLinearInEasing)))
+                            (fadeIn(tween(260, easing = LinearOutSlowInEasing)) +
+                                scaleIn(initialScale = 0.985f, animationSpec = tween(260, easing = LinearOutSlowInEasing)))
+                                .togetherWith(fadeOut(tween(180, easing = FastOutLinearInEasing)))
                         },
                         label = "MainDestinationTransition",
                         modifier = Modifier

@@ -104,7 +104,9 @@ fun UpdatesModal(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(AboutModalGradient, shape)
+            .then(
+                if (uiState.isEmpty) Modifier else Modifier.background(AboutModalGradient, shape)
+            )
             .border(Dimens.BorderThin, CardBorder, shape)
             .padding(Dimens.ModalPadding),
         verticalArrangement = Arrangement.spacedBy(Dimens.UpdatesModalSectionGap)
@@ -138,7 +140,10 @@ fun UpdatesModal(
                 verticalArrangement = Arrangement.spacedBy(Dimens.UpdatesModalItemGap)
             ) {
                 items(items = uiState.updates, key = { it.id }) { item ->
-                    OperatorUpdateCard(item = item)
+                    OperatorUpdateCard(
+                        item = item,
+                        modifier = Modifier.animateItem()
+                    )
                 }
             }
         }

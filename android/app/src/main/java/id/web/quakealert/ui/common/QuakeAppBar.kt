@@ -260,7 +260,7 @@ internal fun ServerHealth.label(lang: DisplayLanguage): String {
     }
     return when (this) {
         ServerHealth.CHECKING -> "Checking…"
-        ServerHealth.HEALTHY -> "Healthy"
+        ServerHealth.HEALTHY -> "Online"
         ServerHealth.LIMITED -> "Limited"
         ServerHealth.OFFLINE -> "Offline"
     }

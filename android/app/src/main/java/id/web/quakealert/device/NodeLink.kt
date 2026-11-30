@@ -277,11 +277,13 @@ internal fun parseScanResponse(body: String?): List<String> {
  * Success yields the echoed station id (may be absent on older firmware);
  * non-success or a non-2xx fails with the portal's own message when it has one.
  */
+private val nodePortalJson = Json { ignoreUnknownKeys = true }
+
 internal fun parseConfigOutcome(body: String?, httpCode: Int): Result<String?> {
     if (httpCode !in 200..299) {
         val message = body?.let {
             try {
-                Json { ignoreUnknownKeys = true }.decodeFromString<NodePortalConfigResponseDto>(it).message
+                nodePortalJson.decodeFromString<NodePortalConfigResponseDto>(it).message
             } catch (_: Exception) {
                 null
             }
@@ -289,7 +291,7 @@ internal fun parseConfigOutcome(body: String?, httpCode: Int): Result<String?> {
         return Result.failure(PortalRejectedException(message ?: "HTTP $httpCode"))
     }
     return try {
-        val dto = Json { ignoreUnknownKeys = true }
+        val dto = nodePortalJson
             .decodeFromString<NodePortalConfigResponseDto>(requireNotNull(body))
         if (dto.status.equals("success", ignoreCase = true)) {
             Result.success(dto.stationId)

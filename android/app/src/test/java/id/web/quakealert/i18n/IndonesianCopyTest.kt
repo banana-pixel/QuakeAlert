@@ -334,7 +334,7 @@ class IndonesianCopyTest {
         assertEquals("Terbatas", ServerHealth.LIMITED.label(ID))
         assertEquals("Memeriksa…", ServerHealth.CHECKING.label(ID))
         assertEquals("Offline", ServerHealth.OFFLINE.label(ID))
-        assertEquals("Healthy", ServerHealth.HEALTHY.label(EN))
+        assertEquals("Online", ServerHealth.HEALTHY.label(EN))
     }
 
     @Test

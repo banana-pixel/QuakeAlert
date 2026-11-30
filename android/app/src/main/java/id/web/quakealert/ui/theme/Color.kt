@@ -22,7 +22,7 @@ val AccentBlueTranslucent = Color(0x8000557D) // 50% alpha
 
 // Neutrals / text
 val TextPrimary = Color(0xFFFFFFFF)
-val TextSecondary = Color(0x85FFFFFF) // white 52% (0.52 * 255 ≈ 0x85)
+val TextSecondary = Color(0xA6FFFFFF) // white 65% for outdoor readability
 
 // Surfaces & borders
 val SurfaceDark = Color(0xFF00182A)
