@@ -17,7 +17,7 @@ data class AppUpdateInfo(
     val latestVersionName: String,
     val isRequired: Boolean,
     val downloadUrl: String,
-    val releaseNotes: String?
+    val releaseNotes: String?,
 ) {
     val isOptional: Boolean get() = !isRequired
 }
@@ -26,7 +26,10 @@ data class AppUpdateInfo(
  * Compares [dto] against [currentVersionCode], returning [AppUpdateInfo] only
  * when a valid newer release with a safe HTTPS download URL is available.
  */
-fun evaluateAppUpdate(dto: AppVersionDto, currentVersionCode: Int): AppUpdateInfo? {
+fun evaluateAppUpdate(
+    dto: AppVersionDto,
+    currentVersionCode: Int,
+): AppUpdateInfo? {
     if (!dto.configured) return null
     if (dto.latestVersionCode <= currentVersionCode) return null
 
@@ -39,7 +42,7 @@ fun evaluateAppUpdate(dto: AppVersionDto, currentVersionCode: Int): AppUpdateInf
         latestVersionName = versionName,
         isRequired = dto.minSupportedVersionCode > currentVersionCode,
         downloadUrl = url,
-        releaseNotes = dto.releaseNotes.trim().takeIf { it.isNotEmpty() }
+        releaseNotes = dto.releaseNotes.trim().takeIf { it.isNotEmpty() },
     )
 }
 

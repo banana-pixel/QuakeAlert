@@ -5,7 +5,9 @@
 package id.web.quakealert.device
 
 import android.content.Context
+import android.media.AudioAttributes
 import android.os.Build
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -27,22 +29,24 @@ import android.util.Log
  * or one whose motor the OS has parked, must not take the audible or visual halves
  * of the warning down with it. Not thread-safe: main thread only.
  */
-class AlertVibrator(context: Context) {
-
+class AlertVibrator(
+    context: Context,
+) {
     /**
      * Resolved once at construction. `VibratorManager` is the only supported route
      * from Android 12 (API 31); the deprecated system service is still the only one
      * below it, and this app's `minSdk` is 28.
      */
-    private val vibrator: Vibrator? = runCatching {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val manager = context.getSystemService(VibratorManager::class.java)
-            manager?.defaultVibrator
-        } else {
-            @Suppress("DEPRECATION")
-            context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-        }
-    }.getOrNull()
+    private val vibrator: Vibrator? =
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val manager = context.getSystemService(VibratorManager::class.java)
+                manager?.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            }
+        }.getOrNull()
 
     /** True while [start] has handed a repeating pattern to the motor. */
     var isActive: Boolean = false
@@ -57,9 +61,25 @@ class AlertVibrator(context: Context) {
         if (isActive) return
         val motor = vibrator?.takeIf { it.hasVibrator() } ?: return
         runCatching {
-            motor.vibrate(
-                VibrationEffect.createWaveform(PATTERN_MS, REPEAT_FROM_INDEX)
-            )
+            val effect = VibrationEffect.createWaveform(PATTERN_MS, REPEAT_FROM_INDEX)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val attrs =
+                    VibrationAttributes
+                        .Builder()
+                        .setUsage(VibrationAttributes.USAGE_ALARM)
+                        .build()
+                motor.vibrate(effect, attrs)
+            } else {
+                @Suppress("DEPRECATION")
+                val attrs =
+                    AudioAttributes
+                        .Builder()
+                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                @Suppress("DEPRECATION")
+                motor.vibrate(effect, attrs)
+            }
             isActive = true
         }.onFailure { Log.w(TAG, "could not start the alert vibration", it) }
     }

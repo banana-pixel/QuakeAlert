@@ -4,23 +4,26 @@
 
 package id.web.quakealert.ui.settings
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -33,10 +36,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import android.provider.Settings
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -48,22 +47,22 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import id.web.quakealert.data.UnitSystem
 import id.web.quakealert.ProjectLinks
+import id.web.quakealert.data.UnitSystem
+import id.web.quakealert.data.network.ServerHealth
 import id.web.quakealert.device.LOCATION_PERMISSIONS
 import id.web.quakealert.device.hasLocationPermission
 import id.web.quakealert.device.openFullscreenIntentSettings
 import id.web.quakealert.domain.SafetyPolicy
-import id.web.quakealert.data.network.ServerHealth
+import id.web.quakealert.ui.common.LocalQuakeToast
+import id.web.quakealert.ui.common.MapMarker
+import id.web.quakealert.ui.common.MapMarkerKind
 import id.web.quakealert.ui.common.QuakeAppBar
 import id.web.quakealert.ui.common.QuakeCard
-import id.web.quakealert.ui.common.LocalQuakeToast
 import id.web.quakealert.ui.common.QuakePill
 import id.web.quakealert.ui.common.QuakeSwitch
 import id.web.quakealert.ui.common.TestAlertSoundDialog
 import id.web.quakealert.ui.common.fadingEdges
-import id.web.quakealert.ui.common.MapMarker
-import id.web.quakealert.ui.common.MapMarkerKind
 import id.web.quakealert.ui.sensors.SensorMapCard
 import id.web.quakealert.ui.sensors.SensorMapOverview
 import id.web.quakealert.ui.theme.CardBorder
@@ -72,8 +71,8 @@ import id.web.quakealert.ui.theme.CardSurface
 import id.web.quakealert.ui.theme.CardTitle
 import id.web.quakealert.ui.theme.ChipLabel
 import id.web.quakealert.ui.theme.Dimens
-import id.web.quakealert.ui.theme.MmiRed
 import id.web.quakealert.ui.theme.MmiOrange
+import id.web.quakealert.ui.theme.MmiRed
 import id.web.quakealert.ui.theme.QuakeAlertTheme
 import id.web.quakealert.ui.theme.SectionHeaderPillFill
 import id.web.quakealert.ui.theme.TextPrimary
@@ -97,7 +96,7 @@ fun SettingsRoute(
     showTopBar: Boolean = true,
     modifier: Modifier = Modifier,
     scrollState: ScrollState = rememberScrollState(),
-    viewModel: SettingsViewModel = viewModel()
+    viewModel: SettingsViewModel = viewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -129,17 +128,23 @@ fun SettingsRoute(
     // needed", with nowhere in the app to grant it. A second decline is terminal
     // for the launcher, so the ViewModel's message then points at system Settings.
     val locationPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
+        ActivityResultContracts.RequestMultiplePermissions(),
     ) { grants ->
-        if (grants.values.any { it }) viewModel.onSyncLocationNow()
-        else viewModel.onLocationPermissionDenied()
+        if (grants.values.any { it }) {
+            viewModel.onSyncLocationNow()
+        } else {
+            viewModel.onLocationPermissionDenied()
+        }
     }
     // Remembered so a recomposition does not hand SettingsScreen a new lambda
     // identity on every frame, the same reason `copy` below is remembered.
     val syncLocation: () -> Unit = remember(context, locationPermissionLauncher) {
         {
-            if (context.hasLocationPermission()) viewModel.onSyncLocationNow()
-            else locationPermissionLauncher.launch(LOCATION_PERMISSIONS)
+            if (context.hasLocationPermission()) {
+                viewModel.onSyncLocationNow()
+            } else {
+                locationPermissionLauncher.launch(LOCATION_PERMISSIONS)
+            }
         }
     }
 
@@ -167,7 +172,7 @@ fun SettingsRoute(
     if (showTestAlertSound) {
         TestAlertSoundDialog(
             onDismissRequest = { showTestAlertSound = false },
-            lang = uiState.language.toDisplay()
+            lang = uiState.language.toDisplay(),
         )
     }
 
@@ -211,7 +216,7 @@ fun SettingsRoute(
         onReleasesClick = { openLink(ProjectLinks.RELEASES_URL) },
         showTopBar = showTopBar,
         scrollState = scrollState,
-        modifier = modifier
+        modifier = modifier,
     )
 }
 
@@ -227,8 +232,8 @@ private fun Context.openNotificationSettings() {
             .putExtra(Settings.EXTRA_APP_PACKAGE, packageName),
         Intent(
             Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-            Uri.fromParts("package", packageName, null)
-        )
+            Uri.fromParts("package", packageName, null),
+        ),
     )
     intents.firstNotNullOfOrNull { intent ->
         runCatching { startActivity(intent) }.getOrNull()
@@ -249,8 +254,8 @@ private fun Context.openBatteryOptimizationSettings() {
         Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
         Intent(
             Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-            Uri.fromParts("package", packageName, null)
-        )
+            Uri.fromParts("package", packageName, null),
+        ),
     )
     intents.firstNotNullOfOrNull { intent ->
         runCatching { startActivity(intent) }.getOrNull()
@@ -318,20 +323,20 @@ fun SettingsScreen(
     onReleasesClick: () -> Unit = {},
     showTopBar: Boolean = true,
     modifier: Modifier = Modifier,
-    scrollState: ScrollState = rememberScrollState()
+    scrollState: ScrollState = rememberScrollState(),
 ) {
     val strings = remember(uiState.language) { settingsStrings(uiState.language.toDisplay()) }
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = Dimens.ScreenHorizontalPadding)
+            .padding(horizontal = Dimens.ScreenHorizontalPadding),
     ) {
         if (showTopBar) {
             QuakeAppBar(
                 title = strings.appBar,
                 health = health,
                 onUpdatesClicked = onOpenUpdates,
-                lang = uiState.language.toDisplay()
+                lang = uiState.language.toDisplay(),
             )
         }
 
@@ -350,9 +355,9 @@ fun SettingsScreen(
                 // the scroll so it travels with the content, not the viewport.
                 .padding(
                     top = Dimens.SettingsHeaderGap,
-                    bottom = Dimens.SettingsListBottomPadding
+                    bottom = Dimens.SettingsListBottomPadding,
                 ),
-            verticalArrangement = Arrangement.spacedBy(Dimens.SettingsSectionSpacing)
+            verticalArrangement = Arrangement.spacedBy(Dimens.SettingsSectionSpacing),
         ) {
             // --- Location & Coverage --------------------------------------
             CenteredSectionBadge(title = strings.sectionLocation)
@@ -380,7 +385,7 @@ fun SettingsScreen(
                             sensorCount = 0,
                             geofenceFraction = uiState.geofenceFraction,
                             latitude = uiState.latitude,
-                            longitude = uiState.longitude
+                            longitude = uiState.longitude,
                         ),
                         unitSystem = uiState.unitSystem,
                         lang = uiState.language.toDisplay(),
@@ -393,9 +398,9 @@ fun SettingsScreen(
                         showGeofence = false,
                         showRangeBadge = false,
                         height = Dimens.MapCardInlineHeight,
-                        modifier = Modifier.padding(top = Dimens.SettingCardTitleGap)
+                        modifier = Modifier.padding(top = Dimens.SettingCardTitleGap),
                     )
-                }
+                },
             ) {
                 // One control in both states, never a swap: a differently sized
                 // indicator would change the trailing slot's width and shift the
@@ -404,14 +409,14 @@ fun SettingsScreen(
                     onClick = onSyncLocationNow,
                     isSyncing = uiState.isSyncing,
                     syncingLabel = strings.syncingLocation,
-                    idleLabel = strings.syncLocationNow
+                    idleLabel = strings.syncLocationNow,
                 )
             }
 
             QuakeCard(title = strings.autoSync) {
                 QuakeSwitch(
                     checked = uiState.autoSyncLocation,
-                    onCheckedChange = onAutoSyncToggled
+                    onCheckedChange = onAutoSyncToggled,
                 )
             }
 
@@ -426,11 +431,11 @@ fun SettingsScreen(
                     if (uiState.notificationsEnabled && !uiState.notificationPermissionGranted) {
                         QuakePill(text = strings.blockedPill)
                     }
-                }
+                },
             ) {
                 QuakeSwitch(
                     checked = uiState.notificationsEnabled,
-                    onCheckedChange = onNotificationsToggled
+                    onCheckedChange = onNotificationsToggled,
                 )
                 // Diagnostic only (D-017, U-012): warns when in-use (unlocked)
                 // presentation is degraded. Rendered text only — it never gates,
@@ -440,7 +445,7 @@ fun SettingsScreen(
                         text = warning,
                         style = ChipLabel,
                         color = MmiOrange,
-                        modifier = Modifier.padding(top = Dimens.SettingCardTitleGap)
+                        modifier = Modifier.padding(top = Dimens.SettingCardTitleGap),
                     )
                 }
             }
@@ -457,9 +462,9 @@ fun SettingsScreen(
                     Text(
                         text = strings.testNotificationDetail,
                         style = CardSubtitle,
-                        color = TextSecondary
+                        color = TextSecondary,
                     )
-                }
+                },
             )
 
             QuakeCard(
@@ -469,9 +474,9 @@ fun SettingsScreen(
                     Text(
                         text = strings.testSoundDetail,
                         style = CardSubtitle,
-                        color = TextSecondary
+                        color = TextSecondary,
                     )
-                }
+                },
             )
 
             // Off by default, and named for what it is: a place to look, not another
@@ -484,13 +489,13 @@ fun SettingsScreen(
                     Text(
                         text = strings.showStatusDetail,
                         style = CardSubtitle,
-                        color = TextSecondary
+                        color = TextSecondary,
                     )
-                }
+                },
             ) {
                 QuakeSwitch(
                     checked = uiState.statusNotification,
-                    onCheckedChange = onStatusNotificationToggled
+                    onCheckedChange = onStatusNotificationToggled,
                 )
             }
 
@@ -502,7 +507,7 @@ fun SettingsScreen(
                             strings.allSet
                         } else {
                             strings.readyCount(uiState.permissionsReadyCount, uiState.permissionsTotal)
-                        }
+                        },
                     )
                     PermissionsHubCardBody(
                         notificationGranted = uiState.notificationPermissionGranted,
@@ -520,9 +525,9 @@ fun SettingsScreen(
                         allowedLabel = strings.allowed,
                         unrestrictedLabel = strings.unrestricted,
                         tapToAllowLabel = strings.tapToAllow,
-                        modifier = Modifier.padding(top = Dimens.SettingCardTitleGap)
+                        modifier = Modifier.padding(top = Dimens.SettingCardTitleGap),
                     )
-                }
+                },
             )
 
             // --- Account & Privacy ----------------------------------------
@@ -535,26 +540,26 @@ fun SettingsScreen(
                         label = strings.pseudonym,
                         value = uiState.pseudonym,
                         onCopy = onCopyValue,
-                        notSignedInLabel = strings.notSignedIn
+                        notSignedInLabel = strings.notSignedIn,
                     )
                     IdentityRow(
                         label = strings.userId,
                         value = uiState.userId,
                         onCopy = onCopyValue,
-                        notSignedInLabel = strings.notSignedIn
+                        notSignedInLabel = strings.notSignedIn,
                     )
                     SettingsActionButton(
                         label = if (uiState.isRerolling) strings.rerolling else strings.reroll,
                         onClick = onRerollPseudonym,
-                        enabled = !uiState.isRerolling
+                        enabled = !uiState.isRerolling,
                     )
                     SettingsActionButton(
                         label = if (uiState.isResetting) strings.resetting else strings.resetProfile,
                         onClick = onResetProfileRequested,
                         enabled = !uiState.isResetting,
-                        destructive = true
+                        destructive = true,
                     )
-                }
+                },
             )
 
             // --- Appearance & Look ----------------------------------------
@@ -565,12 +570,12 @@ fun SettingsScreen(
             // control reads as deliberately unavailable rather than broken.
             QuakeCard(
                 title = strings.lightMode,
-                detail = { QuakePill(text = strings.comingSoon) }
+                detail = { QuakePill(text = strings.comingSoon) },
             ) {
                 QuakeSwitch(
                     checked = uiState.lightMode,
                     onCheckedChange = onLightModeToggled,
-                    enabled = false
+                    enabled = false,
                 )
             }
 
@@ -579,18 +584,18 @@ fun SettingsScreen(
                     options = UnitSystem.entries,
                     selected = uiState.unitSystem,
                     labelOf = { it.label(uiState.language.toDisplay()) },
-                    onSelect = onUnitSelected
+                    onSelect = onUnitSelected,
                 )
             }
 
             QuakeCard(
-                title = strings.language
+                title = strings.language,
             ) {
                 QuakeSegmentedControl(
                     options = AppLanguage.entries,
                     selected = uiState.language,
                     labelOf = { it.label },
-                    onSelect = onLanguageSelected
+                    onSelect = onLanguageSelected,
                 )
             }
 
@@ -611,9 +616,8 @@ fun SettingsScreen(
                 checkForUpdatesLabel = strings.checkForUpdates,
                 checkingForUpdatesLabel = strings.checkingForUpdates,
                 onCheckForUpdates = onCheckForUpdates,
-                onDownloadUpdate = onDownloadUpdate
+                onDownloadUpdate = onDownloadUpdate,
             )
-
         }
     }
 
@@ -626,7 +630,7 @@ fun SettingsScreen(
             onEmailClick = onEmailClick,
             onDonateClick = onDonateClick,
             lang = uiState.language.toDisplay(),
-            onReleasesClick = onReleasesClick
+            onReleasesClick = onReleasesClick,
         )
     }
 
@@ -634,7 +638,7 @@ fun SettingsScreen(
         ResetProfileDialog(
             strings = strings,
             onConfirm = onResetProfileConfirmed,
-            onDismiss = onResetProfileDismissed
+            onDismiss = onResetProfileDismissed,
         )
     }
 
@@ -642,7 +646,7 @@ fun SettingsScreen(
         NotificationsDisableDialog(
             strings = strings,
             onConfirm = onNotificationsDisableConfirmed,
-            onDismiss = onNotificationsDisableCancelled
+            onDismiss = onNotificationsDisableCancelled,
         )
     }
 }
@@ -658,7 +662,7 @@ fun SettingsScreen(
 private fun NotificationsDisableDialog(
     strings: SettingsStrings,
     onConfirm: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -668,7 +672,7 @@ private fun NotificationsDisableDialog(
             Text(
                 text = strings.disableBody,
                 style = CardSubtitle,
-                color = TextSecondary
+                color = TextSecondary,
             )
         },
         confirmButton = {
@@ -680,7 +684,7 @@ private fun NotificationsDisableDialog(
             TextButton(onClick = onDismiss) {
                 Text(text = strings.cancel, style = ChipLabel, color = TextPrimary)
             }
-        }
+        },
     )
 }
 
@@ -696,7 +700,7 @@ private fun NotificationsDisableDialog(
 private fun ResetProfileDialog(
     strings: SettingsStrings,
     onConfirm: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -706,7 +710,7 @@ private fun ResetProfileDialog(
             Text(
                 text = strings.resetBody,
                 style = CardSubtitle,
-                color = TextSecondary
+                color = TextSecondary,
             )
         },
         confirmButton = {
@@ -718,7 +722,7 @@ private fun ResetProfileDialog(
             TextButton(onClick = onDismiss) {
                 Text(text = strings.cancel, style = ChipLabel, color = TextPrimary)
             }
-        }
+        },
     )
 }
 
@@ -730,7 +734,7 @@ private fun ResetProfileDialog(
 @Composable
 private fun CenteredSectionBadge(
     title: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(Dimens.RadiusStadium)
     Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -742,33 +746,30 @@ private fun CenteredSectionBadge(
                 .background(SectionHeaderPillFill, shape)
                 .border(Dimens.BorderThin, CardBorder, shape)
                 .padding(horizontal = Dimens.SectionHeaderPillPaddingHorizontal),
-            contentAlignment = Alignment.Center
+            contentAlignment = Alignment.Center,
         ) {
             Text(text = title, style = CardTitle)
         }
     }
 }
 
-
 /**
  * The device dot for the "Sync Location Now" map, or nothing when no position has
  * ever synced — in which case the card has no camera either and the basemap does not
  * render at all.
  */
-private fun userMarker(latitude: Double?, longitude: Double?): List<MapMarker> =
-    if (latitude != null && longitude != null) {
-        listOf(
-            MapMarker(
-                id = "settings-user-position",
-                latitude = latitude,
-                longitude = longitude,
-                kind = MapMarkerKind.USER
-            )
-        )
-    } else {
-        emptyList()
-    }
-
+private fun userMarker(latitude: Double?, longitude: Double?): List<MapMarker> = if (latitude != null && longitude != null) {
+    listOf(
+        MapMarker(
+            id = "settings-user-position",
+            latitude = latitude,
+            longitude = longitude,
+            kind = MapMarkerKind.USER,
+        ),
+    )
+} else {
+    emptyList()
+}
 
 @Preview(showBackground = true, backgroundColor = 0xFF000000)
 @Composable
@@ -779,7 +780,7 @@ private fun SettingsScreenPreview() {
                 locationLabel = "Bandung, West Java, ID",
                 lastSyncLabel = "2 minutes ago",
                 pseudonym = "Quakezen-7B9A",
-                userId = "1f0c3a52-9e1d-4a77-8f2b-6d0a1c4e5b90"
+                userId = "1f0c3a52-9e1d-4a77-8f2b-6d0a1c4e5b90",
             ),
             onAutoSyncToggled = {},
             onSyncLocationNow = {},
@@ -806,7 +807,7 @@ private fun SettingsScreenPreview() {
             onAboutDismissed = {},
             onGithubClick = {},
             onEmailClick = {},
-            onDonateClick = {}
+            onDonateClick = {},
         )
     }
 }

@@ -15,15 +15,12 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-
 import androidx.compose.foundation.border
-
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,9 +34,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -54,13 +52,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
-
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -69,8 +65,6 @@ import id.web.quakealert.domain.AppUpdateInfo
 import id.web.quakealert.domain.DisplayLanguage
 import id.web.quakealert.domain.MissingPermission
 import id.web.quakealert.ui.app.ServerHealthViewModel
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.CompositionLocalProvider
 import id.web.quakealert.ui.chat.ChatRoute
 import id.web.quakealert.ui.common.LocalQuakeToast
 import id.web.quakealert.ui.common.QuakeAppBar
@@ -79,9 +73,6 @@ import id.web.quakealert.ui.common.rememberQuakeToastState
 import id.web.quakealert.ui.history.HistoryRoute
 import id.web.quakealert.ui.sensors.SensorsRoute
 import id.web.quakealert.ui.settings.SettingsRoute
-import id.web.quakealert.ui.updates.UpdatesModalDialog
-import id.web.quakealert.ui.warning.WarningRoute
-
 import id.web.quakealert.ui.theme.BackgroundGradientBottom
 import id.web.quakealert.ui.theme.CardBorder
 import id.web.quakealert.ui.theme.CardSubtitle
@@ -101,6 +92,8 @@ import id.web.quakealert.ui.theme.NavLabel
 import id.web.quakealert.ui.theme.QuakeAlertTheme
 import id.web.quakealert.ui.theme.TextPrimary
 import id.web.quakealert.ui.theme.TextSecondary
+import id.web.quakealert.ui.updates.UpdatesModalDialog
+import id.web.quakealert.ui.warning.WarningRoute
 
 /**
  * The five primary destinations shown in the bottom navigation (Figma bottom
@@ -108,17 +101,17 @@ import id.web.quakealert.ui.theme.TextSecondary
  */
 enum class MainDestination(
     @param:DrawableRes val icon: Int,
-    val label: String
+    val label: String,
 ) {
     HISTORY(R.drawable.ic_nav_history, "History"),
     SENSORS(R.drawable.ic_nav_sensors, "Sensors"),
     WARNING(R.drawable.ic_nav_warning, "Warning"),
     CHAT(R.drawable.ic_nav_chat, "Chat"),
-    SETTINGS(R.drawable.ic_nav_settings, "Settings");
+    SETTINGS(R.drawable.ic_nav_settings, "Settings"),
+    ;
 
     /** Bottom-navigation label in [lang]. Indonesian branch (B2). */
-    fun label(lang: DisplayLanguage): String =
-        if (lang == DisplayLanguage.ID) labelId() else label
+    fun label(lang: DisplayLanguage): String = if (lang == DisplayLanguage.ID) labelId() else label
 
     private fun labelId(): String = when (this) {
         HISTORY -> "Riwayat"
@@ -137,7 +130,7 @@ enum class MainDestination(
  */
 private val MainDestinationSaver: Saver<MainDestination, String> = Saver(
     save = { it.name },
-    restore = { name -> runCatching { MainDestination.valueOf(name) }.getOrNull() }
+    restore = { name -> runCatching { MainDestination.valueOf(name) }.getOrNull() },
 )
 
 /**
@@ -186,7 +179,7 @@ fun MainScreen(
     isAlarmVolumeLow: Boolean = false,
     onEnableAlerts: () -> Unit = {},
     onAdjustVolume: () -> Unit = {},
-    openSettingsTrigger: Int = 0
+    openSettingsTrigger: Int = 0,
 ) {
     var selected by rememberSaveable(stateSaver = MainDestinationSaver) {
         mutableStateOf(MainDestination.HISTORY)
@@ -236,18 +229,18 @@ fun MainScreen(
                 if (!alertsEnabled) {
                     AlertsDisabledBanner(
                         lang = lang,
-                        onTurnOn = onEnableAlerts
+                        onTurnOn = onEnableAlerts,
                     )
                 } else if (missingPermissions.isNotEmpty() && selected != MainDestination.SETTINGS) {
                     ProtectionWarningBanner(
                         missingPermissions = missingPermissions,
                         lang = lang,
-                        onFix = { selected = MainDestination.SETTINGS }
+                        onFix = { selected = MainDestination.SETTINGS },
                     )
                 } else if (isAlarmVolumeLow) {
                     LowVolumeBanner(
                         lang = lang,
-                        onAdjust = onAdjustVolume
+                        onAdjust = onAdjustVolume,
                     )
                 }
                 if (bannerUpdate != null) {
@@ -255,16 +248,16 @@ fun MainScreen(
                         update = bannerUpdate,
                         lang = lang,
                         onDownload = { onOpenUpdateUrl(bannerUpdate.downloadUrl) },
-                        onDismissOptional = { onDismissOptionalUpdate(bannerUpdate.latestVersionCode) }
+                        onDismissOptional = { onDismissOptionalUpdate(bannerUpdate.latestVersionCode) },
                     )
                 }
                 QuakeBottomNavigation(
                     selected = selected,
                     onSelect = { selected = it },
-                    lang = lang
+                    lang = lang,
                 )
             }
-        }
+        },
     ) { innerPadding ->
         CompositionLocalProvider(LocalQuakeToast provides toastState) {
             Box(modifier = Modifier.fillMaxSize()) {
@@ -275,7 +268,7 @@ fun MainScreen(
                         // so a descendant's imePadding() subtracts the already-applied
                         // bottom offset instead of double-counting it (Rule A).
                         .padding(innerPadding)
-                        .consumeWindowInsets(innerPadding)
+                        .consumeWindowInsets(innerPadding),
                 ) {
                     // Hoisted above AnimatedContent so the announcement icon and health
                     // capsule stay stationary during tab transitions; only the title
@@ -285,7 +278,7 @@ fun MainScreen(
                         health = health,
                         onUpdatesClicked = openUpdates,
                         lang = lang,
-                        modifier = Modifier.padding(horizontal = Dimens.ScreenHorizontalPadding)
+                        modifier = Modifier.padding(horizontal = Dimens.ScreenHorizontalPadding),
                     )
 
                     // Smooth, non-blocking destination transition (Rule D). Enter fades and
@@ -293,14 +286,16 @@ fun MainScreen(
                     AnimatedContent(
                         targetState = selected,
                         transitionSpec = {
-                            (fadeIn(tween(260, easing = LinearOutSlowInEasing)) +
-                                scaleIn(initialScale = 0.985f, animationSpec = tween(260, easing = LinearOutSlowInEasing)))
+                            (
+                                fadeIn(tween(260, easing = LinearOutSlowInEasing)) +
+                                    scaleIn(initialScale = 0.985f, animationSpec = tween(260, easing = LinearOutSlowInEasing))
+                                )
                                 .togetherWith(fadeOut(tween(180, easing = FastOutLinearInEasing)))
                         },
                         label = "MainDestinationTransition",
                         modifier = Modifier
                             .weight(1f)
-                            .fillMaxWidth()
+                            .fillMaxWidth(),
                     ) { destination ->
                         when (destination) {
                             MainDestination.HISTORY -> HistoryRoute(
@@ -312,7 +307,7 @@ fun MainScreen(
                                 // duplicating that control here.
                                 onSyncLocation = { selected = MainDestination.SETTINGS },
                                 showTopBar = false,
-                                listState = historyListState
+                                listState = historyListState,
                             )
 
                             MainDestination.SENSORS -> SensorsRoute(
@@ -325,28 +320,28 @@ fun MainScreen(
                                 // duplicating it here.
                                 onSyncLocation = { selected = MainDestination.SETTINGS },
                                 showTopBar = false,
-                                listState = sensorsListState
+                                listState = sensorsListState,
                             )
 
                             MainDestination.WARNING -> WarningRoute(
                                 health = health,
                                 onOpenUpdates = openUpdates,
                                 showTopBar = false,
-                                listState = warningListState
+                                listState = warningListState,
                             )
 
                             MainDestination.CHAT -> ChatRoute(
                                 health = health,
                                 onOpenUpdates = openUpdates,
                                 showTopBar = false,
-                                listState = chatListState
+                                listState = chatListState,
                             )
 
                             MainDestination.SETTINGS -> SettingsRoute(
                                 health = health,
                                 onOpenUpdates = openUpdates,
                                 showTopBar = false,
-                                scrollState = settingsScrollState
+                                scrollState = settingsScrollState,
                             )
                         }
                     }
@@ -359,13 +354,12 @@ fun MainScreen(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(innerPadding)
-                        .padding(bottom = Dimens.ToastBottomGap)
+                        .padding(bottom = Dimens.ToastBottomGap),
                 )
             }
         }
     }
 }
-
 
 /**
  * Custom flat, dark bottom navigation bar (Figma node 1:843). Each entry is a
@@ -384,7 +378,7 @@ fun QuakeBottomNavigation(
     selected: MainDestination,
     onSelect: (MainDestination) -> Unit,
     modifier: Modifier = Modifier,
-    lang: DisplayLanguage = DisplayLanguage.EN
+    lang: DisplayLanguage = DisplayLanguage.EN,
 ) {
     Row(
         modifier = modifier
@@ -393,24 +387,22 @@ fun QuakeBottomNavigation(
             .padding(
                 start = Dimens.ScreenHorizontalPadding,
                 end = Dimens.ScreenHorizontalPadding,
-                bottom = Dimens.NavBarPaddingVertical
+                bottom = Dimens.NavBarPaddingVertical,
             )
-
-
             .height(Dimens.NavBarHeight)
             .clip(RoundedCornerShape(Dimens.RadiusNavBar))
             .background(NavBarFill, RoundedCornerShape(Dimens.RadiusNavBar))
             .border(Dimens.BorderThin, NavBarBorder, RoundedCornerShape(Dimens.RadiusNavBar))
             .padding(horizontal = Dimens.NavBarPaddingHorizontal),
         horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         MainDestination.entries.forEach { destination ->
             NavItem(
                 destination = destination,
                 selected = destination == selected,
                 label = destination.label(lang),
-                onClick = { onSelect(destination) }
+                onClick = { onSelect(destination) },
             )
         }
     }
@@ -433,7 +425,7 @@ private fun NavItem(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    label: String = destination.label
+    label: String = destination.label,
 ) {
     // Captured under a distinct name: inside the semantics lambda a bare
     // `selected` would resolve to SemanticsPropertyReceiver.selected (whose getter
@@ -450,14 +442,14 @@ private fun NavItem(
             .clickable(role = Role.Tab, onClick = onClick)
             .semantics { this.selected = isSelected },
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(Dimens.NavItemGap, Alignment.CenterVertically)
+        verticalArrangement = Arrangement.spacedBy(Dimens.NavItemGap, Alignment.CenterVertically),
     ) {
         Image(
             painter = painterResource(id = destination.icon),
             contentDescription = null,
             contentScale = ContentScale.Fit,
             colorFilter = ColorFilter.tint(if (isSelected) NavActiveText else TextPrimary),
-            modifier = Modifier.size(Dimens.NavIconSize)
+            modifier = Modifier.size(Dimens.NavIconSize),
         )
 
         Text(
@@ -466,7 +458,7 @@ private fun NavItem(
             color = contentColor,
             maxLines = 1,
             softWrap = false,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -485,7 +477,7 @@ private fun QuakeBottomNavigationPreview() {
     QuakeAlertTheme {
         QuakeBottomNavigation(
             selected = MainDestination.HISTORY,
-            onSelect = {}
+            onSelect = {},
         )
     }
 }
@@ -500,7 +492,7 @@ private fun UpdateBanner(
     update: AppUpdateInfo,
     lang: DisplayLanguage,
     onDownload: () -> Unit,
-    onDismissOptional: () -> Unit
+    onDismissOptional: () -> Unit,
 ) {
     if (update.isRequired) {
         val title = if (lang == DisplayLanguage.ID) {
@@ -513,7 +505,7 @@ private fun UpdateBanner(
             subtitle = update.releaseNotes,
             actionLabel = if (lang == DisplayLanguage.ID) "Unduh" else "Update",
             titleColor = MmiOrange,
-            onAction = onDownload
+            onAction = onDownload,
         )
     } else {
         val title = if (lang == DisplayLanguage.ID) {
@@ -528,7 +520,7 @@ private fun UpdateBanner(
             titleColor = TextPrimary,
             dismissLabel = if (lang == DisplayLanguage.ID) "Nanti" else "Later",
             onDismiss = onDismissOptional,
-            onAction = onDownload
+            onAction = onDownload,
         )
     }
 }
@@ -542,7 +534,7 @@ private fun UpdateBanner(
 private fun ProtectionWarningBanner(
     missingPermissions: List<MissingPermission>,
     lang: DisplayLanguage,
-    onFix: () -> Unit
+    onFix: () -> Unit,
 ) {
     val (title, subtitle) = protectionBannerCopy(missingPermissions, lang)
     BottomActionBanner(
@@ -556,14 +548,14 @@ private fun ProtectionWarningBanner(
         iconRes = R.drawable.ic_alert_triangle,
         iconTint = MmiRed,
         actionColor = TextPrimary,
-        onAction = onFix
+        onAction = onFix,
     )
 }
 
 @Composable
 private fun LowVolumeBanner(
     lang: DisplayLanguage,
-    onAdjust: () -> Unit
+    onAdjust: () -> Unit,
 ) {
     BottomActionBanner(
         title = if (lang == DisplayLanguage.ID) "Volume alarm rendah" else "Alarm volume is low",
@@ -580,7 +572,7 @@ private fun LowVolumeBanner(
         iconRes = R.drawable.ic_alert_triangle,
         iconTint = MmiOrange,
         actionColor = TextPrimary,
-        onAction = onAdjust
+        onAction = onAdjust,
     )
 }
 
@@ -591,7 +583,7 @@ private fun LowVolumeBanner(
 @Composable
 private fun AlertsDisabledBanner(
     lang: DisplayLanguage,
-    onTurnOn: () -> Unit
+    onTurnOn: () -> Unit,
 ) {
     val title = if (lang == DisplayLanguage.ID) {
         "Peringatan gempa dimatikan"
@@ -614,24 +606,28 @@ private fun AlertsDisabledBanner(
         iconRes = R.drawable.ic_alert_triangle,
         iconTint = MmiOrange,
         actionColor = TextPrimary,
-        onAction = onTurnOn
+        onAction = onTurnOn,
     )
 }
 
 internal fun protectionBannerCopy(
     missingPermissions: List<MissingPermission>,
-    lang: DisplayLanguage
+    lang: DisplayLanguage,
 ): Pair<String, String> {
     val primary = missingPermissions.firstOrNull()
     val lead = when (primary) {
         MissingPermission.NOTIFICATIONS ->
             if (lang == DisplayLanguage.ID) "Izin notifikasi diblokir" else "Notifications blocked"
+
         MissingPermission.FULLSCREEN_INTENTS ->
             if (lang == DisplayLanguage.ID) "Peringatan layar penuh mati" else "Full-screen alerts off"
+
         MissingPermission.BATTERY_OPTIMIZATION ->
             if (lang == DisplayLanguage.ID) "Optimasi baterai masih aktif" else "Battery optimisation active"
+
         MissingPermission.LOCATION ->
             if (lang == DisplayLanguage.ID) "Izin lokasi nonaktif" else "Location permission off"
+
         null ->
             if (lang == DisplayLanguage.ID) "Izin perlindungan belum lengkap" else "Protection permissions incomplete"
     }
@@ -663,7 +659,7 @@ private fun BottomActionBanner(
     iconTint: Color = titleColor,
     actionColor: Color = TextPrimary,
     dismissLabel: String? = null,
-    onDismiss: (() -> Unit)? = null
+    onDismiss: (() -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(Dimens.SettingCardRadius)
     Row(
@@ -672,7 +668,7 @@ private fun BottomActionBanner(
             .padding(
                 start = Dimens.ScreenHorizontalPadding,
                 end = Dimens.ScreenHorizontalPadding,
-                bottom = Dimens.SettingCardTitleGap
+                bottom = Dimens.SettingCardTitleGap,
             )
             .clip(shape)
             .background(containerColor, shape)
@@ -681,17 +677,17 @@ private fun BottomActionBanner(
                 start = Dimens.SettingCardPaddingHorizontal,
                 end = Dimens.SettingCardTitleGap,
                 top = Dimens.SettingCardTitleGap,
-                bottom = Dimens.SettingCardTitleGap
+                bottom = Dimens.SettingCardTitleGap,
             ),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Dimens.SettingCardTitleGap)
+        horizontalArrangement = Arrangement.spacedBy(Dimens.SettingCardTitleGap),
     ) {
         iconRes?.let { res ->
             Image(
                 painter = painterResource(id = res),
                 contentDescription = null,
                 colorFilter = ColorFilter.tint(iconTint),
-                modifier = Modifier.size(Dimens.NavIconSize)
+                modifier = Modifier.size(Dimens.NavIconSize),
             )
         }
         Column(modifier = Modifier.weight(1f)) {
@@ -700,7 +696,7 @@ private fun BottomActionBanner(
                 style = CardTitle,
                 color = titleColor,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
             subtitle?.let { text ->
                 Text(
@@ -708,7 +704,7 @@ private fun BottomActionBanner(
                     style = CardSubtitle,
                     color = subtitleColor,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

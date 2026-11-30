@@ -21,39 +21,48 @@ package id.web.quakealert.domain
  * enum name crosses into a log line.
  */
 object RaiseOutcomeLog {
-
     /** An alert was raised on screen; whether its siren started. */
-    fun shown(eventId: String, sirenStarted: Boolean): String =
-        "raise $eventId shown (siren=${if (sirenStarted) "started" else "not-started"})"
+    fun shown(
+        eventId: String,
+        sirenStarted: Boolean,
+    ): String = "raise $eventId shown (siren=${if (sirenStarted) "started" else "not-started"})"
 
     /** The distance gate kept an alert off the emergency screen. */
-    fun gatedOut(eventId: String, reason: AlertGateReason): String =
-        "raise $eventId gated-out (${reason.name}); not raising"
+    fun gatedOut(
+        eventId: String,
+        reason: AlertGateReason,
+    ): String = "raise $eventId gated-out (${reason.name}); not raising"
 
     /**
      * A frame arrived too late to act on. [validityDeclared] distinguishes the
      * D-018 sender-declared expiry from the legacy recent-window expiry, so a
      * reader can tell which rule fired without any timestamp arithmetic.
      */
-    fun expired(eventId: String, validityDeclared: Boolean): String =
-        if (validityDeclared) "raise $eventId expired sender-validity; not raising"
-        else "raise $eventId outside recent window; not raising"
+    fun expired(
+        eventId: String,
+        validityDeclared: Boolean,
+    ): String = if (validityDeclared) {
+        "raise $eventId expired sender-validity; not raising"
+    } else {
+        "raise $eventId outside recent window; not raising"
+    }
 
     /**
      * A newer event took focus while these older ids stay live (D-020,
      * U-011). All ids traverse; the newest keeps the siren, the rest persist
      * silently. No position, no count arithmetic beyond the ids themselves.
      */
-    fun superseded(newId: String, stillLiveIds: List<String>): String =
-        "raise $newId sounding; still live silent: ${stillLiveIds.joinToString(",")}"
+    fun superseded(
+        newId: String,
+        stillLiveIds: List<String>,
+    ): String = "raise $newId sounding; still live silent: ${stillLiveIds.joinToString(",")}"
 
     /**
      * A live event lost its full representation to the cap (D-020). Its
      * identity is retained for stand-down matching and the "+N more" count —
      * this line is the proof it was counted, not dropped.
      */
-    fun collapsedIntoCount(evictedId: String): String =
-        "event $evictedId collapsed into count; identity retained for stand-down"
+    fun collapsedIntoCount(evictedId: String): String = "event $evictedId collapsed into count; identity retained for stand-down"
 
     // ------------------------------------------------------------------
     // Latency stamps (research instrumentation; no decision logic reads
@@ -73,28 +82,41 @@ object RaiseOutcomeLog {
      * [stMs] minus it, so server-side backlog and clock skew both surface in
      * the same number — a stamp records, it does not diagnose.
      */
-    fun frameArrived(eventId: String, channel: String, payloadTsMs: Long, stMs: Long): String =
-        "frame $eventId via $channel st=$stMs ts=$payloadTsMs age=${stMs - payloadTsMs}ms"
+    fun frameArrived(
+        eventId: String,
+        channel: String,
+        payloadTsMs: Long,
+        stMs: Long,
+    ): String = "frame $eventId via $channel st=$stMs ts=$payloadTsMs age=${stMs - payloadTsMs}ms"
 
     /**
      * The gate approved the alarm. The suppress side keeps [gatedOut]; this is
      * its proceed-side twin, so the verdict instant is stamped whichever way
      * the gate decides.
      */
-    fun gatePassed(eventId: String, reason: AlertGateReason, stMs: Long): String =
-        "gate $eventId verdict=alarm ($reason) st=$stMs"
+    fun gatePassed(
+        eventId: String,
+        reason: AlertGateReason,
+        stMs: Long,
+    ): String = "gate $eventId verdict=alarm ($reason) st=$stMs"
 
     /** The emergency notification reached the shade, stamped. */
-    fun notificationPostedAt(eventId: String, stMs: Long): String =
-        "notification posted for $eventId st=$stMs"
+    fun notificationPostedAt(
+        eventId: String,
+        stMs: Long,
+    ): String = "notification posted for $eventId st=$stMs"
 
     /** The full-screen alert is on top, stamped (FS-show). */
-    fun fullscreenShown(eventId: String, stMs: Long): String =
-        "fullscreen shown for $eventId st=$stMs"
+    fun fullscreenShown(
+        eventId: String,
+        stMs: Long,
+    ): String = "fullscreen shown for $eventId st=$stMs"
 
     /** The siren tone actually began (idempotent no-ops emit nothing). */
-    fun sirenStarted(eventId: String, stMs: Long): String =
-        "siren started for $eventId st=$stMs"
+    fun sirenStarted(
+        eventId: String,
+        stMs: Long,
+    ): String = "siren started for $eventId st=$stMs"
 
     /**
      * The siren stopped, with why it stopped. [playedMs] is the sounding
@@ -102,7 +124,14 @@ object RaiseOutcomeLog {
      * time, which the cause name says); negative means unknown, and the
      * number is then omitted rather than printed as a fake measurement.
      */
-    fun sirenEnded(eventId: String, cause: String, playedMs: Long, stMs: Long): String =
-        if (playedMs >= 0) "siren ended for $eventId cause=$cause played=${playedMs}ms st=$stMs"
-        else "siren ended for $eventId cause=$cause st=$stMs"
+    fun sirenEnded(
+        eventId: String,
+        cause: String,
+        playedMs: Long,
+        stMs: Long,
+    ): String = if (playedMs >= 0) {
+        "siren ended for $eventId cause=$cause played=${playedMs}ms st=$stMs"
+    } else {
+        "siren ended for $eventId cause=$cause st=$stMs"
+    }
 }

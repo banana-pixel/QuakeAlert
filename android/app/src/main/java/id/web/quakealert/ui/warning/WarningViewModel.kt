@@ -42,13 +42,13 @@ import id.web.quakealert.ui.common.errorCopy
 import id.web.quakealert.ui.common.shouldReloadOnReconnect
 import id.web.quakealert.ui.history.QuakeHistoryItem
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -65,7 +65,7 @@ import kotlin.math.roundToInt
  */
 data class ProtectionFacts(
     val alertsEnabled: Boolean = true,
-    val notificationsPermitted: Boolean = true
+    val notificationsPermitted: Boolean = true,
 )
 
 /**
@@ -75,17 +75,18 @@ data class ProtectionFacts(
  */
 internal class ProtectionFactsSource(
     alertsEnabled: Flow<Boolean>,
-    private val readNotificationsPermitted: () -> Boolean
+    private val readNotificationsPermitted: () -> Boolean,
 ) {
     private val notificationsPermitted = MutableStateFlow(readNotificationsPermitted())
 
     val initialValue: ProtectionFacts
         get() = ProtectionFacts(notificationsPermitted = notificationsPermitted.value)
 
-    val flow: Flow<ProtectionFacts> = combine(
-        alertsEnabled,
-        notificationsPermitted
-    ) { enabled, permitted -> ProtectionFacts(enabled, permitted) }
+    val flow: Flow<ProtectionFacts> =
+        combine(
+            alertsEnabled,
+            notificationsPermitted,
+        ) { enabled, permitted -> ProtectionFacts(enabled, permitted) }
 
     fun refresh() {
         notificationsPermitted.value = readNotificationsPermitted()
@@ -123,8 +124,9 @@ internal class ProtectionFactsSource(
  * `Context`, not app state, so it lives in [WarningRoute] alongside the other
  * composition-local work.
  */
-class WarningViewModel(application: Application) : AndroidViewModel(application) {
-
+class WarningViewModel(
+    application: Application,
+) : AndroidViewModel(application) {
     private val repository = AppSettingsRepository(application)
 
     /**
@@ -134,17 +136,19 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
      * and threading them through the sealed hierarchy would touch every variant for
      * a value nothing else on the screen renders.
      */
-    private val protectionFactsSource = ProtectionFactsSource(
-        alertsEnabled = repository.notificationsEnabled,
-        readNotificationsPermitted = { getApplication<Application>().canPostNotifications() }
-    )
-
-    val protectionFacts: StateFlow<ProtectionFacts> = protectionFactsSource.flow
-        .stateIn(
-            viewModelScope,
-            SharingStarted.WhileSubscribed(5_000),
-            protectionFactsSource.initialValue
+    private val protectionFactsSource =
+        ProtectionFactsSource(
+            alertsEnabled = repository.notificationsEnabled,
+            readNotificationsPermitted = { getApplication<Application>().canPostNotifications() },
         )
+
+    val protectionFacts: StateFlow<ProtectionFacts> =
+        protectionFactsSource.flow
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(5_000),
+                protectionFactsSource.initialValue,
+            )
 
     /** Re-reads the OS notification grant on resume or when opening Protection Status. */
     fun refreshProtectionFacts() {
@@ -161,18 +165,20 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
 
     private val vibrator = AlertVibrator(application)
 
-    private val _uiState = MutableStateFlow<WarningUiState>(
-        WarningUiState.Idle(isLoading = true)
-    )
+    private val _uiState =
+        MutableStateFlow<WarningUiState>(
+            WarningUiState.Idle(isLoading = true),
+        )
 
-    val uiState: StateFlow<WarningUiState> = combine(
-        repository.unitSystem,
-        _uiState
-    ) { unit, state -> state.withUnitSystem(unit) }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = WarningUiState.Idle(isLoading = true)
-    )
+    val uiState: StateFlow<WarningUiState> =
+        combine(
+            repository.unitSystem,
+            _uiState,
+        ) { unit, state -> state.withUnitSystem(unit) }.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = WarningUiState.Idle(isLoading = true),
+        )
 
     /**
      * Language user strings are rendered in, following the stored override then
@@ -180,16 +186,15 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
      * down to components that compute copy from state; the state itself keeps
      * holding strings the ViewModel already rendered with the same language.
      */
-    val displayLang: StateFlow<DisplayLanguage> = repository.language
-        .map { resolveDisplayLanguage(it) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DisplayLanguage.EN)
+    val displayLang: StateFlow<DisplayLanguage> =
+        repository.language
+            .map { resolveDisplayLanguage(it) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DisplayLanguage.EN)
 
     /** Suspend twin of [displayLang] for builders that run off-collection. */
-    private suspend fun currentLang(): DisplayLanguage =
-        resolveDisplayLanguage(runCatching { repository.language.first() }.getOrNull())
+    private suspend fun currentLang(): DisplayLanguage = resolveDisplayLanguage(runCatching { repository.language.first() }.getOrNull())
 
-    private suspend fun alertsEnabledOrDefault(): Boolean =
-        runCatching { repository.notificationsEnabled.first() }.getOrDefault(true)
+    private suspend fun alertsEnabledOrDefault(): Boolean = runCatching { repository.notificationsEnabled.first() }.getOrDefault(true)
 
     private fun showIdleBannerSnapshot(snapshot: WarningSnapshot) {
         _uiState.update { state ->
@@ -200,7 +205,7 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
                     tips = snapshot.tips,
                     isLoading = false,
                     isError = false,
-                    errorCopy = null
+                    errorCopy = null,
                 )
             } else {
                 state
@@ -319,14 +324,22 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
             try {
                 network.lifecycleCoordinator.ensureHydrated()
                 when (val outcome = fetchWarning()) {
-                    is LoadOutcome.Emergency -> raise(
-                        alert = outcome.alert,
-                        eventRevision = outcome.eventRevision,
-                        semanticRank = outcome.semanticRank,
-                        lang = outcome.lang,
-                    )
-                    is LoadOutcome.DistantEmergency -> showIdleBannerSnapshot(outcome.snapshot)
-                    is LoadOutcome.Resting -> showIdleBannerSnapshot(outcome.snapshot)
+                    is LoadOutcome.Emergency -> {
+                        raise(
+                            alert = outcome.alert,
+                            eventRevision = outcome.eventRevision,
+                            semanticRank = outcome.semanticRank,
+                            lang = outcome.lang,
+                        )
+                    }
+
+                    is LoadOutcome.DistantEmergency -> {
+                        showIdleBannerSnapshot(outcome.snapshot)
+                    }
+
+                    is LoadOutcome.Resting -> {
+                        showIdleBannerSnapshot(outcome.snapshot)
+                    }
                 }
             } catch (cancellation: CancellationException) {
                 // Never treat scope cancellation as a load failure — rethrow so the
@@ -344,7 +357,7 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
                             isError = true,
                             // No filter reaches this feed, so a rejected request has
                             // nothing here for the user to relax.
-                            errorCopy = errorCopy(throwable, lang = lang)
+                            errorCopy = errorCopy(throwable, lang = lang),
                         )
                     } else {
                         state
@@ -388,33 +401,35 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
                 activeSnapshot(
                     intensityLabel = latest.intensityBannerLabel(locale),
                     timeAgo = QuakeFormat.relativeTime(latest.createdAt, Instant.now(), locale),
-                    lang = lang
-                )
+                    lang = lang,
+                ),
             )
         }
 
         // The same gate the realtime path uses. A cold start during a quake on the
         // other side of the country must open on the banner, not the siren.
-        val decision = AlertGate.decide(
-            userLocation = userLocation,
-            centroidLat = latest.latitude,
-            centroidLon = latest.longitude,
-            mmi = latest.mmi,
-            pgaGal = latest.pgaGal
-        )
+        val decision =
+            AlertGate.decide(
+                userLocation = userLocation,
+                centroidLat = latest.latitude,
+                centroidLon = latest.longitude,
+                mmi = latest.mmi,
+                pgaGal = latest.pgaGal,
+            )
         if (!decision.shouldAlarm || !alertsEnabledOrDefault()) {
             return LoadOutcome.DistantEmergency(
                 activeSnapshot(
                     intensityLabel = latest.intensityBannerLabel(locale),
                     timeAgo = QuakeFormat.relativeTime(latest.createdAt, Instant.now(), locale),
-                    lang = lang
-                )
+                    lang = lang,
+                ),
             )
         }
         val revisionOrNull = latest.eventRevision.takeIf { it > 0 }
-        val rankOrNull = latest.eventState
-            ?.let { AlertDedup.semanticRank(it, trustedLocal = false) }
-            ?.takeIf { it > 0 }
+        val rankOrNull =
+            latest.eventState
+                ?.let { AlertDedup.semanticRank(it, trustedLocal = false) }
+                ?.takeIf { it > 0 }
         return LoadOutcome.Emergency(
             alert = latest.toActiveAlert(userLocation, locale),
             eventRevision = revisionOrNull,
@@ -443,24 +458,29 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
      *  - **request failed**: reported as unavailable, never as zero. "No quakes near
      *    you" is exactly the reading a life-safety app must not invent.
      */
-    private suspend fun fetchRecentActivity(center: UserLocation?, lang: DisplayLanguage = DisplayLanguage.EN): RecentSeismicActivity {
+    private suspend fun fetchRecentActivity(
+        center: UserLocation?,
+        lang: DisplayLanguage = DisplayLanguage.EN,
+    ): RecentSeismicActivity {
         if (center == null) return RecentSeismicActivity()
 
         val label = QuakeFormat.coordinates(center.latitude, center.longitude)
         val since = Instant.now().minus(ACTIVITY_WINDOW_DAYS.toLong(), ChronoUnit.DAYS)
-        val events = apiClient.fetchEvents(
-            limit = ACTIVITY_PAGE_LIMIT,
-            rangeKm = SafetyPolicy.ALERT_RADIUS_KM,
-            center = center,
-            since = since
-        ).getOrElse {
-            return RecentSeismicActivity(
-                locationLabel = label,
-                availability = ActivityAvailability.UNAVAILABLE,
-                latitude = center.latitude,
-                longitude = center.longitude
-            )
-        }
+        val events =
+            apiClient
+                .fetchEvents(
+                    limit = ACTIVITY_PAGE_LIMIT,
+                    rangeKm = SafetyPolicy.ALERT_RADIUS_KM,
+                    center = center,
+                    since = since,
+                ).getOrElse {
+                    return RecentSeismicActivity(
+                        locationLabel = label,
+                        availability = ActivityAvailability.UNAVAILABLE,
+                        latitude = center.latitude,
+                        longitude = center.longitude,
+                    )
+                }
 
         val now = Instant.now()
         val locale = lang.locale()
@@ -476,16 +496,18 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
             // A full page is a floor, not a tally: there may be more behind it, and
             // printing the page size as the count would understate a busy month.
             isCountCapped = events.size >= ACTIVITY_PAGE_LIMIT,
-            mostRecent = newest?.let {
+            mostRecent =
+            newest?.let {
                 "${it.intensityValueLabel(locale)}, ${QuakeFormat.relativeTime(it.createdAt, now, locale)}"
             },
-            strongest = strongest?.let {
+            strongest =
+            strongest?.let {
                 "${it.intensityValueLabel(locale)}, ${QuakeFormat.pga(it.pgaGal)}"
             },
             latitude = center.latitude,
             longitude = center.longitude,
             // D-024: one dot per counted event, from this same page — no new request.
-            dots = events.toEventDots()
+            dots = events.toEventDots(),
         )
     }
 
@@ -540,18 +562,21 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
                 message.eventId,
                 channel = "ws",
                 payloadTsMs = message.timestampMs,
-                stMs = System.currentTimeMillis()
-            )
+                stMs = System.currentTimeMillis(),
+            ),
         )
         viewModelScope.launch {
             when (message.type) {
                 AlertType.EARTHQUAKE_ALERT -> {
                     network.lifecycleCoordinator.ensureHydrated()
-                    if (message.isActionable()) raiseAlert(message)
-                    else Log.i(
-                        TAG,
-                        RaiseOutcomeLog.expired(message.eventId, message.validityMs > 0)
-                    )
+                    if (message.isActionable()) {
+                        raiseAlert(message)
+                    } else {
+                        Log.i(
+                            TAG,
+                            RaiseOutcomeLog.expired(message.eventId, message.validityMs > 0),
+                        )
+                    }
                 }
 
                 // Deliberately *not* the emergency screen: an advisory is 1–2 nodes
@@ -564,7 +589,7 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
                         if (state is WarningUiState.Idle) {
                             state.copy(
                                 banner = advisoryBanner(message, recentActivity.bannerLabel(lang), lang),
-                                isLoading = false
+                                isLoading = false,
                             )
                         } else {
                             state
@@ -606,10 +631,11 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
         lastKnownLocation = userLocation
         activeAlertDetails = message.toHistoryItem(userLocation, locale = locale)
 
-        val decision = AlertGate.decideFor(
-            message = message,
-            userLocation = userLocation
-        )
+        val decision =
+            AlertGate.decideFor(
+                message = message,
+                userLocation = userLocation,
+            )
 
         if (!alertsEnabledOrDefault()) {
             Log.i(TAG, "user disabled alert notifications; suppressing foreground raise for ${message.eventId}")
@@ -629,12 +655,13 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
         Log.i(TAG, RaiseOutcomeLog.gatePassed(message.eventId, decision.reason, System.currentTimeMillis()))
 
         val coordinator = network.lifecycleCoordinator
-        val posted = WarningNotifier.notify(
-            getApplication(),
-            message,
-            decision,
-            lang
-        )
+        val posted =
+            WarningNotifier.notify(
+                getApplication(),
+                message,
+                decision,
+                lang,
+            )
 
         liveCards[message.eventId] = message.toActiveAlert(userLocation, locale)
         val snap = coordinator.currentSnapshot()
@@ -660,7 +687,7 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
                 isSosLightOn = current?.isSosLightOn ?: torch.isOn,
                 isSosLightUnavailable = current?.isSosLightUnavailable ?: false,
                 extraActiveCount = snap.boardState.extraActiveCount(),
-                unitSystem = state.unitSystem
+                unitSystem = state.unitSystem,
             )
         }
     }
@@ -702,29 +729,31 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
     ) {
         if (alert.eventId.isBlank()) return
         val coordinator = network.lifecycleCoordinator
-        val sirenShouldStart = if (
-            eventRevision != null && eventRevision > 0 &&
-            semanticRank != null && semanticRank > 0
-        ) {
-            val acceptedAlert = id.web.quakealert.domain.AcceptedAlert(
-                eventId = alert.eventId,
-                eventRevision = eventRevision,
-                semanticRank = semanticRank,
-                intensityValue = alert.intensityValue,
-                locationName = alert.locationName,
-                distanceKm = alert.distanceKm,
-                isTest = alert.isTest,
-                isLocalWarning = alert.isLocalWarning,
-                lang = lang
-            )
-            coordinator.raiseColdStartAlert(acceptedAlert, sounded = startSiren)
-        } else {
-            coordinator.raiseNonAuthoritativeColdStartAlert(
-                eventId = alert.eventId,
-                isTest = alert.isTest,
-                sounded = startSiren,
-            )
-        }
+        val sirenShouldStart =
+            if (
+                eventRevision != null && eventRevision > 0 &&
+                semanticRank != null && semanticRank > 0
+            ) {
+                val acceptedAlert =
+                    id.web.quakealert.domain.AcceptedAlert(
+                        eventId = alert.eventId,
+                        eventRevision = eventRevision,
+                        semanticRank = semanticRank,
+                        intensityValue = alert.intensityValue,
+                        locationName = alert.locationName,
+                        distanceKm = alert.distanceKm,
+                        isTest = alert.isTest,
+                        isLocalWarning = alert.isLocalWarning,
+                        lang = lang,
+                    )
+                coordinator.raiseColdStartAlert(acceptedAlert, sounded = startSiren)
+            } else {
+                coordinator.raiseNonAuthoritativeColdStartAlert(
+                    eventId = alert.eventId,
+                    isTest = alert.isTest,
+                    sounded = startSiren,
+                )
+            }
         liveCards[alert.eventId] = alert
         val snap = coordinator.currentSnapshot()
         renderSelected(snap)
@@ -758,7 +787,10 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
      * moments earlier (`removedAny == false`), reconciling against `postSnap` still clears a
      * stale [WarningUiState.ActiveAlert] on this screen instead of leaving it stuck until restart.
      */
-    private suspend fun standDown(eventId: String = "", eventState: EventState? = null) {
+    private suspend fun standDown(
+        eventId: String = "",
+        eventState: EventState? = null,
+    ) {
         val coordinator = network.lifecycleCoordinator
         coordinator.standDown(eventId, eventState)
         reconcileWithCoordinator(coordinator.currentSnapshot(), eventState)
@@ -779,7 +811,7 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
                     if (state is WarningUiState.ActiveAlert) {
                         state.copy(
                             isMuted = state.isMuted || snap.isMuted(state.eventId),
-                            extraActiveCount = snap.extraActiveCount()
+                            extraActiveCount = snap.extraActiveCount(),
                         )
                     } else {
                         state
@@ -797,8 +829,8 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
                     current.eventId,
                     cause = "resolve",
                     playedMs = System.currentTimeMillis() - since,
-                    stMs = System.currentTimeMillis()
-                )
+                    stMs = System.currentTimeMillis(),
+                ),
             )
         }
         siren.release()
@@ -817,13 +849,14 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
         val copy = standDownCopyFor(eventState, lang)
         _uiState.update { state ->
             WarningUiState.Idle(
-                banner = SeismicActivityBanner(
+                banner =
+                SeismicActivityBanner(
                     title = copy.title,
-                    activityLabel = copy.detail
+                    activityLabel = copy.detail,
                 ),
                 sectionTitle = snapshot.sectionTitle,
                 tips = snapshot.tips,
-                unitSystem = state.unitSystem
+                unitSystem = state.unitSystem,
             )
         }
     }
@@ -896,24 +929,29 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
     fun onSeeDetailsClicked() {
         val idle = _uiState.value as? WarningUiState.Idle ?: return
         when (idle.banner) {
-            is ActiveQuakeBanner -> activeAlertDetails?.let { details ->
-                _uiState.update { state ->
-                    if (state is WarningUiState.Idle) {
-                        state.copy(selectedEventDetails = details)
-                    } else {
-                        state
+            is ActiveQuakeBanner -> {
+                activeAlertDetails?.let { details ->
+                    _uiState.update { state ->
+                        if (state is WarningUiState.Idle) {
+                            state.copy(selectedEventDetails = details)
+                        } else {
+                            state
+                        }
                     }
                 }
             }
+
             // Opens the cached read rather than firing a request behind the tap: the
             // card must appear with its numbers already in it, and every load has
             // refreshed this. A user with no fix sees the NO_POSITION copy, which is the
             // honest answer to "what is near me?" when we do not know where "me" is.
-            is SeismicActivityBanner -> _uiState.update { state ->
-                if (state is WarningUiState.Idle) {
-                    state.copy(selectedActivity = recentActivity)
-                } else {
-                    state
+            is SeismicActivityBanner -> {
+                _uiState.update { state ->
+                    if (state is WarningUiState.Idle) {
+                        state.copy(selectedActivity = recentActivity)
+                    } else {
+                        state
+                    }
                 }
             }
         }
@@ -974,15 +1012,18 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
      * says so rather than printing a placeholder coordinate to read to a dispatcher.
      */
     fun onEmergencyClicked() {
-        val info = EmergencyInfoState(
-            numbers = EmergencyContacts.forCountry(
-                DeviceCountry.resolve(getApplication()),
-                displayLang.value
-            ),
-            coordinatesLabel = lastKnownLocation?.let {
-                QuakeFormat.coordinates(it.latitude, it.longitude)
-            }
-        )
+        val info =
+            EmergencyInfoState(
+                numbers =
+                EmergencyContacts.forCountry(
+                    DeviceCountry.resolve(getApplication()),
+                    displayLang.value,
+                ),
+                coordinatesLabel =
+                lastKnownLocation?.let {
+                    QuakeFormat.coordinates(it.latitude, it.longitude)
+                },
+            )
         _uiState.update { state ->
             if (state is WarningUiState.Idle) state.copy(emergencyInfo = info) else state
         }
@@ -1028,8 +1069,13 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
          * An ongoing quake that failed the distance gate: shown as a recent-quake
          * banner rather than the emergency screen.
          */
-        data class DistantEmergency(val snapshot: WarningSnapshot) : LoadOutcome
-        data class Resting(val snapshot: WarningSnapshot) : LoadOutcome
+        data class DistantEmergency(
+            val snapshot: WarningSnapshot,
+        ) : LoadOutcome
+
+        data class Resting(
+            val snapshot: WarningSnapshot,
+        ) : LoadOutcome
     }
 
     /**
@@ -1040,23 +1086,24 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
     private data class WarningSnapshot(
         val banner: WarningBanner,
         val sectionTitle: String,
-        val tips: List<PreparednessTip>
+        val tips: List<PreparednessTip>,
     )
 
     private companion object {
         const val TAG = "WarningViewModel"
 
         /** Copy for the idle banner variants, matching the design (Figma 124:1297 / 124:1426). */
-        fun titleActive(lang: DisplayLanguage = DisplayLanguage.EN): String =
-            if (lang == DisplayLanguage.ID) titleActiveId() else "Recent Earthquake Alert"
-        fun sectionActive(lang: DisplayLanguage = DisplayLanguage.EN): String =
-            if (lang == DisplayLanguage.ID) sectionActiveId() else "Stay alert for aftershocks"
-        fun sectionResting(lang: DisplayLanguage = DisplayLanguage.EN): String =
-            if (lang == DisplayLanguage.ID) sectionRestingId() else "Stay prepared for an earthquake"
+        fun titleActive(lang: DisplayLanguage = DisplayLanguage.EN): String = if (lang == DisplayLanguage.ID) titleActiveId() else "Recent Earthquake Alert"
+
+        fun sectionActive(lang: DisplayLanguage = DisplayLanguage.EN): String = if (lang == DisplayLanguage.ID) sectionActiveId() else "Stay alert for aftershocks"
+
+        fun sectionResting(lang: DisplayLanguage = DisplayLanguage.EN): String = if (lang == DisplayLanguage.ID) sectionRestingId() else "Stay prepared for an earthquake"
 
         // Indonesian branches land in B2.
         private fun titleActiveId(): String = "Peringatan Gempa Terkini"
+
         private fun sectionActiveId(): String = "Tetap waspada terhadap gempa susulan"
+
         private fun sectionRestingId(): String = "Tetap siap menghadapi gempa bumi"
 
         /**
@@ -1070,38 +1117,47 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
         fun activeSnapshot(
             intensityLabel: String,
             timeAgo: String,
-            lang: DisplayLanguage = DisplayLanguage.EN
+            lang: DisplayLanguage = DisplayLanguage.EN,
         ) = WarningSnapshot(
-            banner = ActiveQuakeBanner(
+            banner =
+            ActiveQuakeBanner(
                 title = titleActive(lang),
                 intensityLabel = intensityLabel,
-                timeAgo = timeAgo
+                timeAgo = timeAgo,
             ),
             sectionTitle = sectionActive(lang),
-            tips = activeQuakeTips(lang)
+            tips = activeQuakeTips(lang),
         )
 
         /** A confirmed alert that the distance gate kept off the emergency screen. */
-        fun distantSnapshot(message: WsAlertMessage, lang: DisplayLanguage = DisplayLanguage.EN) = activeSnapshot(
+        fun distantSnapshot(
+            message: WsAlertMessage,
+            lang: DisplayLanguage = DisplayLanguage.EN,
+        ) = activeSnapshot(
             intensityLabel = message.intensityBannerLabel(lang.locale()),
-            timeAgo = QuakeFormat.relativeTime(
+            timeAgo =
+            QuakeFormat.relativeTime(
                 Instant.ofEpochMilli(message.timestampMs),
                 Instant.now(),
-                lang.locale()
+                lang.locale(),
             ),
-            lang = lang
+            lang = lang,
         )
 
-        fun restingSnapshot(activity: RecentSeismicActivity, lang: DisplayLanguage = DisplayLanguage.EN) = WarningSnapshot(
+        fun restingSnapshot(
+            activity: RecentSeismicActivity,
+            lang: DisplayLanguage = DisplayLanguage.EN,
+        ) = WarningSnapshot(
             // Both halves come from the activity: the headline has to agree with the
             // line under it, and only the activity knows whether "No Recent
             // Earthquake" is a measured fact or an unmeasured guess.
-            banner = SeismicActivityBanner(
+            banner =
+            SeismicActivityBanner(
                 title = activity.bannerTitle(lang),
-                activityLabel = activity.bannerLabel(lang)
+                activityLabel = activity.bannerLabel(lang),
             ),
             sectionTitle = sectionResting(lang),
-            tips = noActiveQuakeTips(lang)
+            tips = noActiveQuakeTips(lang),
         )
 
         /**
@@ -1120,24 +1176,23 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
         fun advisoryBanner(
             message: WsAlertMessage,
             activityLabel: String,
-            lang: DisplayLanguage = DisplayLanguage.EN
-        ) =
-            SeismicActivityBanner(
-                title = if (lang == DisplayLanguage.ID) advisoryTitleId() else "Possible Tremor Detected",
-                activityLabel = if (message.eventState == EventState.UNCONFIRMED) {
-                    unconfirmedActivityLabel(message.nodeCount, lang)
-                } else {
-                    activityLabel
-                }
-            )
+            lang: DisplayLanguage = DisplayLanguage.EN,
+        ) = SeismicActivityBanner(
+            title = if (lang == DisplayLanguage.ID) advisoryTitleId() else "Possible Tremor Detected",
+            activityLabel =
+            if (message.eventState == EventState.UNCONFIRMED) {
+                unconfirmedActivityLabel(message.nodeCount, lang)
+            } else {
+                activityLabel
+            },
+        )
 
         // Indonesian branch lands in B2.
         private fun advisoryTitleId(): String = "Kemungkinan Getaran Terdeteksi"
 
         /** Unresolved and inside the same window the realtime path uses. */
-        fun EarthquakeEvent.isOngoing(nowMs: Long = System.currentTimeMillis()): Boolean =
-            status == EventStatus.HAPPENING &&
-                nowMs - createdAt.toEpochMilli() <= WsAlertMessage.RECENT_WINDOW_MS
+        fun EarthquakeEvent.isOngoing(nowMs: Long = System.currentTimeMillis()): Boolean = status == EventStatus.HAPPENING &&
+            nowMs - createdAt.toEpochMilli() <= WsAlertMessage.RECENT_WINDOW_MS
 
         /**
          * Stored event → emergency screen state. Distance stays null when the device
@@ -1146,28 +1201,26 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
          */
         fun EarthquakeEvent.toActiveAlert(
             userLocation: UserLocation?,
-            locale: Locale = Locale.US
-        ) =
-            WarningUiState.ActiveAlert(
-                eventId = eventId,
-                intensityValue = intensityValueLabel(locale),
-                distanceKm = userLocation.distanceKmTo(latitude, longitude)?.roundToInt(),
-                locationName = locationName
-            )
+            locale: Locale = Locale.US,
+        ) = WarningUiState.ActiveAlert(
+            eventId = eventId,
+            intensityValue = intensityValueLabel(locale),
+            distanceKm = userLocation.distanceKmTo(latitude, longitude)?.roundToInt(),
+            locationName = locationName,
+        )
 
         /** Realtime frame → emergency screen state. See the stored-event twin above. */
         fun WsAlertMessage.toActiveAlert(
             userLocation: UserLocation?,
-            locale: Locale = Locale.US
-        ) =
-            WarningUiState.ActiveAlert(
-                eventId = eventId,
-                intensityValue = intensityValueLabel(locale),
-                distanceKm = userLocation.distanceKmTo(centroidLat, centroidLon)?.roundToInt(),
-                locationName = locationName,
-                isTest = isTest,
-                isLocalWarning = trustedLocal
-            )
+            locale: Locale = Locale.US,
+        ) = WarningUiState.ActiveAlert(
+            eventId = eventId,
+            intensityValue = intensityValueLabel(locale),
+            distanceKm = userLocation.distanceKmTo(centroidLat, centroidLon)?.roundToInt(),
+            locationName = locationName,
+            isTest = isTest,
+            isLocalWarning = trustedLocal,
+        )
     }
 }
 

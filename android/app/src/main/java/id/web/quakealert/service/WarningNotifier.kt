@@ -51,8 +51,7 @@ object WarningNotifier {
      * one. Used by tests and stand-down observers that only need to know
      * *whether* something is displayed without enumerating the board.
      */
-    fun activeNotificationEventId(context: Context): String =
-        QuakeNetwork.from(context).lifecycleCoordinator.activeNotificationEventId()
+    fun activeNotificationEventId(context: Context): String = QuakeNetwork.from(context).lifecycleCoordinator.activeNotificationEventId()
 
     /** Registers the emergency channel. Safe to call repeatedly. */
     fun ensureChannel(context: Context, lang: DisplayLanguage = DisplayLanguage.EN) {
@@ -69,7 +68,7 @@ object WarningNotifier {
             CHANNEL_ID,
             name,
             // IMPORTANCE_HIGH is the minimum a full-screen intent is honoured at.
-            NotificationManager.IMPORTANCE_HIGH
+            NotificationManager.IMPORTANCE_HIGH,
         ).apply {
             description = desc
             enableVibration(true)
@@ -95,7 +94,7 @@ object WarningNotifier {
         context: Context,
         message: WsAlertMessage,
         decision: AlertDecision,
-        lang: DisplayLanguage = DisplayLanguage.EN
+        lang: DisplayLanguage = DisplayLanguage.EN,
     ): Boolean {
         ensureChannel(context, lang)
         return QuakeNetwork.from(context).lifecycleCoordinator.admitAndPrepareAlert(
@@ -110,10 +109,8 @@ object WarningNotifier {
      */
     fun clear(
         context: Context,
-        standDownEventId: String = ""
-    ): ActiveAlertBoard.StandDownResult {
-        return QuakeNetwork.from(context).lifecycleCoordinator.standDown(standDownEventId)
-    }
+        standDownEventId: String = "",
+    ): ActiveAlertBoard.StandDownResult = QuakeNetwork.from(context).lifecycleCoordinator.standDown(standDownEventId)
 
     /**
      * Fallback audible siren when `USE_FULL_SCREEN_INTENT` is denied (e.g. after a sideload
@@ -231,7 +228,7 @@ object WarningNotifier {
     internal data class AlertParams(
         val isUpdate: Boolean,
         val onlyAlertOnce: Boolean,
-        val attachFullScreen: Boolean
+        val attachFullScreen: Boolean,
     )
 
     /**
@@ -241,13 +238,13 @@ object WarningNotifier {
     internal fun computeAlertParams(
         board: ActiveAlertBoard,
         eventId: String,
-        canUseFullScreen: Boolean
+        canUseFullScreen: Boolean,
     ): AlertParams {
         val isUpdate = eventId.isNotBlank() && board.notificationIdFor(eventId) != null
         return AlertParams(
             isUpdate = isUpdate,
             onlyAlertOnce = isUpdate,
-            attachFullScreen = !isUpdate && canUseFullScreen
+            attachFullScreen = !isUpdate && canUseFullScreen,
         )
     }
 }

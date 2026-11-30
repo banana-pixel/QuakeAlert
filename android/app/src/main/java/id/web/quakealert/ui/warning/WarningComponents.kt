@@ -95,7 +95,7 @@ fun AlertBanner(
     onSeeDetails: () -> Unit,
     onProtectionStatus: () -> Unit,
     modifier: Modifier = Modifier,
-    strings: WarningStrings = warningStrings(DisplayLanguage.EN)
+    strings: WarningStrings = warningStrings(DisplayLanguage.EN),
 ) {
     val shape = RoundedCornerShape(Dimens.AlertBannerRadius)
     val (gradient, glyph) = when (banner) {
@@ -112,22 +112,22 @@ fun AlertBanner(
             .border(Dimens.BorderThin, CardBorder, shape)
             .padding(Dimens.AlertBannerPadding),
         horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(Dimens.AlertBannerTitleGap)
+            verticalArrangement = Arrangement.spacedBy(Dimens.AlertBannerTitleGap),
         ) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(Dimens.AlertBannerInfoGap),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = banner.title,
                     style = BannerTitle,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
+                    modifier = Modifier.weight(1f, fill = false),
                 )
                 // minimumInteractiveComponentSize rather than a padded box: the glyph
                 // is drawn at its design size and only its touch target grows to the
@@ -139,7 +139,7 @@ fun AlertBanner(
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
                         .size(Dimens.AlertBannerInfoIconSize)
-                        .clickable(role = Role.Button, onClick = onProtectionStatus)
+                        .clickable(role = Role.Button, onClick = onProtectionStatus),
                 )
             }
             when (banner) {
@@ -148,15 +148,16 @@ fun AlertBanner(
                         text = banner.timeAgo,
                         style = BannerMeta,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = banner.intensityLabel,
                         style = BannerValue,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
+
                 // Two lines, unlike its sibling: this variant's line is a sentence
                 // ("Sync your location to see nearby activity"), not a label/value
                 // pair, and clipping it to one line truncated exactly the half that
@@ -165,7 +166,7 @@ fun AlertBanner(
                     text = banner.activityLabel,
                     style = BannerValue,
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
 
@@ -181,13 +182,13 @@ fun AlertBanner(
                     .border(
                         Dimens.BorderMedium,
                         AlertActionBorder,
-                        RoundedCornerShape(Dimens.AlertActionRadius)
+                        RoundedCornerShape(Dimens.AlertActionRadius),
                     )
                     .clickable(role = Role.Button, onClick = onSeeDetails)
                     .padding(
                         horizontal = Dimens.AlertActionPaddingHorizontal,
-                        vertical = Dimens.AlertActionPaddingVertical
-                    )
+                        vertical = Dimens.AlertActionPaddingVertical,
+                    ),
             ) {
                 Text(text = strings.seeDetails, style = ChipLabel)
             }
@@ -197,7 +198,7 @@ fun AlertBanner(
             painter = painterResource(id = glyph),
             contentDescription = null,
             colorFilter = ColorFilter.tint(TextPrimary),
-            modifier = Modifier.size(Dimens.AlertWaveIconSize)
+            modifier = Modifier.size(Dimens.AlertWaveIconSize),
         )
     }
 }
@@ -230,7 +231,7 @@ fun WarningOfflineNotice(
     message: String,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
-    retryLabel: String = "RETRY"
+    retryLabel: String = "RETRY",
 ) {
     val shape = RoundedCornerShape(Dimens.RadiusSmall)
 
@@ -242,19 +243,19 @@ fun WarningOfflineNotice(
             .border(Dimens.BorderThin, OfflineNoticeBorder, shape)
             .padding(Dimens.OfflineNoticePadding),
         horizontalArrangement = Arrangement.spacedBy(Dimens.OfflineNoticeGap),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(
             painter = painterResource(id = R.drawable.ic_alert_triangle),
             contentDescription = null,
             colorFilter = ColorFilter.tint(TextPrimary),
-            modifier = Modifier.size(Dimens.OfflineNoticeGlyphSize)
+            modifier = Modifier.size(Dimens.OfflineNoticeGlyphSize),
         )
 
         Text(
             text = message,
             style = CardSubtitle.copy(color = TextPrimary),
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f),
         )
 
         Box(
@@ -264,14 +265,14 @@ fun WarningOfflineNotice(
                 .border(
                     Dimens.BorderMedium,
                     AlertActionBorder,
-                    RoundedCornerShape(Dimens.AlertActionRadius)
+                    RoundedCornerShape(Dimens.AlertActionRadius),
                 )
                 .clickable(role = Role.Button, onClick = onRetry)
                 .padding(
                     horizontal = Dimens.AlertActionPaddingHorizontal,
-                    vertical = Dimens.AlertActionPaddingVertical
+                    vertical = Dimens.AlertActionPaddingVertical,
                 ),
-            contentAlignment = Alignment.Center
+            contentAlignment = Alignment.Center,
         ) {
             Text(text = retryLabel, style = ChipLabel)
         }
@@ -288,13 +289,13 @@ fun WarningDivider(modifier: Modifier = Modifier) {
         modifier = modifier
             .fillMaxWidth()
             .padding(vertical = Dimens.WarningDividerPaddingVertical),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.Center,
     ) {
         Box(
             modifier = Modifier
                 .size(width = Dimens.WarningDividerWidth, height = Dimens.WarningDividerThickness)
                 .clip(RoundedCornerShape(Dimens.WarningDividerThickness))
-                .background(WarningDividerColor)
+                .background(WarningDividerColor),
         )
     }
 }
@@ -306,30 +307,30 @@ fun WarningDivider(modifier: Modifier = Modifier) {
 @Composable
 fun PrepTipRow(
     tip: PreparednessTip,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(Dimens.PrepTipContentGap),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
                 .size(Dimens.PrepIconCircleSize)
                 .clip(RoundedCornerShape(Dimens.RadiusStadium))
                 .border(Dimens.BorderThin, PrepIconBorder, RoundedCornerShape(Dimens.RadiusStadium)),
-            contentAlignment = Alignment.Center
+            contentAlignment = Alignment.Center,
         ) {
             Image(
                 painter = painterResource(id = tip.icon),
                 contentDescription = null,
-                modifier = Modifier.size(Dimens.PrepIconGlyphSize)
+                modifier = Modifier.size(Dimens.PrepIconGlyphSize),
             )
         }
 
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(Dimens.PrepTipTextGap)
+            verticalArrangement = Arrangement.spacedBy(Dimens.PrepTipTextGap),
         ) {
             Text(
                 text = tip.title,
@@ -337,7 +338,7 @@ fun PrepTipRow(
                 fontFamily = NunitoFontFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 16.sp,
-                lineHeight = 20.sp
+                lineHeight = 20.sp,
             )
             Text(text = tip.description, style = CardSubtitle)
         }
@@ -363,7 +364,7 @@ fun PrepTipRow(
 fun EmergencyCta(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    label: String = "EMERGENCY STEPS & CONTACTS"
+    label: String = "EMERGENCY STEPS & CONTACTS",
 ) {
     val shape = RoundedCornerShape(Dimens.EmergencyCtaRadius)
 
@@ -376,11 +377,11 @@ fun EmergencyCta(
             .background(EmergencyCtaFill, shape)
             .border(Dimens.BorderMedium, EmergencyCtaBorder, shape)
             .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
-            style = ChipLabel
+            style = ChipLabel,
         )
     }
 }
@@ -398,18 +399,18 @@ fun RecentSeismicActivityModal(
     unitSystem: UnitSystem,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    lang: DisplayLanguage = DisplayLanguage.EN
+    lang: DisplayLanguage = DisplayLanguage.EN,
 ) {
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         RecentSeismicActivityCard(
             activity = activity,
             unitSystem = unitSystem,
             onDismiss = onDismiss,
             lang = lang,
-            modifier = modifier.padding(Dimens.ScreenHorizontalPadding)
+            modifier = modifier.padding(Dimens.ScreenHorizontalPadding),
         )
     }
 }
@@ -443,7 +444,7 @@ fun RecentSeismicActivityCard(
     unitSystem: UnitSystem,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    lang: DisplayLanguage = DisplayLanguage.EN
+    lang: DisplayLanguage = DisplayLanguage.EN,
 ) {
     val strings = remember(lang) { warningStrings(lang) }
     val shape = remember { RoundedCornerShape(Dimens.RadiusCard) }
@@ -467,19 +468,19 @@ fun RecentSeismicActivityCard(
             .border(Dimens.BorderThin, CardBorder, shape)
             .verticalScroll(rememberScrollState())
             .padding(Dimens.ModalPadding),
-        verticalArrangement = Arrangement.spacedBy(Dimens.EventDetailSectionGap)
+        verticalArrangement = Arrangement.spacedBy(Dimens.EventDetailSectionGap),
     ) {
         QuakeModalHeader(onDismiss = onDismiss, title = strings.cardTitle)
 
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(Dimens.EventDetailMmiColumnGap)
+            verticalArrangement = Arrangement.spacedBy(Dimens.EventDetailMmiColumnGap),
         ) {
             Text(
                 text = activity.locationLabel,
                 style = EventDetailLocation,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
             // The query, stated rather than implied. Every number below is scoped by
             // it, and a count without its radius and window is not a fact.
@@ -487,7 +488,7 @@ fun RecentSeismicActivityCard(
                 text = strings.within(radiusLabel, activity.windowDays),
                 style = EventDetailMeta,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
         }
 
@@ -503,7 +504,7 @@ fun RecentSeismicActivityCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(Dimens.EventDetailMapHeight)
-                .clip(shape)
+                .clip(shape),
         )
 
         Column(
@@ -513,18 +514,18 @@ fun RecentSeismicActivityCard(
                 .background(MetricPanelFill, statsShape)
                 .border(Dimens.BorderMedium, BorderLight, statsShape)
                 .padding(Dimens.EventDetailInfoPadding),
-            verticalArrangement = Arrangement.spacedBy(Dimens.EventDetailInfoGap)
+            verticalArrangement = Arrangement.spacedBy(Dimens.EventDetailInfoGap),
         ) {
             ActivityStatRow(
                 label = strings.confirmedEvents,
-                value = activity.countValue(lang)
+                value = activity.countValue(lang),
             )
 
             ActivityStatDivider()
 
             ActivityStatRow(
                 label = strings.mostRecent,
-                value = activity.mostRecentValue(lang)
+                value = activity.mostRecentValue(lang),
             )
 
             ActivityStatDivider()
@@ -533,14 +534,14 @@ fun RecentSeismicActivityCard(
             // month of records they are usually different events.
             ActivityStatRow(
                 label = strings.strongest,
-                value = activity.strongestValue(lang)
+                value = activity.strongestValue(lang),
             )
         }
 
         Text(
             text = strings.disclaimer,
             style = PossibilityDisclaimer,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }
@@ -560,7 +561,7 @@ private fun ActivityStatDivider(modifier: Modifier = Modifier) {
         modifier = modifier
             .fillMaxWidth()
             .height(Dimens.BorderThin)
-            .background(EventDetailDividerColor)
+            .background(EventDetailDividerColor),
     )
 }
 
@@ -574,25 +575,25 @@ private fun ActivityStatDivider(modifier: Modifier = Modifier) {
 private fun ActivityStatRow(
     label: String,
     value: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier
             .fillMaxWidth()
             .height(Dimens.EventDetailInfoRowHeight),
-        verticalArrangement = Arrangement.SpaceEvenly
+        verticalArrangement = Arrangement.SpaceEvenly,
     ) {
         Text(
             text = label,
             style = MetricLabel,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
         )
         Text(
             text = value,
             style = MetricValue,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -604,11 +605,11 @@ private fun SeismicActivityBannerPreview() {
         AlertBanner(
             banner = SeismicActivityBanner(
                 title = "No Recent Earthquake",
-                activityLabel = previewActivity.bannerLabel()
+                activityLabel = previewActivity.bannerLabel(),
             ),
             onSeeDetails = {},
             onProtectionStatus = {},
-            modifier = Modifier.padding(16.dp)
+            modifier = Modifier.padding(16.dp),
         )
     }
 }
@@ -621,11 +622,11 @@ private fun ActiveQuakeBannerPreview() {
             banner = ActiveQuakeBanner(
                 title = "Recent Earthquake Alert",
                 timeAgo = "20 minutes ago",
-                intensityLabel = "Intensity : IV (moderate)"
+                intensityLabel = "Intensity : IV (moderate)",
             ),
             onSeeDetails = {},
             onProtectionStatus = {},
-            modifier = Modifier.padding(16.dp)
+            modifier = Modifier.padding(16.dp),
         )
     }
 }
@@ -639,9 +640,9 @@ private fun PrepTipRowPreview() {
                 id = "kit",
                 icon = R.drawable.ic_prep_kit,
                 title = "Build a 72-Hour Kit",
-                description = "Pack water, non-perishable food, flashlights, extra batteries, and a first-aid kit in an easy-to-reach bag."
+                description = "Pack water, non-perishable food, flashlights, extra batteries, and a first-aid kit in an easy-to-reach bag.",
             ),
-            modifier = Modifier.padding(16.dp)
+            modifier = Modifier.padding(16.dp),
         )
     }
 }
@@ -654,7 +655,7 @@ private fun RecentSeismicActivityCardPreview() {
             activity = previewActivity,
             unitSystem = UnitSystem.METRIC,
             onDismiss = {},
-            modifier = Modifier.padding(Dimens.ScreenHorizontalPadding)
+            modifier = Modifier.padding(Dimens.ScreenHorizontalPadding),
         )
     }
 }
@@ -667,7 +668,7 @@ private val previewActivity = RecentSeismicActivity(
     mostRecent = "IV (moderate), 2 days ago",
     strongest = "V (strong), 61.5 gal",
     latitude = -6.91750,
-    longitude = 107.61910
+    longitude = 107.61910,
 )
 
 /** The quiet month — the state the card must state plainly rather than pad. */
@@ -678,11 +679,11 @@ private fun RecentSeismicActivityCardEmptyPreview() {
         RecentSeismicActivityCard(
             activity = RecentSeismicActivity(
                 locationLabel = "-6.91750, 107.61910",
-                availability = ActivityAvailability.MEASURED
+                availability = ActivityAvailability.MEASURED,
             ),
             unitSystem = UnitSystem.METRIC,
             onDismiss = {},
-            modifier = Modifier.padding(Dimens.ScreenHorizontalPadding)
+            modifier = Modifier.padding(Dimens.ScreenHorizontalPadding),
         )
     }
 }

@@ -13,39 +13,41 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AppUpdateEvaluatorTest {
-
     @Test
     fun `returns null when server release metadata is not configured`() {
-        val dto = AppVersionDto(
-            configured = false,
-            latestVersionCode = 99,
-            latestVersionName = "9.9.9",
-            downloadUrl = "https://github.com/banana-pixel/QuakeAlert/releases/latest"
-        )
+        val dto =
+            AppVersionDto(
+                configured = false,
+                latestVersionCode = 99,
+                latestVersionName = "9.9.9",
+                downloadUrl = "https://github.com/banana-pixel/QuakeAlert/releases/latest",
+            )
         assertNull(evaluateAppUpdate(dto, currentVersionCode = 5))
     }
 
     @Test
     fun `returns null when current version matches or exceeds latest`() {
-        val base = AppVersionDto(
-            configured = true,
-            latestVersionCode = 5,
-            latestVersionName = "0.9.0-beta.4",
-            minSupportedVersionCode = 5,
-            downloadUrl = "https://github.com/banana-pixel/QuakeAlert/releases/latest"
-        )
+        val base =
+            AppVersionDto(
+                configured = true,
+                latestVersionCode = 5,
+                latestVersionName = "0.9.0-beta.4",
+                minSupportedVersionCode = 5,
+                downloadUrl = "https://github.com/banana-pixel/QuakeAlert/releases/latest",
+            )
         assertNull(evaluateAppUpdate(base, currentVersionCode = 5))
         assertNull(evaluateAppUpdate(base, currentVersionCode = 6))
     }
 
     @Test
     fun `rejects insecure or malformed download urls`() {
-        val httpDto = AppVersionDto(
-            configured = true,
-            latestVersionCode = 6,
-            latestVersionName = "0.9.0-beta.5",
-            downloadUrl = "http://github.com/banana-pixel/QuakeAlert/releases/latest"
-        )
+        val httpDto =
+            AppVersionDto(
+                configured = true,
+                latestVersionCode = 6,
+                latestVersionName = "0.9.0-beta.5",
+                downloadUrl = "http://github.com/banana-pixel/QuakeAlert/releases/latest",
+            )
         assertNull(evaluateAppUpdate(httpDto, currentVersionCode = 5))
 
         val blankDto = httpDto.copy(downloadUrl = "   ")
@@ -57,14 +59,15 @@ class AppUpdateEvaluatorTest {
 
     @Test
     fun `returns optional update when version is newer and at least min supported`() {
-        val dto = AppVersionDto(
-            configured = true,
-            latestVersionCode = 6,
-            latestVersionName = " 0.9.0-beta.5 ",
-            minSupportedVersionCode = 5,
-            downloadUrl = " https://github.com/banana-pixel/QuakeAlert/releases/latest ",
-            releaseNotes = "  "
-        )
+        val dto =
+            AppVersionDto(
+                configured = true,
+                latestVersionCode = 6,
+                latestVersionName = " 0.9.0-beta.5 ",
+                minSupportedVersionCode = 5,
+                downloadUrl = " https://github.com/banana-pixel/QuakeAlert/releases/latest ",
+                releaseNotes = "  ",
+            )
         val info = evaluateAppUpdate(dto, currentVersionCode = 5)
         assertNotNull(info)
         assertEquals(6, info!!.latestVersionCode)
@@ -77,14 +80,15 @@ class AppUpdateEvaluatorTest {
 
     @Test
     fun `marks update recommended when current version is below min supported`() {
-        val dto = AppVersionDto(
-            configured = true,
-            latestVersionCode = 7,
-            latestVersionName = "0.9.0-beta.6",
-            minSupportedVersionCode = 6,
-            downloadUrl = "https://github.com/banana-pixel/QuakeAlert/releases/latest",
-            releaseNotes = "Perbaikan sirene darurat."
-        )
+        val dto =
+            AppVersionDto(
+                configured = true,
+                latestVersionCode = 7,
+                latestVersionName = "0.9.0-beta.6",
+                minSupportedVersionCode = 6,
+                downloadUrl = "https://github.com/banana-pixel/QuakeAlert/releases/latest",
+                releaseNotes = "Perbaikan sirene darurat.",
+            )
         val info = evaluateAppUpdate(dto, currentVersionCode = 5)
         assertNotNull(info)
         assertTrue(info!!.isRequired)

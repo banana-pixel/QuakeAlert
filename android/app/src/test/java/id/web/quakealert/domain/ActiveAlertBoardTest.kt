@@ -21,7 +21,6 @@ import org.junit.Test
  * the board's outcomes feed log lines.
  */
 class ActiveAlertBoardTest {
-
     @Test
     fun `first event takes the base notification id and selects itself`() {
         val board = ActiveAlertBoard()
@@ -158,7 +157,11 @@ class ActiveAlertBoardTest {
         assertEquals(2, board.fullEntries().size)
         assertEquals(
             2,
-            board.fullEntries().map { it.notificationId }.toSet().size
+            board
+                .fullEntries()
+                .map { it.notificationId }
+                .toSet()
+                .size,
         )
     }
 

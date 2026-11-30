@@ -22,14 +22,13 @@ import org.junit.Test
  * drill rig, since logcat output is not assertable from a JVM test.
  */
 class RaiseOutcomeLogTest {
-
     private val id = "8f804561-1558-45ad-8982-1ab9193be589"
 
     /** No decimal-degree coordinate pattern may appear in any line. */
     private fun assertNoPosition(line: String) {
         assertFalse(
             "log line must not carry coordinates or precise distance: $line",
-            Regex("-?\\d+\\.\\d+").containsMatchIn(line)
+            Regex("-?\\d+\\.\\d+").containsMatchIn(line),
         )
     }
 
@@ -80,7 +79,10 @@ class RaiseOutcomeLogTest {
     // (timestamps are integers and the channel is a fixed tag, so a stamp can
     // carry time without ever carrying place).
 
-    private fun assertTimestamp(line: String, stamp: Long) {
+    private fun assertTimestamp(
+        line: String,
+        stamp: Long,
+    ) {
         assertTrue("stamp must record st=$stamp verbatim: $line", line.contains("st=$stamp"))
     }
 
@@ -88,7 +90,7 @@ class RaiseOutcomeLogTest {
     private fun assertIntegerOnly(line: String) {
         assertFalse(
             "stamp line must not contain a decimal value: $line",
-            line.contains('.')
+            line.contains('.'),
         )
     }
 

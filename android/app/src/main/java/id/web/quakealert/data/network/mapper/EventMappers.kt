@@ -79,7 +79,7 @@ fun EarthquakeEvent.toHistoryItem(
     userLocation: UserLocation?,
     zone: ZoneId = ZoneId.systemDefault(),
     now: Instant = Instant.now(),
-    locale: Locale = Locale.US
+    locale: Locale = Locale.US,
 ): QuakeHistoryItem = QuakeHistoryItem(
     id = eventId,
     intensity = mmi,
@@ -93,14 +93,14 @@ fun EarthquakeEvent.toHistoryItem(
     reportingNodesLabel = QuakeFormat.reportingNodes(triggeredNodesCount, locale),
     coordinates = QuakeFormat.coordinates(latitude, longitude),
     latitude = latitude,
-    longitude = longitude
+    longitude = longitude,
 )
 
 fun List<EarthquakeEvent>.toHistoryItems(
     userLocation: UserLocation?,
     zone: ZoneId = ZoneId.systemDefault(),
     now: Instant = Instant.now(),
-    locale: Locale = Locale.US
+    locale: Locale = Locale.US,
 ): List<QuakeHistoryItem> = map { it.toHistoryItem(userLocation, zone, now, locale) }
 
 /**
@@ -110,8 +110,7 @@ fun List<EarthquakeEvent>.toHistoryItems(
  * banner reads identically whether it was seeded from REST or pushed over the
  * WebSocket.
  */
-fun EarthquakeEvent.intensityBannerLabel(locale: Locale = Locale.US): String =
-    QuakeFormat.intensityBanner(mmi = mmi, label = intensityLabel, fallbackWord = severity().name, locale = locale)
+fun EarthquakeEvent.intensityBannerLabel(locale: Locale = Locale.US): String = QuakeFormat.intensityBanner(mmi = mmi, label = intensityLabel, fallbackWord = severity().name, locale = locale)
 
 /**
  * Bare intensity read for the active alert card, e.g. "IV (moderate)" (Figma node
@@ -119,9 +118,7 @@ fun EarthquakeEvent.intensityBannerLabel(locale: Locale = Locale.US): String =
  * [id.web.quakealert.data.network.mapper.intensityValueLabel] on the realtime frame,
  * so a quake seeded from REST and the same quake pushed over the socket read alike.
  */
-fun EarthquakeEvent.intensityValueLabel(locale: Locale = Locale.US): String =
-    QuakeFormat.intensityValue(mmi = mmi, label = intensityLabel, fallbackWord = severity().name, locale = locale)
-
+fun EarthquakeEvent.intensityValueLabel(locale: Locale = Locale.US): String = QuakeFormat.intensityValue(mmi = mmi, label = intensityLabel, fallbackWord = severity().name, locale = locale)
 
 /**
  * Collapses the server's three-way severity into the two buckets the UI has a
@@ -138,14 +135,21 @@ fun EarthquakeEvent.intensityValueLabel(locale: Locale = Locale.US): String =
  * direction for a life-safety readout.
  */
 internal fun EarthquakeEvent.severity(): MmiSeverity = when {
-    intensityLabel.isNotBlank() ->
+    intensityLabel.isNotBlank() -> {
         if (intensityLabel.equals(LABEL_STRONG, ignoreCase = true)) {
             MmiSeverity.SEVERE
         } else {
             MmiSeverity.MODERATE
         }
-    pgaGal >= PGA_SEVERE_THRESHOLD_GAL -> MmiSeverity.SEVERE
-    else -> MmiSeverity.MODERATE
+    }
+
+    pgaGal >= PGA_SEVERE_THRESHOLD_GAL -> {
+        MmiSeverity.SEVERE
+    }
+
+    else -> {
+        MmiSeverity.MODERATE
+    }
 }
 
 /** Server's word for the top severity bucket. */
@@ -154,16 +158,15 @@ private const val LABEL_STRONG = "strong"
 /** PGA (gal) at which the server starts calling an event "strong". */
 private const val PGA_SEVERE_THRESHOLD_GAL = 137.2
 
-private fun String.toEventStatus(): EventStatus =
-    when {
-        equals(EventStatus.RESOLVED.name, ignoreCase = true) -> EventStatus.RESOLVED
-        // Anything unrecognised is treated as still happening: assuming an unknown
-        // state is already over is the unsafe direction to guess in.
-        else -> EventStatus.HAPPENING
-    }
+private fun String.toEventStatus(): EventStatus = when {
+    equals(EventStatus.RESOLVED.name, ignoreCase = true) -> EventStatus.RESOLVED
 
-private fun String.toInstantOrNull(): Instant? =
-    runCatching { Instant.parse(this) }.getOrNull()
+    // Anything unrecognised is treated as still happening: assuming an unknown
+    // state is already over is the unsafe direction to guess in.
+    else -> EventStatus.HAPPENING
+}
+
+private fun String.toInstantOrNull(): Instant? = runCatching { Instant.parse(this) }.getOrNull()
 
 /**
  * Falls back to the epoch for an unparseable `created_at`, which sorts the row to

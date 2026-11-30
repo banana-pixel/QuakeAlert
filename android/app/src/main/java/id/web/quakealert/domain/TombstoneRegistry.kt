@@ -10,7 +10,8 @@ enum class LedgerStorageState {
     READY,
     DEGRADED_PARTIAL_CORRUPTION,
     DEGRADED_FILE_CORRUPTION,
-    DEGRADED_IO_ERROR;
+    DEGRADED_IO_ERROR,
+    ;
 
     val isDegraded: Boolean get() = this != READY
 }
@@ -26,7 +27,10 @@ enum class TerminalDecision {
 
 sealed interface PromotionResult {
     data object NotFoundOrExpired : PromotionResult
-    data class Promoted(val putResult: PutResult) : PromotionResult
+
+    data class Promoted(
+        val putResult: PutResult,
+    ) : PromotionResult
 }
 
 /**
@@ -46,14 +50,19 @@ fun evaluateUnseenAdmissionMatrix(
     testSaturated: Boolean,
     storageState: LedgerStorageState,
 ): TerminalDecision = when (frame) {
-    IncomingFrameClassification.REAL -> when {
-        realSaturated -> TerminalDecision.REJECTED_REAL_TOMBSTONE_CAPACITY_EXHAUSTED
-        else -> TerminalDecision.PROCEED_NOT_TERMINAL
+    IncomingFrameClassification.REAL -> {
+        when {
+            realSaturated -> TerminalDecision.REJECTED_REAL_TOMBSTONE_CAPACITY_EXHAUSTED
+            else -> TerminalDecision.PROCEED_NOT_TERMINAL
+        }
     }
-    IncomingFrameClassification.TEST -> when {
-        testSaturated -> TerminalDecision.REJECTED_TEST_TOMBSTONE_CAPACITY_EXHAUSTED
-        storageState.isDegraded -> TerminalDecision.REJECTED_DEGRADED_TEST_ALERT
-        else -> TerminalDecision.PROCEED_NOT_TERMINAL
+
+    IncomingFrameClassification.TEST -> {
+        when {
+            testSaturated -> TerminalDecision.REJECTED_TEST_TOMBSTONE_CAPACITY_EXHAUSTED
+            storageState.isDegraded -> TerminalDecision.REJECTED_DEGRADED_TEST_ALERT
+            else -> TerminalDecision.PROCEED_NOT_TERMINAL
+        }
     }
 }
 
@@ -94,17 +103,19 @@ class TombstoneRegistry(
     ): PutResult {
         require(eventId.isNotBlank()) { "eventId must be non-blank" }
         val snap = clock.snapshot()
-        val targetPool = when (classification) {
-            IncomingFrameClassification.REAL -> realPool
-            IncomingFrameClassification.TEST -> testPool
-        }
+        val targetPool =
+            when (classification) {
+                IncomingFrameClassification.REAL -> realPool
+                IncomingFrameClassification.TEST -> testPool
+            }
         val existingCarryUsed = targetPool.get(eventId, snap)?.deadline?.carryUsed == true
-        val deadline = DeadlineRecord(
-            bootCount = snap.bootCount,
-            elapsedAtWriteMs = snap.elapsedRealtimeMs,
-            elapsedDeadlineMs = saturatingAdd(snap.elapsedRealtimeMs, horizonMs),
-            carryUsed = existingCarryUsed,
-        )
+        val deadline =
+            DeadlineRecord(
+                bootCount = snap.bootCount,
+                elapsedAtWriteMs = snap.elapsedRealtimeMs,
+                elapsedDeadlineMs = saturatingAdd(snap.elapsedRealtimeMs, horizonMs),
+                carryUsed = existingCarryUsed,
+            )
         return targetPool.put(eventId, deadline, snap)
     }
 
@@ -145,9 +156,13 @@ class TombstoneRegistry(
                         }
                         return TerminalDecision.REJECTED_TERMINAL
                     }
-                    PromotionResult.NotFoundOrExpired -> Unit
+
+                    PromotionResult.NotFoundOrExpired -> {
+                        Unit
+                    }
                 }
             }
+
             IncomingFrameClassification.TEST -> {
                 if (testPool.contains(eventId, snap)) return TerminalDecision.REJECTED_TERMINAL
             }

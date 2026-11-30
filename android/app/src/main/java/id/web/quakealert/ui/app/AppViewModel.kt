@@ -44,6 +44,7 @@ import java.time.Instant
  */
 sealed interface AppUiState {
     data object Loading : AppUiState
+
     data class Ready(
         val onboardingCompleted: Boolean,
         val displayLang: DisplayLanguage,
@@ -60,8 +61,9 @@ sealed interface AppUiState {
  * following unidirectional data flow, and forwards [completeOnboarding] events
  * back into the repository.
  */
-class AppViewModel(application: Application) : AndroidViewModel(application) {
-
+class AppViewModel(
+    application: Application,
+) : AndroidViewModel(application) {
     private val network = QuakeNetwork.from(application)
 
     private val repository = network.appSettings
@@ -94,7 +96,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         notificationsPermitted = context.canPostNotifications(),
         batteryUnrestricted = context.isBatteryUnrestricted(),
         fullscreenIntentGranted = context.canUseFullScreenIntentCompat(),
-        locationPermitted = context.hasLocationPermission()
+        locationPermitted = context.hasLocationPermission(),
     )
 
     init {
@@ -136,53 +138,57 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private val startupPreferences = combine(
-        repository.isOnboardingCompleted,
-        repository.language,
-        repository.notificationsEnabled
-    ) { onboardingCompleted, languageTag, alertsEnabled ->
-        StartupPreferences(
-            onboardingCompleted = onboardingCompleted,
-            displayLang = resolveDisplayLanguage(languageTag),
-            alertsEnabled = alertsEnabled
-        )
-    }
-
-    private val updateSnapshot = combine(
-        network.appUpdateChecker.isHydrated,
-        network.appUpdateChecker.bannerUpdate
-    ) { hydrated, banner ->
-        UpdateSnapshot(hydrated = hydrated, bannerUpdate = banner)
-    }
-
-    val uiState: StateFlow<AppUiState> = combine(
-        startupPreferences,
-        systemState,
-        updateSnapshot,
-        alarmVolumeLow
-    ) { prefs, system, update, isVolumeLow ->
-        if (!update.hydrated) {
-            AppUiState.Loading
-        } else {
-            AppUiState.Ready(
-                onboardingCompleted = prefs.onboardingCompleted,
-                displayLang = prefs.displayLang,
-                alertsEnabled = prefs.alertsEnabled,
-                missingPermissions = computeMissingPermissions(
-                    notificationsPermitted = system.notificationsPermitted,
-                    fullscreenIntentGranted = system.fullscreenIntentGranted,
-                    batteryUnrestricted = system.batteryUnrestricted,
-                    locationPermitted = system.locationPermitted
-                ),
-                bannerUpdate = update.bannerUpdate,
-                isAlarmVolumeLow = isVolumeLow
+    private val startupPreferences =
+        combine(
+            repository.isOnboardingCompleted,
+            repository.language,
+            repository.notificationsEnabled,
+        ) { onboardingCompleted, languageTag, alertsEnabled ->
+            StartupPreferences(
+                onboardingCompleted = onboardingCompleted,
+                displayLang = resolveDisplayLanguage(languageTag),
+                alertsEnabled = alertsEnabled,
             )
         }
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = AppUiState.Loading
-    )
+
+    private val updateSnapshot =
+        combine(
+            network.appUpdateChecker.isHydrated,
+            network.appUpdateChecker.bannerUpdate,
+        ) { hydrated, banner ->
+            UpdateSnapshot(hydrated = hydrated, bannerUpdate = banner)
+        }
+
+    val uiState: StateFlow<AppUiState> =
+        combine(
+            startupPreferences,
+            systemState,
+            updateSnapshot,
+            alarmVolumeLow,
+        ) { prefs, system, update, isVolumeLow ->
+            if (!update.hydrated) {
+                AppUiState.Loading
+            } else {
+                AppUiState.Ready(
+                    onboardingCompleted = prefs.onboardingCompleted,
+                    displayLang = prefs.displayLang,
+                    alertsEnabled = prefs.alertsEnabled,
+                    missingPermissions =
+                    computeMissingPermissions(
+                        notificationsPermitted = system.notificationsPermitted,
+                        fullscreenIntentGranted = system.fullscreenIntentGranted,
+                        batteryUnrestricted = system.batteryUnrestricted,
+                        locationPermitted = system.locationPermitted,
+                    ),
+                    bannerUpdate = update.bannerUpdate,
+                    isAlarmVolumeLow = isVolumeLow,
+                )
+            }
+        }.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = AppUiState.Loading,
+        )
 
     /**
      * Re-checks position staleness whenever the app comes to the foreground.
@@ -241,7 +247,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             audioManager.adjustStreamVolume(
                 AudioManager.STREAM_ALARM,
                 AudioManager.ADJUST_SAME,
-                AudioManager.FLAG_SHOW_UI
+                AudioManager.FLAG_SHOW_UI,
             )
         }
     }
@@ -275,21 +281,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         // Folded in two stages: the persisted preference facts first, then those against
         // the system grants and the last-alert record. `combine` is typed only to five
         // sources, and grouping is clearer here than an untyped vararg array anyway.
-        val preferences = combine(
-            repository.statusNotification,
-            repository.notificationsEnabled,
-            repository.autoSyncLocation,
-            repository.lastSyncAtMs,
-            repository.language
-        ) { enabled, alertsEnabled, autoSync, lastSyncAtMs, languageTag ->
-            StatusPreferences(enabled, alertsEnabled, autoSync, lastSyncAtMs, languageTag)
-        }
+        val preferences =
+            combine(
+                repository.statusNotification,
+                repository.notificationsEnabled,
+                repository.autoSyncLocation,
+                repository.lastSyncAtMs,
+                repository.language,
+            ) { enabled, alertsEnabled, autoSync, lastSyncAtMs, languageTag ->
+                StatusPreferences(enabled, alertsEnabled, autoSync, lastSyncAtMs, languageTag)
+            }
         viewModelScope.launch {
             combine(
                 preferences,
                 systemState,
                 repository.lastAlert,
-                network.networkMonitor.isOnline
+                network.networkMonitor.isOnline,
             ) { prefs, system, lastAlert, isOnline ->
                 // No early-out on alertsEnabled: a switched-off app still posts its
                 // status, reading "Earthquake protection disabled" — the shade line is
@@ -307,21 +314,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         autoSyncEnabled = prefs.autoSyncEnabled,
                         batteryUnrestricted = system.batteryUnrestricted,
                         lastSyncLabel = prefs.lastSyncAtMs?.let { relativeLabel(it, lang) },
-                        lastAlertLabel = lastAlert?.let {
+                        lastAlertLabel =
+                        lastAlert?.let {
                             "${it.summary}, ${relativeLabel(it.atMs, lang)}"
                         },
-                        radiusLabel = unitSystem.value.formatDistance(
-                            SafetyPolicy.ALERT_RADIUS_KM
+                        radiusLabel =
+                        unitSystem.value.formatDistance(
+                            SafetyPolicy.ALERT_RADIUS_KM,
                         ),
                         fullscreenIntentGranted = system.fullscreenIntentGranted,
                         locationPermitted = system.locationPermitted,
-                        isOnline = isOnline
+                        isOnline = isOnline,
                     ),
                     lang,
-                    prefs.enabled
+                    prefs.enabled,
                 )
-            }
-                .distinctUntilChanged()
+            }.distinctUntilChanged()
                 .collect { (status, lang, enabled) ->
                     if (enabled) {
                         StatusNotifier.notify(context, status, lang)
@@ -332,8 +340,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun relativeLabel(epochMs: Long, lang: DisplayLanguage = DisplayLanguage.EN): String =
-        QuakeFormat.relativeTime(Instant.ofEpochMilli(epochMs), Instant.now(), locale = lang.locale())
+    private fun relativeLabel(
+        epochMs: Long,
+        lang: DisplayLanguage = DisplayLanguage.EN,
+    ): String = QuakeFormat.relativeTime(Instant.ofEpochMilli(epochMs), Instant.now(), locale = lang.locale())
 
     /** Persists onboarding completion, flipping the entry point to MainScreen. */
     fun completeOnboarding() {
@@ -347,7 +357,7 @@ private data class StatusPreferences(
     val alertsEnabled: Boolean,
     val autoSyncEnabled: Boolean,
     val lastSyncAtMs: Long?,
-    val languageTag: String? = null
+    val languageTag: String? = null,
 )
 
 /** The OS-owned half of [ProtectionStatus], polled rather than observed. */
@@ -355,16 +365,16 @@ private data class SystemState(
     val notificationsPermitted: Boolean,
     val batteryUnrestricted: Boolean,
     val fullscreenIntentGranted: Boolean,
-    val locationPermitted: Boolean
+    val locationPermitted: Boolean,
 )
 
 private data class StartupPreferences(
     val onboardingCompleted: Boolean,
     val displayLang: DisplayLanguage,
-    val alertsEnabled: Boolean
+    val alertsEnabled: Boolean,
 )
 
 private data class UpdateSnapshot(
     val hydrated: Boolean,
-    val bannerUpdate: AppUpdateInfo?
+    val bannerUpdate: AppUpdateInfo?,
 )

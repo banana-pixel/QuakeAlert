@@ -65,9 +65,12 @@ Do not commit `src/secrets.h`.
 
 ```bash
 cd android
+./gradlew spotlessCheck
 ./gradlew testDebugUnitTest
 ./gradlew assembleDebug
 ```
+
+`spotlessCheck` is ratcheted from `origin/main` (only files changed since `main` are checked; do not run `spotlessApply` repo-wide).
 
 ## Pull requests
 

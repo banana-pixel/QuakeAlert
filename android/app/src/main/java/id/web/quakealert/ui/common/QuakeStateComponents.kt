@@ -29,10 +29,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import id.web.quakealert.R
 import id.web.quakealert.ui.theme.BorderLight
 import id.web.quakealert.ui.theme.CardBorder
@@ -77,7 +77,7 @@ import id.web.quakealert.ui.theme.TextPrimary
 @Composable
 fun QuakeLoadingState(
     modifier: Modifier = Modifier,
-    message: String? = null
+    message: String? = null,
 ) {
     Column(
         modifier = modifier
@@ -86,14 +86,14 @@ fun QuakeLoadingState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(
             space = Dimens.StateContentGap,
-            alignment = Alignment.CenterVertically
-        )
+            alignment = Alignment.CenterVertically,
+        ),
     ) {
         CircularProgressIndicator(
             modifier = Modifier.size(Dimens.StateSpinnerSize),
             color = TextPrimary,
             trackColor = BorderLight,
-            strokeWidth = Dimens.StateSpinnerStroke
+            strokeWidth = Dimens.StateSpinnerStroke,
         )
 
         if (message != null) {
@@ -101,7 +101,7 @@ fun QuakeLoadingState(
                 text = message,
                 style = CardSubtitle,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             )
         }
     }
@@ -132,7 +132,7 @@ fun QuakeEmptyState(
     onAction: (() -> Unit)? = null,
     secondaryActionLabel: String? = null,
     onSecondaryAction: (() -> Unit)? = null,
-    fillViewport: Boolean = true
+    fillViewport: Boolean = true,
 ) {
     val primary: (@Composable () -> Unit)? = if (actionLabel != null && onAction != null) {
         { StateAction(label = actionLabel, onClick = onAction) }
@@ -150,7 +150,7 @@ fun QuakeEmptyState(
                 modifier = Modifier
                     .clip(RoundedCornerShape(Dimens.RadiusSmall))
                     .clickable(role = Role.Button, onClick = onSecondaryAction)
-                    .padding(horizontal = Dimens.CardPaddingStart, vertical = 6.dp)
+                    .padding(horizontal = Dimens.CardPaddingStart, vertical = 6.dp),
             )
         }
     } else {
@@ -175,8 +175,9 @@ fun QuakeEmptyState(
             }
 
             primary != null -> primary
+
             else -> secondary
-        }
+        },
     )
 }
 
@@ -210,7 +211,7 @@ fun QuakeErrorState(
     onResetFilters: (() -> Unit)? = null,
     retryLabel: String = "Retry",
     resetFiltersLabel: String = "Reset Filters",
-    fillViewport: Boolean = true
+    fillViewport: Boolean = true,
 ) {
     StateBlock(
         icon = R.drawable.ic_alert_triangle_state,
@@ -229,7 +230,7 @@ fun QuakeErrorState(
             }
 
             ErrorAction.NONE -> null
-        }
+        },
     )
 }
 
@@ -254,7 +255,7 @@ fun QuakeNoDataState(
     noHistorySub: String = "Events detected by the sensor network will appear here.",
     noDataAvailable: String = "No Data Available",
     noDataFiltered: (String) -> String = { summary -> "No events $summary. Try a wider filter." },
-    resetFiltersLabel: String = "Reset Filters"
+    resetFiltersLabel: String = "Reset Filters",
 ) {
     QuakeEmptyState(
         icon = R.drawable.ic_nav_history,
@@ -266,7 +267,7 @@ fun QuakeNoDataState(
             noDataFiltered(filterSummary)
         },
         actionLabel = resetFiltersLabel.takeIf { filterSummary != null },
-        onAction = onResetFilters.takeIf { filterSummary != null }
+        onAction = onResetFilters.takeIf { filterSummary != null },
     )
 }
 
@@ -289,7 +290,7 @@ fun QuakeNoCoverageState(
     noCoverage: String = "No Sensors In This Area",
     noCoverageSub: String = "QuakeAlert's sensor network does not cover this area yet.",
     widenRadiusLabel: String = "Widen Search Radius",
-    orAddSensorLabel: String = "Or Add Your Own Sensor"
+    orAddSensorLabel: String = "Or Add Your Own Sensor",
 ) {
     QuakeEmptyState(
         icon = R.drawable.ic_nav_sensors,
@@ -299,7 +300,7 @@ fun QuakeNoCoverageState(
         actionLabel = widenRadiusLabel.takeIf { onWidenRadius != null },
         onAction = onWidenRadius,
         secondaryActionLabel = orAddSensorLabel.takeIf { onAddSensor != null },
-        onSecondaryAction = onAddSensor
+        onSecondaryAction = onAddSensor,
     )
 }
 
@@ -324,7 +325,7 @@ fun QuakeNoPositionState(
     noPosition: String = "Location Not Synced",
     noPositionSub: String = "QuakeAlert needs your location before it can show what is near you.",
     syncLocationLabel: String = "Sync Location",
-    orAddSensorLabel: String = "Or Add a Sensor"
+    orAddSensorLabel: String = "Or Add a Sensor",
 ) {
     QuakeEmptyState(
         icon = R.drawable.ic_nav_settings,
@@ -334,7 +335,7 @@ fun QuakeNoPositionState(
         actionLabel = syncLocationLabel,
         onAction = onSyncLocation,
         secondaryActionLabel = orAddSensorLabel.takeIf { onAddSensor != null },
-        onSecondaryAction = onAddSensor
+        onSecondaryAction = onAddSensor,
     )
 }
 
@@ -358,7 +359,7 @@ fun QuakeNoStationsMatchState(
     modifier: Modifier = Modifier,
     noStationsMatch: String = "No Stations Match",
     subtitle: String? = null,
-    resetFiltersLabel: String = "Reset Filters"
+    resetFiltersLabel: String = "Reset Filters",
 ) {
     QuakeEmptyState(
         icon = R.drawable.ic_nav_sensors,
@@ -366,7 +367,7 @@ fun QuakeNoStationsMatchState(
         modifier = modifier,
         subtitle = subtitle ?: status.emptyRollSubtitle,
         actionLabel = resetFiltersLabel,
-        onAction = onResetFilters
+        onAction = onResetFilters,
     )
 }
 
@@ -394,7 +395,7 @@ private fun StateBlock(
     subtitle: String?,
     modifier: Modifier = Modifier,
     fillViewport: Boolean = true,
-    action: (@Composable () -> Unit)? = null
+    action: (@Composable () -> Unit)? = null,
 ) {
     val cardShape = RoundedCornerShape(Dimens.RadiusCard)
 
@@ -405,7 +406,7 @@ private fun StateBlock(
             // fill so the card centers on the screen.
             .then(if (fillViewport) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
             .padding(horizontal = Dimens.StateBlockPadding),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.Center,
     ) {
         Column(
             modifier = Modifier
@@ -413,24 +414,23 @@ private fun StateBlock(
                 .fillMaxWidth()
                 .heightIn(min = Dimens.StateCardMinHeight)
                 .clip(cardShape)
-                .background(StateCardFill, cardShape)
                 .border(Dimens.BorderThin, CardBorder, cardShape)
                 .padding(Dimens.StateCardPadding),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
+            verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Icon(
                 painter = painterResource(id = icon),
                 contentDescription = null,
                 tint = iconTint,
-                modifier = Modifier.size(Dimens.StateCardGlyphSize)
+                modifier = Modifier.size(Dimens.StateCardGlyphSize),
             )
 
             Text(
                 text = message,
                 style = SectionTitle,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.widthIn(max = Dimens.StateCardTitleWidth)
+                modifier = Modifier.widthIn(max = Dimens.StateCardTitleWidth),
             )
 
             if (subtitle != null) {
@@ -442,17 +442,17 @@ private fun StateBlock(
                         .fillMaxWidth()
                         .background(
                             Brush.radialGradient(
-                                colors = listOf(StateCardMessageGlow, Color.Transparent)
-                            )
+                                colors = listOf(StateCardMessageGlow, Color.Transparent),
+                            ),
                         )
                         .padding(vertical = Dimens.StateTextGap),
-                    contentAlignment = Alignment.Center
+                    contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = subtitle,
                         style = StateMessage,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
@@ -474,7 +474,7 @@ private fun StateBlock(
 private fun StateAction(
     label: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(Dimens.RadiusSmall)
 
@@ -486,7 +486,7 @@ private fun StateAction(
             .background(StateCardActionFill, shape)
             .border(Dimens.BorderMedium, StateCardActionBorder, shape)
             .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.Center,
     ) {
         Text(text = label, style = ChipLabel)
     }
@@ -506,7 +506,7 @@ private fun QuakeNoDataStatePreview() {
     QuakeAlertTheme {
         QuakeNoDataState(
             filterSummary = "at MMI VI+ within 250 km in the past 7 days",
-            onResetFilters = {}
+            onResetFilters = {},
         )
     }
 }
@@ -541,7 +541,7 @@ private fun QuakeErrorStatePreview() {
     QuakeAlertTheme {
         QuakeErrorState(
             copy = errorCopy(java.net.UnknownHostException("preview")),
-            onRetry = {}
+            onRetry = {},
         )
     }
 }

@@ -17,8 +17,8 @@ import id.web.quakealert.data.network.model.CreateChatMessageRequestDto
 import id.web.quakealert.data.network.model.EventsResponseDto
 import id.web.quakealert.data.network.model.ProvisionRequestDto
 import id.web.quakealert.data.network.model.ProvisionResponseDto
-import id.web.quakealert.data.network.model.RevokeNodeRequestDto
 import id.web.quakealert.data.network.model.RerollPseudonymResponseDto
+import id.web.quakealert.data.network.model.RevokeNodeRequestDto
 import id.web.quakealert.data.network.model.SensorsResponseDto
 import id.web.quakealert.data.network.model.UpdateFcmTokenRequestDto
 import id.web.quakealert.data.network.model.UpdateLocationRequestDto
@@ -70,7 +70,7 @@ class QuakeApiClient(
      * socket through [QuakeNetwork], so eager wiring would be circular. Null in
      * tests — reporting is an observation, never a precondition of fetching.
      */
-    private val serverHealthMonitor: (() -> ServerHealthMonitor?)? = null
+    private val serverHealthMonitor: (() -> ServerHealthMonitor?)? = null,
 ) {
 
     /**
@@ -123,25 +123,24 @@ class QuakeApiClient(
         center: UserLocation? = null,
         minPgaGal: Double? = null,
         since: Instant? = null,
-        until: Instant? = null
-    ): Result<List<EarthquakeEvent>> =
-        guarded {
-            val url = eventsUrl(
-                limit = limit,
-                offset = offset,
-                rangeKm = rangeKm,
-                center = center,
-                minPgaGal = minPgaGal,
-                since = since,
-                until = until
-            )
+        until: Instant? = null,
+    ): Result<List<EarthquakeEvent>> = guarded {
+        val url = eventsUrl(
+            limit = limit,
+            offset = offset,
+            rangeKm = rangeKm,
+            center = center,
+            minPgaGal = minPgaGal,
+            since = since,
+            until = until,
+        )
 
-            val body = perform(
-                request = getRequest(url),
-                fallback = "Could not load earthquake history"
-            )
-            json.decodeFromString<EventsResponseDto>(body).events.toDomain()
-        }
+        val body = perform(
+            request = getRequest(url),
+            fallback = "Could not load earthquake history",
+        )
+        json.decodeFromString<EventsResponseDto>(body).events.toDomain()
+    }
 
     /**
      * `GET /api/v1/sensors` — the station roll *and* its envelope.
@@ -166,22 +165,22 @@ class QuakeApiClient(
 
         val body = perform(
             request = getRequest(url),
-            fallback = "Could not load sensor status"
+            fallback = "Could not load sensor status",
         )
         val dto = json.decodeFromString<SensorsResponseDto>(body)
         val snapshot = SensorNetworkSnapshot(
             rangeKm = dto.rangeKm,
             activeSensorsCount = dto.activeSensorsCount,
             nodes = dto.stations.toDomain(),
-            hasStoredLocation = sessionStore.readUserLocation() != null
+            hasStoredLocation = sessionStore.readUserLocation() != null,
         )
         serverHealthMonitor?.invoke()
             ?.reportSensorNetwork(
                 sensorNetworkStatusOf(
                     hasStoredLocation = snapshot.hasStoredLocation,
                     stationCount = snapshot.nodes.size,
-                    activeSensorsCount = snapshot.activeSensorsCount
-                )
+                    activeSensorsCount = snapshot.activeSensorsCount,
+                ),
             )
         snapshot
     }
@@ -214,7 +213,7 @@ class QuakeApiClient(
         longitude: Double,
         locationName: String? = null,
         countryIso: String? = null,
-        adminArea: String? = null
+        adminArea: String? = null,
     ): Result<String?> = guarded {
         // Both or neither, so the server is never asked to derive a channel key
         // from half a place.
@@ -226,7 +225,7 @@ class QuakeApiClient(
             longitude = longitude,
             locationName = locationName?.takeIf { it.isNotBlank() },
             countryIso = place?.first,
-            adminArea = place?.second
+            adminArea = place?.second,
         )
         val request = Request.Builder()
             .url(QuakeApiConfig.url(QuakeApiConfig.PATH_USER_LOCATION))
@@ -235,7 +234,7 @@ class QuakeApiClient(
 
         val body = perform(request = request, fallback = "Could not update your location")
         sessionStore.saveUserLocation(
-            UserLocation(latitude = latitude, longitude = longitude, locationName = locationName)
+            UserLocation(latitude = latitude, longitude = longitude, locationName = locationName),
         )
         // Read after the position is cached, and tolerant of an unparseable echo:
         // the position is already stored by the time the body is decoded, so failing
@@ -264,14 +263,14 @@ class QuakeApiClient(
         locationName: String,
         latitude: Double,
         longitude: Double,
-        stationId: String? = null
+        stationId: String? = null,
     ): Result<ProvisionedNode> = guarded {
         val payload = ProvisionRequestDto(
             stationId = stationId?.takeIf { it.isNotBlank() },
             sensorModel = sensorModel,
             locationName = locationName,
             latitude = latitude,
-            longitude = longitude
+            longitude = longitude,
         )
         val request = Request.Builder()
             .url(QuakeApiConfig.url(QuakeApiConfig.PATH_NODES_PROVISION))
@@ -302,11 +301,11 @@ class QuakeApiClient(
      */
     suspend fun revokeNode(
         stationId: String,
-        provisioningSecret: String
+        provisioningSecret: String,
     ): Result<Unit> = guarded {
         val payload = RevokeNodeRequestDto(
             stationId = stationId,
-            provisioningSecret = provisioningSecret
+            provisioningSecret = provisioningSecret,
         )
         val request = Request.Builder()
             .url(QuakeApiConfig.url(QuakeApiConfig.PATH_NODES_REVOKE))
@@ -389,7 +388,7 @@ class QuakeApiClient(
         channelId: String,
         limit: Int = DEFAULT_CHAT_LIMIT,
         before: Instant? = null,
-        ownUserId: String? = null
+        ownUserId: String? = null,
     ): Result<List<ChatMessageEntry>> = guarded {
         val url = chatMessagesUrl(channelId = channelId, limit = limit, before = before)
 
@@ -413,12 +412,12 @@ class QuakeApiClient(
     suspend fun sendChatMessage(
         channelId: String,
         body: String,
-        clientMessageId: String
+        clientMessageId: String,
     ): Result<ChatMessageEntry> = guarded {
         val payload = CreateChatMessageRequestDto(
             channelId = channelId,
             message = body,
-            clientMessageId = clientMessageId
+            clientMessageId = clientMessageId,
         )
         val request = Request.Builder()
             .url(QuakeApiConfig.url(QuakeApiConfig.PATH_CHAT_MESSAGES))
@@ -442,32 +441,30 @@ class QuakeApiClient(
      *
      * @param limit clamped to the contract's 1..50; the server answers 400 above it.
      */
-    suspend fun fetchBroadcasts(limit: Int = DEFAULT_BROADCAST_LIMIT): Result<List<OperatorUpdate>> =
-        guarded {
-            val body = perform(
-                request = getRequest(broadcastsUrl(limit)),
-                fallback = "Could not load updates"
-            )
-            json.decodeFromString<BroadcastsResponseDto>(body).toOperatorUpdates()
-        }
+    suspend fun fetchBroadcasts(limit: Int = DEFAULT_BROADCAST_LIMIT): Result<List<OperatorUpdate>> = guarded {
+        val body = perform(
+            request = getRequest(broadcastsUrl(limit)),
+            fallback = "Could not load updates",
+        )
+        json.decodeFromString<BroadcastsResponseDto>(body).toOperatorUpdates()
+    }
 
     /**
      * `GET /api/v1/app/version` — public, identity-free release metadata for
      * sideload update checks. Uses [performOnce] directly so it never triggers
      * anonymous identity bootstrap or attaches a Bearer token.
      */
-    suspend fun fetchAppVersion(): Result<AppVersionDto> =
-        guarded {
-            val request = Request.Builder()
-                .url(QuakeApiConfig.url(QuakeApiConfig.PATH_APP_VERSION))
-                .get()
-                .build()
-            val body = performOnce(
-                request = request,
-                fallback = "Could not check for updates"
-            )
-            json.decodeFromString<AppVersionDto>(body)
-        }
+    suspend fun fetchAppVersion(): Result<AppVersionDto> = guarded {
+        val request = Request.Builder()
+            .url(QuakeApiConfig.url(QuakeApiConfig.PATH_APP_VERSION))
+            .get()
+            .build()
+        val body = performOnce(
+            request = request,
+            fallback = "Could not check for updates",
+        )
+        json.decodeFromString<AppVersionDto>(body)
+    }
 
     /**
      * This device's `user_id`, or null before the identity bootstrap has run.
@@ -484,14 +481,13 @@ class QuakeApiClient(
      * Runs [block], converting a failure into [Result.failure] while letting
      * coroutine cancellation through untouched.
      */
-    private suspend fun <T> guarded(block: suspend () -> T): Result<T> =
-        try {
-            Result.success(block())
-        } catch (cancellation: CancellationException) {
-            throw cancellation
-        } catch (throwable: Throwable) {
-            Result.failure(throwable)
-        }
+    private suspend fun <T> guarded(block: suspend () -> T): Result<T> = try {
+        Result.success(block())
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (throwable: Throwable) {
+        Result.failure(throwable)
+    }
 
     /**
      * Issues [request] with a valid token, retrying exactly once through a fresh
@@ -515,18 +511,17 @@ class QuakeApiClient(
         }
     }
 
-    private suspend fun performOnce(request: Request, fallback: String): String =
-        client.newCall(request).awaitResponse { response ->
-            val body = response.body?.string().orEmpty()
-            if (!response.isSuccessful) {
-                throw ApiException.from(
-                    httpCode = response.code,
-                    error = json.decodeApiError(body),
-                    fallback = "$fallback (HTTP ${response.code})."
-                )
-            }
-            body
+    private suspend fun performOnce(request: Request, fallback: String): String = client.newCall(request).awaitResponse { response ->
+        val body = response.body?.string().orEmpty()
+        if (!response.isSuccessful) {
+            throw ApiException.from(
+                httpCode = response.code,
+                error = json.decodeApiError(body),
+                fallback = "$fallback (HTTP ${response.code}).",
+            )
         }
+        body
+    }
 
     /**
      * Public rather than private: the query bounds are the contract's, not this
@@ -587,46 +582,46 @@ class QuakeApiClient(
             center: UserLocation? = null,
             minPgaGal: Double? = null,
             since: Instant? = null,
-            until: Instant? = null
-        ): HttpUrl =
-            QuakeApiConfig.url(QuakeApiConfig.PATH_EVENTS).toHttpUrl().newBuilder()
-                .addQueryParameter("limit", limit.coerceIn(MIN_LIMIT, MAX_LIMIT).toString())
-                .addQueryParameter("offset", offset.coerceIn(0, MAX_OFFSET).toString())
-                .apply {
-                    // Both or neither: a radius without a centre is a 400, so a caller
-                    // that has the radius but no stored fix gets an unfiltered page.
-                    if (rangeKm != null && center != null) {
-                        addQueryParameter(
-                            "range_km",
-                            rangeKm.coerceIn(MIN_RANGE_KM, MAX_RANGE_KM).toString()
-                        )
-                        addQueryParameter("latitude", center.latitude.toString())
-                        addQueryParameter("longitude", center.longitude.toString())
-                    }
-
-                    // Unset criteria are omitted rather than sent as a neutral value:
-                    // `min_pga=0` would be a filter the server has to evaluate, and a
-                    // zero-width time range would be a 400.
-                    minPgaGal?.let {
-                        addQueryParameter(
-                            "min_pga",
-                            it.coerceIn(0.0, MAX_MIN_PGA_GAL).toString()
-                        )
-                    }
-                    // Swapped bounds are a 400 on the server; drop the pair here so a
-                    // filter-sheet slip shows an unfiltered page rather than an error.
-                    if (since == null || until == null || !since.isAfter(until)) {
-                        since?.let { addQueryParameter("since", RFC3339.format(it)) }
-                        until?.let { addQueryParameter("until", RFC3339.format(it)) }
-                    }
+            until: Instant? = null,
+        ): HttpUrl = QuakeApiConfig.url(QuakeApiConfig.PATH_EVENTS).toHttpUrl().newBuilder()
+            .addQueryParameter("limit", limit.coerceIn(MIN_LIMIT, MAX_LIMIT).toString())
+            .addQueryParameter("offset", offset.coerceIn(0, MAX_OFFSET).toString())
+            .apply {
+                // Both or neither: a radius without a centre is a 400, so a caller
+                // that has the radius but no stored fix gets an unfiltered page.
+                if (rangeKm != null && center != null) {
+                    addQueryParameter(
+                        "range_km",
+                        rangeKm.coerceIn(MIN_RANGE_KM, MAX_RANGE_KM).toString(),
+                    )
+                    addQueryParameter("latitude", center.latitude.toString())
+                    addQueryParameter("longitude", center.longitude.toString())
                 }
-                .build()
+
+                // Unset criteria are omitted rather than sent as a neutral value:
+                // `min_pga=0` would be a filter the server has to evaluate, and a
+                // zero-width time range would be a 400.
+                minPgaGal?.let {
+                    addQueryParameter(
+                        "min_pga",
+                        it.coerceIn(0.0, MAX_MIN_PGA_GAL).toString(),
+                    )
+                }
+                // Swapped bounds are a 400 on the server; drop the pair here so a
+                // filter-sheet slip shows an unfiltered page rather than an error.
+                if (since == null || until == null || !since.isAfter(until)) {
+                    since?.let { addQueryParameter("since", RFC3339.format(it)) }
+                    until?.let { addQueryParameter("until", RFC3339.format(it)) }
+                }
+            }
+            .build()
 
         /**
          * Assembles the `GET /api/v1/sensors` URL. No centre is sent — this endpoint
          * measures from the position the server holds — so only `range_km` appears,
          * clamped to this endpoint's narrower 1..500 ceiling.
          */
+
         /**
          * Assembles the `GET /api/v1/chat/messages` URL.
          *
@@ -637,41 +632,38 @@ class QuakeApiClient(
         internal fun chatMessagesUrl(
             channelId: String,
             limit: Int = DEFAULT_CHAT_LIMIT,
-            before: Instant? = null
-        ): HttpUrl =
-            QuakeApiConfig.url(QuakeApiConfig.PATH_CHAT_MESSAGES).toHttpUrl().newBuilder()
-                .apply {
-                    // Omitted rather than sent blank: the server defaults an absent
-                    // channel_id to `global`, but an empty one is still a value.
-                    channelId.takeIf { it.isNotBlank() }
-                        ?.let { addQueryParameter("channel_id", it) }
-                    addQueryParameter(
-                        "limit",
-                        limit.coerceIn(MIN_LIMIT, MAX_CHAT_LIMIT).toString()
-                    )
-                    before?.let { addQueryParameter("before", RFC3339.format(it)) }
-                }
-                .build()
+            before: Instant? = null,
+        ): HttpUrl = QuakeApiConfig.url(QuakeApiConfig.PATH_CHAT_MESSAGES).toHttpUrl().newBuilder()
+            .apply {
+                // Omitted rather than sent blank: the server defaults an absent
+                // channel_id to `global`, but an empty one is still a value.
+                channelId.takeIf { it.isNotBlank() }
+                    ?.let { addQueryParameter("channel_id", it) }
+                addQueryParameter(
+                    "limit",
+                    limit.coerceIn(MIN_LIMIT, MAX_CHAT_LIMIT).toString(),
+                )
+                before?.let { addQueryParameter("before", RFC3339.format(it)) }
+            }
+            .build()
 
         /** Assembles the `GET /api/v1/broadcasts` URL. */
-        internal fun broadcastsUrl(limit: Int = DEFAULT_BROADCAST_LIMIT): HttpUrl =
-            QuakeApiConfig.url(QuakeApiConfig.PATH_BROADCASTS).toHttpUrl().newBuilder()
-                .addQueryParameter(
-                    "limit",
-                    limit.coerceIn(MIN_LIMIT, MAX_BROADCAST_LIMIT).toString()
-                )
-                .build()
+        internal fun broadcastsUrl(limit: Int = DEFAULT_BROADCAST_LIMIT): HttpUrl = QuakeApiConfig.url(QuakeApiConfig.PATH_BROADCASTS).toHttpUrl().newBuilder()
+            .addQueryParameter(
+                "limit",
+                limit.coerceIn(MIN_LIMIT, MAX_BROADCAST_LIMIT).toString(),
+            )
+            .build()
 
-        internal fun sensorsUrl(rangeKm: Int? = null): HttpUrl =
-            QuakeApiConfig.url(QuakeApiConfig.PATH_SENSORS).toHttpUrl().newBuilder()
-                .apply {
-                    rangeKm?.let {
-                        addQueryParameter(
-                            "range_km",
-                            it.coerceIn(MIN_RANGE_KM, MAX_SENSOR_RANGE_KM).toString()
-                        )
-                    }
+        internal fun sensorsUrl(rangeKm: Int? = null): HttpUrl = QuakeApiConfig.url(QuakeApiConfig.PATH_SENSORS).toHttpUrl().newBuilder()
+            .apply {
+                rangeKm?.let {
+                    addQueryParameter(
+                        "range_km",
+                        it.coerceIn(MIN_RANGE_KM, MAX_SENSOR_RANGE_KM).toString(),
+                    )
                 }
-                .build()
+            }
+            .build()
     }
 }

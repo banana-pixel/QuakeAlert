@@ -43,9 +43,8 @@ class ServerHealthMonitor(
     private val networkMonitor: NetworkMonitor,
     private val webSocketClient: QuakeWebSocketClient,
     private val probe: HealthProbe,
-    scope: CoroutineScope
+    scope: CoroutineScope,
 ) {
-
     /**
      * The sensor-fleet signal, written from the data layer (see
      * [sensorNetworkStatusOf]) rather than from whichever ViewModel happens to be
@@ -84,18 +83,19 @@ class ServerHealthMonitor(
                 if (online) pollLoop() else flow { emit(ProbeOutcome.FAILED) }
             },
             webSocketClient.connectionState,
-            sensorNetwork
+            sensorNetwork,
         ) { online, probeOutcome, socket, sensors ->
             evaluateServerHealth(online, probeOutcome, socket, sensors)
         }
 
-    val health: StateFlow<ServerHealth> = combined
-        .distinctUntilChanged()
-        .stateIn(
-            scope = scope,
-            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
-            initialValue = ServerHealth.CHECKING
-        )
+    val health: StateFlow<ServerHealth> =
+        combined
+            .distinctUntilChanged()
+            .stateIn(
+                scope = scope,
+                started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+                initialValue = ServerHealth.CHECKING,
+            )
 
     companion object {
         /** Steady-state poll period; ~2 requests/min of ~150 bytes. */

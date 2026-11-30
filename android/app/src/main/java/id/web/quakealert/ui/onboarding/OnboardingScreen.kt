@@ -15,8 +15,8 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,10 +54,10 @@ import id.web.quakealert.device.canUseFullScreenIntentCompat
 import id.web.quakealert.device.openFullscreenIntentSettings
 import id.web.quakealert.domain.DisplayLanguage
 import id.web.quakealert.service.AlertRaiser
-import id.web.quakealert.ui.common.TestAlertSoundDialog
 import id.web.quakealert.ui.common.QuakePageIndicator
 import id.web.quakealert.ui.common.QuakePrimaryButton
 import id.web.quakealert.ui.common.QuakeSecondaryButton
+import id.web.quakealert.ui.common.TestAlertSoundDialog
 import id.web.quakealert.ui.theme.NunitoFontFamily
 import id.web.quakealert.ui.theme.OnboardingBackgroundBrush
 import id.web.quakealert.ui.theme.QuakeAlertTheme
@@ -77,17 +77,19 @@ private fun isNotificationPermissionGranted(context: Context): Boolean {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
     return ContextCompat.checkSelfPermission(
         context,
-        Manifest.permission.POST_NOTIFICATIONS
+        Manifest.permission.POST_NOTIFICATIONS,
     ) == PackageManager.PERMISSION_GRANTED
 }
 
 /** Whether at least coarse location is granted. */
 private fun isLocationPermissionGranted(context: Context): Boolean {
     val fine = ContextCompat.checkSelfPermission(
-        context, Manifest.permission.ACCESS_FINE_LOCATION
+        context,
+        Manifest.permission.ACCESS_FINE_LOCATION,
     ) == PackageManager.PERMISSION_GRANTED
     val coarse = ContextCompat.checkSelfPermission(
-        context, Manifest.permission.ACCESS_COARSE_LOCATION
+        context,
+        Manifest.permission.ACCESS_COARSE_LOCATION,
     ) == PackageManager.PERMISSION_GRANTED
     return fine || coarse
 }
@@ -110,7 +112,7 @@ private fun isIgnoringBatteryOptimizations(context: Context): Boolean {
 fun OnboardingScreen(
     modifier: Modifier = Modifier,
     onFinish: () -> Unit = {},
-    lang: DisplayLanguage = DisplayLanguage.EN
+    lang: DisplayLanguage = DisplayLanguage.EN,
 ) {
     val strings = remember(lang) { onboardingStrings(lang) }
     val pages = rememberOnboardingPages(strings, lang)
@@ -133,11 +135,11 @@ fun OnboardingScreen(
     }
 
     val notificationLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
+        contract = ActivityResultContracts.RequestPermission(),
     ) { granted -> notificationGranted = granted }
 
     val locationLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions()
+        contract = ActivityResultContracts.RequestMultiplePermissions(),
     ) { result ->
         val granted = result.values.any { it }
         locationGranted = granted
@@ -155,7 +157,7 @@ fun OnboardingScreen(
 
     // Re-check requirements that are resolved outside the app (Settings screens).
     val settingsLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
+        contract = ActivityResultContracts.StartActivityForResult(),
     ) {
         batteryUnrestricted = isIgnoringBatteryOptimizations(context)
         fullscreenGranted = context.canUseFullScreenIntentCompat()
@@ -173,8 +175,8 @@ fun OnboardingScreen(
         locationLauncher.launch(
             arrayOf(
                 Manifest.permission.ACCESS_FINE_LOCATION,
-                Manifest.permission.ACCESS_COARSE_LOCATION
-            )
+                Manifest.permission.ACCESS_COARSE_LOCATION,
+            ),
         )
     }
 
@@ -201,9 +203,11 @@ fun OnboardingScreen(
         coroutineScope.launch {
             when (AlertRaiser.runLocalTest(context)) {
                 AlertRaiser.LocalTestOutcome.RAN -> Unit
+
                 AlertRaiser.LocalTestOutcome.SWITCH_OFF -> {
                     Toast.makeText(context, strings.enableAlertsFirst, Toast.LENGTH_SHORT).show()
                 }
+
                 AlertRaiser.LocalTestOutcome.NO_PERMISSION -> {
                     Toast.makeText(context, strings.toastEnableFirst, Toast.LENGTH_SHORT).show()
                     requestNotification()
@@ -215,13 +219,13 @@ fun OnboardingScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(OnboardingBackgroundBrush)
+            .background(OnboardingBackgroundBrush),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .systemBarsPadding()
-                .padding(vertical = 20.dp)
+                .padding(vertical = 20.dp),
         ) {
             // The pager itself spans full width (no horizontal inset) so that
             // pageSpacing reads as a clean gap between pages while swiping.
@@ -235,7 +239,7 @@ fun OnboardingScreen(
                 pageSpacing = 32.dp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f)
+                    .weight(1f),
             ) { pageIndex ->
                 OnboardingPageItem(
                     page = pages[pageIndex],
@@ -250,7 +254,7 @@ fun OnboardingScreen(
                     onTestAlert = fireTestAlert,
                     onTestAlertSound = { showTestAlertSound = true },
                     strings = strings,
-                    modifier = pageContentModifier
+                    modifier = pageContentModifier,
                 )
             }
 
@@ -261,12 +265,12 @@ fun OnboardingScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = ScreenHorizontalPadding)
+                    .padding(horizontal = ScreenHorizontalPadding),
             ) {
                 QuakePageIndicator(
                     pageCount = pages.size,
                     currentPage = pagerState.currentPage,
-                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
                 )
 
                 Spacer(modifier = Modifier.height(20.dp))
@@ -282,14 +286,14 @@ fun OnboardingScreen(
                                 onFinish()
                             }
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 } else {
                     val isLast = pagerState.currentPage == pages.lastIndex
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(20.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         QuakeSecondaryButton(
                             text = strings.back,
@@ -298,7 +302,7 @@ fun OnboardingScreen(
                                     pagerState.animateScrollToPage(pagerState.currentPage - 1)
                                 }
                             },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
                         )
                         QuakePrimaryButton(
                             text = if (isLast) strings.getStarted else strings.next,
@@ -311,7 +315,7 @@ fun OnboardingScreen(
                                     }
                                 }
                             },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
                         )
                     }
                 }
@@ -338,18 +342,18 @@ fun OnboardingPageItem(
     onTestAlert: () -> Unit,
     onTestAlertSound: () -> Unit,
     modifier: Modifier = Modifier,
-    strings: OnboardingStrings = onboardingStrings(DisplayLanguage.EN)
+    strings: OnboardingStrings = onboardingStrings(DisplayLanguage.EN),
 ) {
     Column(
         modifier = modifier.fillMaxSize(),
         verticalArrangement = Arrangement.SpaceBetween,
-        horizontalAlignment = Alignment.Start
+        horizontalAlignment = Alignment.Start,
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
-            contentAlignment = Alignment.Center
+            contentAlignment = Alignment.Center,
         ) {
             // Illustrations are full-colour vector art; render them untinted
             // (Image, not Icon) so every page shows its original artwork
@@ -360,31 +364,31 @@ fun OnboardingPageItem(
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Image(
                         painter = painterResource(id = page.iconRes),
                         contentDescription = null,
-                        modifier = Modifier.size(150.dp)
+                        modifier = Modifier.size(150.dp),
                     )
                     Image(
                         painter = painterResource(id = page.secondaryIconRes),
                         contentDescription = page.title,
-                        modifier = Modifier.size(150.dp)
+                        modifier = Modifier.size(150.dp),
                     )
                 }
             } else {
                 Image(
                     painter = painterResource(id = page.iconRes),
                     contentDescription = page.title,
-                    modifier = Modifier.size(150.dp)
+                    modifier = Modifier.size(150.dp),
                 )
             }
         }
 
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+            verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             Text(
                 text = page.title,
@@ -394,14 +398,15 @@ fun OnboardingPageItem(
                 fontSize = if (page.largeTitle) 32.sp else 24.sp,
                 lineHeight = if (page.largeTitle) 36.sp else 26.sp,
                 textAlign = TextAlign.Start,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             )
 
             when (page.kind) {
                 OnboardingPageKind.READY -> ReadyText(
                     strings = strings,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 )
+
                 else -> Text(
                     text = page.description,
                     color = TextSecondary,
@@ -410,7 +415,7 @@ fun OnboardingPageItem(
                     fontSize = 14.sp,
                     lineHeight = 24.sp,
                     textAlign = TextAlign.Start,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
 
@@ -420,7 +425,7 @@ fun OnboardingPageItem(
                     isGranted = notificationGranted,
                     grantedLabel = page.grantedLabel,
                     tapToAllowLabel = strings.tapToAllow,
-                    onClick = onRequestNotification
+                    onClick = onRequestNotification,
                 )
 
                 OnboardingPageKind.BATTERY_OPTIMIZATION -> PermissionCard(
@@ -428,7 +433,7 @@ fun OnboardingPageItem(
                     isGranted = batteryUnrestricted,
                     grantedLabel = page.grantedLabel,
                     tapToAllowLabel = strings.tapToAllow,
-                    onClick = onRequestBattery
+                    onClick = onRequestBattery,
                 )
 
                 OnboardingPageKind.FULLSCREEN_PERMISSION -> PermissionCard(
@@ -436,7 +441,7 @@ fun OnboardingPageItem(
                     isGranted = fullscreenGranted,
                     grantedLabel = page.grantedLabel,
                     tapToAllowLabel = strings.tapToAllow,
-                    onClick = onRequestFullscreen
+                    onClick = onRequestFullscreen,
                 )
 
                 OnboardingPageKind.LOCATION_PERMISSION -> PermissionCard(
@@ -444,13 +449,13 @@ fun OnboardingPageItem(
                     isGranted = locationGranted,
                     grantedLabel = page.grantedLabel,
                     tapToAllowLabel = strings.tapToAllow,
-                    onClick = onRequestLocation
+                    onClick = onRequestLocation,
                 )
 
                 OnboardingPageKind.TEST_ALERT -> TestAlertControls(
                     strings = strings,
                     onTestAlert = onTestAlert,
-                    onTestAlertSound = onTestAlertSound
+                    onTestAlertSound = onTestAlertSound,
                 )
 
                 else -> Unit
@@ -467,7 +472,7 @@ fun OnboardingPageItem(
  */
 private fun openFullscreenSettings(
     context: Context,
-    launch: (Intent) -> Unit
+    launch: (Intent) -> Unit,
 ) {
     // D-026: both the dedicated page and the fallback go through the settings
     // launcher so its return callback re-reads the grant (like battery above).
@@ -484,11 +489,11 @@ private fun openFullscreenSettings(
  */
 private fun openBatteryOptimizationSettings(
     context: Context,
-    launch: (Intent) -> Unit
+    launch: (Intent) -> Unit,
 ) {
     val direct = Intent(
         Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-        Uri.parse("package:${context.packageName}")
+        Uri.parse("package:${context.packageName}"),
     )
     if (direct.resolveActivity(context.packageManager) != null) {
         launch(direct)
@@ -515,7 +520,7 @@ private fun rememberOnboardingPages(strings: OnboardingStrings, lang: DisplayLan
                     "alert that can be notified through this app!"
             },
             actionText = strings.start,
-            largeTitle = true
+            largeTitle = true,
         ),
         OnboardingPage(
             iconRes = R.drawable.ic_sensor_chip,
@@ -535,7 +540,7 @@ private fun rememberOnboardingPages(strings: OnboardingStrings, lang: DisplayLan
                     "place your own low cost sensors on your home. Just need a stable WiFi " +
                     "network and you\u2019re good to go! Read disclaimer and guides here on " +
                     "our GitHub pages."
-            }
+            },
         ),
         OnboardingPage(
             iconRes = R.drawable.ic_notification_permission,
@@ -549,7 +554,7 @@ private fun rememberOnboardingPages(strings: OnboardingStrings, lang: DisplayLan
             },
             kind = OnboardingPageKind.NOTIFICATION_PERMISSION,
             cardTitle = if (id) "Izinkan Notifikasi" else "Allow Notification",
-            grantedLabel = strings.allowed
+            grantedLabel = strings.allowed,
         ),
         OnboardingPage(
             iconRes = R.drawable.ic_fullscreen_permission,
@@ -561,7 +566,7 @@ private fun rememberOnboardingPages(strings: OnboardingStrings, lang: DisplayLan
             },
             kind = OnboardingPageKind.FULLSCREEN_PERMISSION,
             cardTitle = if (id) "Izinkan Layar Penuh" else "Allow Full-Screen Alerts",
-            grantedLabel = strings.allowed
+            grantedLabel = strings.allowed,
         ),
         OnboardingPage(
             iconRes = R.drawable.ic_battery_optimization,
@@ -575,7 +580,7 @@ private fun rememberOnboardingPages(strings: OnboardingStrings, lang: DisplayLan
             },
             kind = OnboardingPageKind.BATTERY_OPTIMIZATION,
             cardTitle = if (id) "Matikan Pembatasan" else "Disable Restrictions",
-            grantedLabel = strings.disabled
+            grantedLabel = strings.disabled,
         ),
         OnboardingPage(
             iconRes = R.drawable.ic_location_permission,
@@ -589,7 +594,7 @@ private fun rememberOnboardingPages(strings: OnboardingStrings, lang: DisplayLan
             },
             kind = OnboardingPageKind.LOCATION_PERMISSION,
             cardTitle = if (id) "Izinkan Akses Lokasi Presisi" else "Allow Precise Location Access",
-            grantedLabel = strings.allowed
+            grantedLabel = strings.allowed,
         ),
         OnboardingPage(
             iconRes = R.drawable.ic_alert_test,
@@ -599,17 +604,16 @@ private fun rememberOnboardingPages(strings: OnboardingStrings, lang: DisplayLan
             } else {
                 "Send a test notification to make sure the notification service is working."
             },
-            kind = OnboardingPageKind.TEST_ALERT
+            kind = OnboardingPageKind.TEST_ALERT,
         ),
         OnboardingPage(
             iconRes = R.drawable.ic_ready_smiley,
             title = if (id) "Anda siap." else "You\u2019re ready.",
             description = "",
-            kind = OnboardingPageKind.READY
-        )
+            kind = OnboardingPageKind.READY,
+        ),
     )
 }
-
 
 @Preview(showBackground = true, widthDp = 402, heightDp = 874)
 @Composable

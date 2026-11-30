@@ -28,22 +28,27 @@ import kotlinx.serialization.json.Json
 enum class UpdateCheckOutcome {
     UPDATE_AVAILABLE,
     UP_TO_DATE,
-    FAILED
+    FAILED,
 }
 
 data class AppUpdateState(
     val availableUpdate: AppUpdateInfo? = null,
     val isChecking: Boolean = false,
-    val lastOutcome: UpdateCheckOutcome? = null
+    val lastOutcome: UpdateCheckOutcome? = null,
 )
 
 /** Narrow persistence port for [AppUpdateChecker] so JVM unit tests need no Android Context. */
 interface AppUpdateStorage {
     val dismissedUpdateVersionCode: Flow<Int?>
+
     suspend fun readLastAppUpdateCheckMs(): Long?
+
     fun setLastAppUpdateCheckMs(epochMs: Long)
+
     suspend fun readCachedAppVersionJson(): String?
+
     fun setCachedAppVersionJson(payload: String?)
+
     fun setDismissedUpdateVersionCode(versionCode: Int)
 }
 
@@ -61,7 +66,7 @@ class AppUpdateChecker(
     private val json: Json,
     private val scope: CoroutineScope,
     private val currentVersionCode: Int = BuildConfig.VERSION_CODE,
-    private val nowMs: () -> Long = System::currentTimeMillis
+    private val nowMs: () -> Long = System::currentTimeMillis,
 ) {
     constructor(
         apiClient: QuakeApiClient,
@@ -69,21 +74,23 @@ class AppUpdateChecker(
         json: Json,
         scope: CoroutineScope,
         currentVersionCode: Int = BuildConfig.VERSION_CODE,
-        nowMs: () -> Long = System::currentTimeMillis
+        nowMs: () -> Long = System::currentTimeMillis,
     ) : this(
         fetchAppVersion = { apiClient.fetchAppVersion() },
         settings = settings,
         json = json,
         scope = scope,
         currentVersionCode = currentVersionCode,
-        nowMs = nowMs
+        nowMs = nowMs,
     )
+
     private val mutex = Mutex()
 
     private val _state = MutableStateFlow(AppUpdateState())
     val state: StateFlow<AppUpdateState> = _state.asStateFlow()
 
     private val _isHydrated = MutableStateFlow(false)
+
     /** True once the initial cached update payload has been evaluated (for atomic startup UI). */
     val isHydrated: StateFlow<Boolean> = _isHydrated.asStateFlow()
 
@@ -100,7 +107,7 @@ class AppUpdateChecker(
         }.stateIn(
             scope = scope,
             started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = null
+            initialValue = null,
         )
 
     init {
@@ -136,10 +143,9 @@ class AppUpdateChecker(
     }
 
     /** Runs an immediate check (triggered manually from Settings). */
-    suspend fun checkNow(): UpdateCheckOutcome =
-        mutex.withLock {
-            performFetchLocked(recordManualOutcome = true)
-        }
+    suspend fun checkNow(): UpdateCheckOutcome = mutex.withLock {
+        performFetchLocked(recordManualOutcome = true)
+    }
 
     fun dismissOptionalUpdate(versionCode: Int) {
         settings.setDismissedUpdateVersionCode(versionCode)
@@ -160,7 +166,7 @@ class AppUpdateChecker(
                 _state.update {
                     it.copy(
                         isChecking = false,
-                        lastOutcome = if (recordManualOutcome) UpdateCheckOutcome.FAILED else it.lastOutcome
+                        lastOutcome = if (recordManualOutcome) UpdateCheckOutcome.FAILED else it.lastOutcome,
                     )
                 }
                 return UpdateCheckOutcome.FAILED
@@ -169,16 +175,17 @@ class AppUpdateChecker(
             val info = evaluateAppUpdate(dto, currentVersionCode)
             settings.setLastAppUpdateCheckMs(nowMs())
             settings.setCachedAppVersionJson(json.encodeToString(dto))
-            val outcome = if (info != null) {
-                UpdateCheckOutcome.UPDATE_AVAILABLE
-            } else {
-                UpdateCheckOutcome.UP_TO_DATE
-            }
+            val outcome =
+                if (info != null) {
+                    UpdateCheckOutcome.UPDATE_AVAILABLE
+                } else {
+                    UpdateCheckOutcome.UP_TO_DATE
+                }
             _state.update {
                 it.copy(
                     availableUpdate = info,
                     isChecking = false,
-                    lastOutcome = if (recordManualOutcome) outcome else it.lastOutcome
+                    lastOutcome = if (recordManualOutcome) outcome else it.lastOutcome,
                 )
             }
             outcome
@@ -189,7 +196,7 @@ class AppUpdateChecker(
             _state.update {
                 it.copy(
                     isChecking = false,
-                    lastOutcome = if (recordManualOutcome) UpdateCheckOutcome.FAILED else it.lastOutcome
+                    lastOutcome = if (recordManualOutcome) UpdateCheckOutcome.FAILED else it.lastOutcome,
                 )
             }
             UpdateCheckOutcome.FAILED

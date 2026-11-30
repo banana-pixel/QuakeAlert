@@ -49,8 +49,9 @@ import java.util.UUID
  * `ID-jawa-barat` itself would ask for a room nobody is in the moment the server's
  * normalisation changes.
  */
-class ChatViewModel(application: Application) : AndroidViewModel(application) {
-
+class ChatViewModel(
+    application: Application,
+) : AndroidViewModel(application) {
     private val apiClient: QuakeApiClient = QuakeNetwork.from(application).apiClient
 
     private val webSocketClient = QuakeNetwork.from(application).webSocketClient
@@ -61,9 +62,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val settings = AppSettingsRepository(application)
 
     /** Language user strings render in; screens collect this for components. */
-    val displayLang: StateFlow<DisplayLanguage> = settings.language
-        .map { resolveDisplayLanguage(it) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DisplayLanguage.EN)
+    val displayLang: StateFlow<DisplayLanguage> =
+        settings.language
+            .map { resolveDisplayLanguage(it) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DisplayLanguage.EN)
 
     private val _uiState = MutableStateFlow(ChatUiState(isLoading = true))
     val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
@@ -129,46 +131,48 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
         val clientMessageId = UUID.randomUUID().toString()
         val ownId = ownUserId
-        val pending = ChatMessageEntry(
-            messageId = clientMessageId,
-            channelId = channelId,
-            senderId = ownId.orEmpty(),
-            senderPseudonym = "You",
-            senderLocationTag = null,
-            body = body,
-            isAdmin = false,
-            isOwn = true,
-            createdAt = Instant.now()
-        )
+        val pending =
+            ChatMessageEntry(
+                messageId = clientMessageId,
+                channelId = channelId,
+                senderId = ownId.orEmpty(),
+                senderPseudonym = "You",
+                senderLocationTag = null,
+                body = body,
+                isAdmin = false,
+                isOwn = true,
+                createdAt = Instant.now(),
+            )
         sendStates = sendStates + (clientMessageId to ChatSendState.SENDING)
         entries = entries + pending
         _uiState.update { it.copy(draft = "", isSending = true) }
         publish()
 
         viewModelScope.launch {
-            apiClient.sendChatMessage(
-                channelId = channelId,
-                body = body,
-                clientMessageId = clientMessageId
-            ).fold(
-                onSuccess = { stored ->
-                    // Replace, not append: the pending row is dropped by id and the
-                    // stored one merged in, so the socket echo of the same message
-                    // finds it already present.
-                    entries = entries.filterNot { it.messageId == clientMessageId }
-                    sendStates = sendStates - clientMessageId
-                    merge(stored)
-                },
-                onFailure = { throwable ->
-                    Log.w(TAG, "could not send chat message", throwable)
-                    // The bubble stays, marked failed: the user needs to see which
-                    // message did not go out. Retrying reuses this same id, so a send
-                    // that actually reached the server cannot become a duplicate.
-                    sendStates = sendStates + (clientMessageId to ChatSendState.FAILED)
-                    _uiState.update { it.copy(isSending = false) }
-                    publish()
-                }
-            )
+            apiClient
+                .sendChatMessage(
+                    channelId = channelId,
+                    body = body,
+                    clientMessageId = clientMessageId,
+                ).fold(
+                    onSuccess = { stored ->
+                        // Replace, not append: the pending row is dropped by id and the
+                        // stored one merged in, so the socket echo of the same message
+                        // finds it already present.
+                        entries = entries.filterNot { it.messageId == clientMessageId }
+                        sendStates = sendStates - clientMessageId
+                        merge(stored)
+                    },
+                    onFailure = { throwable ->
+                        Log.w(TAG, "could not send chat message", throwable)
+                        // The bubble stays, marked failed: the user needs to see which
+                        // message did not go out. Retrying reuses this same id, so a send
+                        // that actually reached the server cannot become a duplicate.
+                        sendStates = sendStates + (clientMessageId to ChatSendState.FAILED)
+                        _uiState.update { it.copy(isSending = false) }
+                        publish()
+                    },
+                )
             _uiState.update { it.copy(isSending = false) }
         }
     }
@@ -190,21 +194,22 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         publish()
 
         viewModelScope.launch {
-            apiClient.sendChatMessage(
-                channelId = channelId,
-                body = pending.body,
-                clientMessageId = messageId
-            ).fold(
-                onSuccess = { stored ->
-                    entries = entries.filterNot { it.messageId == messageId }
-                    sendStates = sendStates - messageId
-                    merge(stored)
-                },
-                onFailure = { throwable ->
-                    Log.w(TAG, "could not resend chat message", throwable)
-                    sendStates = sendStates + (messageId to ChatSendState.FAILED)
-                }
-            )
+            apiClient
+                .sendChatMessage(
+                    channelId = channelId,
+                    body = pending.body,
+                    clientMessageId = messageId,
+                ).fold(
+                    onSuccess = { stored ->
+                        entries = entries.filterNot { it.messageId == messageId }
+                        sendStates = sendStates - messageId
+                        merge(stored)
+                    },
+                    onFailure = { throwable ->
+                        Log.w(TAG, "could not resend chat message", throwable)
+                        sendStates = sendStates + (messageId to ChatSendState.FAILED)
+                    },
+                )
             _uiState.update { it.copy(isSending = false) }
             publish()
         }
@@ -244,13 +249,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         sendStates = emptyMap()
         _uiState.update {
             it.copy(
-                channel = channel.toChannelInfo(
+                channel =
+                channel.toChannelInfo(
                     canSwitch = channels.size > 1,
-                    lang = displayLang.value
+                    lang = displayLang.value,
                 ),
                 items = emptyList(),
                 hasOlder = false,
-                isLoadingOlder = false
+                isLoadingOlder = false,
             )
         }
         loadMessages()
@@ -266,22 +272,23 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(isLoadingOlder = true) }
         viewModelScope.launch {
             try {
-                apiClient.fetchChatMessages(
-                    channelId = channelId,
-                    before = oldest,
-                    ownUserId = ownUserId
-                ).fold(
-                    onSuccess = { page ->
-                        merge(page)
-                        _uiState.update { it.copy(hasOlder = page.size >= PAGE_SIZE) }
-                    },
-                    onFailure = { throwable ->
-                        // Paging stops rather than replacing the conversation with an
-                        // error card: what is already on screen is still correct.
-                        Log.w(TAG, "could not load older messages", throwable)
-                        _uiState.update { it.copy(hasOlder = false) }
-                    }
-                )
+                apiClient
+                    .fetchChatMessages(
+                        channelId = channelId,
+                        before = oldest,
+                        ownUserId = ownUserId,
+                    ).fold(
+                        onSuccess = { page ->
+                            merge(page)
+                            _uiState.update { it.copy(hasOlder = page.size >= PAGE_SIZE) }
+                        },
+                        onFailure = { throwable ->
+                            // Paging stops rather than replacing the conversation with an
+                            // error card: what is already on screen is still correct.
+                            Log.w(TAG, "could not load older messages", throwable)
+                            _uiState.update { it.copy(hasOlder = false) }
+                        },
+                    )
             } finally {
                 _uiState.update { it.copy(isLoadingOlder = false) }
             }
@@ -303,9 +310,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             apiClient.fetchChatChannels().fold(
                 onSuccess = { available ->
                     channels = available
-                    val active = available.firstOrNull { it.id == activeChannelId }
-                        ?: available.firstOrNull { it.kind == ChatChannelKind.REGIONAL }
-                        ?: available.firstOrNull()
+                    val active =
+                        available.firstOrNull { it.id == activeChannelId }
+                            ?: available.firstOrNull { it.kind == ChatChannelKind.REGIONAL }
+                            ?: available.firstOrNull()
                     if (active == null) {
                         // No rooms at all is a server-side state the client cannot act
                         // on, so it reads as a failure rather than as an empty room.
@@ -313,7 +321,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             it.copy(
                                 isLoading = false,
                                 isError = true,
-                                errorCopy = errorCopy(IllegalStateException("no channels"), lang = displayLang.value)
+                                errorCopy = errorCopy(IllegalStateException("no channels"), lang = displayLang.value),
                             )
                         }
                         return@fold
@@ -327,10 +335,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         it.copy(
                             isLoading = false,
                             isError = true,
-                                errorCopy = errorCopy(throwable, lang = displayLang.value)
+                            errorCopy = errorCopy(throwable, lang = displayLang.value),
                         )
                     }
-                }
+                },
             )
         }
     }
@@ -341,31 +349,32 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, isError = false, errorCopy = null) }
             try {
-                apiClient.fetchChatMessages(
-                    channelId = channelId,
-                    ownUserId = ownUserId
-                ).fold(
-                    onSuccess = { page ->
-                        // Assigned rather than merged: this is the newest page of a
-                        // room being opened, so anything held from a previous channel
-                        // must not survive into it.
-                        entries = page.sortedBy { it.createdAt }
-                        _uiState.update { it.copy(hasOlder = page.size >= PAGE_SIZE) }
-                        publish()
-                    },
-                    onFailure = { throwable ->
-                        Log.w(TAG, "could not load chat messages", throwable)
-                        // A failure with messages already on screen is not worth
-                        // replacing them for: the room is still readable.
-                        val hadContent = entries.isNotEmpty()
-                        _uiState.update {
-                            it.copy(
-                                isError = !hadContent,
-                                errorCopy = if (hadContent) null else errorCopy(throwable)
-                            )
-                        }
-                    }
-                )
+                apiClient
+                    .fetchChatMessages(
+                        channelId = channelId,
+                        ownUserId = ownUserId,
+                    ).fold(
+                        onSuccess = { page ->
+                            // Assigned rather than merged: this is the newest page of a
+                            // room being opened, so anything held from a previous channel
+                            // must not survive into it.
+                            entries = page.sortedBy { it.createdAt }
+                            _uiState.update { it.copy(hasOlder = page.size >= PAGE_SIZE) }
+                            publish()
+                        },
+                        onFailure = { throwable ->
+                            Log.w(TAG, "could not load chat messages", throwable)
+                            // A failure with messages already on screen is not worth
+                            // replacing them for: the room is still readable.
+                            val hadContent = entries.isNotEmpty()
+                            _uiState.update {
+                                it.copy(
+                                    isError = !hadContent,
+                                    errorCopy = if (hadContent) null else errorCopy(throwable),
+                                )
+                            }
+                        },
+                    )
             } finally {
                 // The single owner of the flag, so no exit path — including scope
                 // cancellation — can leave a spinner running with nothing behind it.
@@ -462,11 +471,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 channels.firstOrNull { it.id == activeChannelId }?.let { active ->
                     _uiState.update {
                         it.copy(
-                            channel = active.toChannelInfo(
+                            channel =
+                            active.toChannelInfo(
                                 canSwitch = channels.size > 1,
-                                lang = lang
+                                lang = lang,
                             ),
-                            notice = noticeFor(channels, lang)
+                            notice = noticeFor(channels, lang),
                         )
                     }
                 }
@@ -482,16 +492,18 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
      * regional one is missing looks like a broken feature unless the reason is given
      * — and the reason is something the user can act on (sync a position in Settings).
      */
-    private fun noticeFor(available: List<ChatChannel>, lang: DisplayLanguage = DisplayLanguage.EN): String? =
-        if (available.none { it.kind == ChatChannelKind.REGIONAL }) {
-            if (lang == DisplayLanguage.ID) {
-                noticeRegionalId()
-            } else {
-                "Sync your location in Settings to join your area's channel."
-            }
+    private fun noticeFor(
+        available: List<ChatChannel>,
+        lang: DisplayLanguage = DisplayLanguage.EN,
+    ): String? = if (available.none { it.kind == ChatChannelKind.REGIONAL }) {
+        if (lang == DisplayLanguage.ID) {
+            noticeRegionalId()
         } else {
-            null
+            "Sync your location in Settings to join your area's channel."
         }
+    } else {
+        null
+    }
 
     // Indonesian branch (B2). Acuan string sistem: "Pengaturan".
     private fun noticeRegionalId(): String = "Sinkronkan lokasi di Pengaturan untuk bergabung ke kanal daerah Anda."

@@ -28,10 +28,10 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import id.web.quakealert.ui.theme.AccentBlue
 import id.web.quakealert.ui.theme.Dimens
 import id.web.quakealert.ui.theme.MapAttributionScrim
 import id.web.quakealert.ui.theme.MapAttributionText
-import id.web.quakealert.ui.theme.AccentBlue
 import id.web.quakealert.ui.theme.MapSurfaceFallback
 import id.web.quakealert.ui.theme.MicroCaption
 import id.web.quakealert.ui.theme.MmiOrange
@@ -68,7 +68,7 @@ import org.maplibre.geojson.Point
 data class MapFocus(
     val latitude: Double,
     val longitude: Double,
-    val zoom: Double = ZOOM_REGION
+    val zoom: Double = ZOOM_REGION,
 ) {
     companion object {
         /** Epicentre / single-event framing: a city and its surroundings. */
@@ -110,7 +110,7 @@ enum class MapMarkerKind {
     SELECTED,
 
     /** The device's own last synced position. */
-    USER
+    USER,
 }
 
 /**
@@ -132,7 +132,7 @@ data class MapMarker(
     val id: String,
     val latitude: Double,
     val longitude: Double,
-    val kind: MapMarkerKind
+    val kind: MapMarkerKind,
 )
 
 /**
@@ -174,7 +174,7 @@ fun QuakeMap(
     modifier: Modifier = Modifier,
     attributionAlignment: Alignment = Alignment.BottomEnd,
     markers: List<MapMarker> = emptyList(),
-    content: @Composable BoxScope.() -> Unit = {}
+    content: @Composable BoxScope.() -> Unit = {},
 ) {
     Box(modifier = modifier.background(MapSurfaceFallback)) {
         // LocalInspectionMode: Android Studio's preview renderer has no GL context,
@@ -183,7 +183,7 @@ fun QuakeMap(
             Basemap(
                 focus = focus,
                 markers = markers,
-                modifier = Modifier.matchParentSize()
+                modifier = Modifier.matchParentSize(),
             )
             MapAttribution(modifier = Modifier.align(attributionAlignment))
         }
@@ -196,7 +196,7 @@ fun QuakeMap(
 private fun Basemap(
     focus: MapFocus,
     markers: List<MapMarker>,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val mapView = rememberMapView()
 
@@ -239,14 +239,14 @@ private fun Basemap(
                         // re-fed below: adding a layer per emission would stack
                         // duplicates and throw on the second identical id.
                         style.addSource(
-                            GeoJsonSource(MARKER_SOURCE_ID, markers.toFeatureCollection())
+                            GeoJsonSource(MARKER_SOURCE_ID, markers.toFeatureCollection()),
                         )
                         MapMarkerKind.entries.forEach { style.addLayer(it.toCircleLayer()) }
                     }
                 }
             }
         },
-        modifier = modifier
+        modifier = modifier,
     )
 }
 
@@ -255,16 +255,15 @@ private fun Basemap(
  * so one source can feed every layer and a change of kind is a data change rather
  * than a layer rebuild.
  */
-private fun List<MapMarker>.toFeatureCollection(): FeatureCollection =
-    FeatureCollection.fromFeatures(
-        map { marker ->
-            Feature.fromGeometry(
-                Point.fromLngLat(marker.longitude, marker.latitude),
-                null,
-                marker.id
-            ).apply { addStringProperty(MARKER_KIND_PROPERTY, marker.kind.name) }
-        }
-    )
+private fun List<MapMarker>.toFeatureCollection(): FeatureCollection = FeatureCollection.fromFeatures(
+    map { marker ->
+        Feature.fromGeometry(
+            Point.fromLngLat(marker.longitude, marker.latitude),
+            null,
+            marker.id,
+        ).apply { addStringProperty(MARKER_KIND_PROPERTY, marker.kind.name) }
+    },
+)
 
 /**
  * One filtered circle layer per kind, rather than one layer with data-driven
@@ -283,27 +282,41 @@ private fun MapMarkerKind.toCircleLayer(): CircleLayer {
     val strokeWidth: Float
     when (this) {
         MapMarkerKind.STATION_ONLINE -> {
-            fill = StatusOnlineDot; radius = 5f
-            strokeColor = MapSurfaceFallback; strokeWidth = 1.5f
+            fill = StatusOnlineDot
+            radius = 5f
+            strokeColor = MapSurfaceFallback
+            strokeWidth = 1.5f
         }
+
         MapMarkerKind.STATION_OFFLINE -> {
-            fill = StatusOfflineDot; radius = 5f
-            strokeColor = MapSurfaceFallback; strokeWidth = 1.5f
+            fill = StatusOfflineDot
+            radius = 5f
+            strokeColor = MapSurfaceFallback
+            strokeWidth = 1.5f
         }
+
         // A counted event (D-024): one orange dot per event backing the count.
         MapMarkerKind.EVENT -> {
-            fill = MmiOrange; radius = 6f
-            strokeColor = MapSurfaceFallback; strokeWidth = 1.5f
+            fill = MmiOrange
+            radius = 6f
+            strokeColor = MapSurfaceFallback
+            strokeWidth = 1.5f
         }
+
         // The tapped station: same hue as its status would give it is not enough to
         // find in a cluster, so it is drawn larger with a white ring.
         MapMarkerKind.SELECTED -> {
-            fill = AccentBlue; radius = 8f
-            strokeColor = TextPrimary; strokeWidth = 2.5f
+            fill = AccentBlue
+            radius = 8f
+            strokeColor = TextPrimary
+            strokeWidth = 2.5f
         }
+
         MapMarkerKind.USER -> {
-            fill = TextPrimary; radius = 6f
-            strokeColor = AccentBlue; strokeWidth = 3f
+            fill = TextPrimary
+            radius = 6f
+            strokeColor = AccentBlue
+            strokeWidth = 3f
         }
     }
     return CircleLayer("$MARKER_LAYER_PREFIX${name.lowercase()}", MARKER_SOURCE_ID)
@@ -311,10 +324,10 @@ private fun MapMarkerKind.toCircleLayer(): CircleLayer {
             PropertyFactory.circleColor(fill.toArgb()),
             PropertyFactory.circleRadius(radius),
             PropertyFactory.circleStrokeColor(strokeColor.toArgb()),
-            PropertyFactory.circleStrokeWidth(strokeWidth)
+            PropertyFactory.circleStrokeWidth(strokeWidth),
         )
         .withFilter(
-            Expression.eq(Expression.get(MARKER_KIND_PROPERTY), Expression.literal(name))
+            Expression.eq(Expression.get(MARKER_KIND_PROPERTY), Expression.literal(name)),
         )
 }
 
@@ -368,18 +381,22 @@ private fun rememberMapView(): MapView {
                     mapView.onStart()
                     started = true
                 }
+
                 Lifecycle.Event.ON_RESUME -> if (!resumed) {
                     mapView.onResume()
                     resumed = true
                 }
+
                 Lifecycle.Event.ON_PAUSE -> if (resumed) {
                     mapView.onPause()
                     resumed = false
                 }
+
                 Lifecycle.Event.ON_STOP -> if (started) {
                     mapView.onStop()
                     started = false
                 }
+
                 else -> Unit
             }
         }
@@ -410,8 +427,8 @@ private fun MapAttribution(modifier: Modifier = Modifier) {
             .background(MapAttributionScrim, shape)
             .padding(
                 horizontal = Dimens.MapAttributionPaddingHorizontal,
-                vertical = Dimens.MapAttributionPaddingVertical
-            )
+                vertical = Dimens.MapAttributionPaddingVertical,
+            ),
     ) {
         Text(text = BASEMAP_ATTRIBUTION, style = MicroCaption, color = MapAttributionText)
     }
@@ -461,7 +478,7 @@ private const val BASEMAP_ATTRIBUTION = "© OpenStreetMap · © CARTO"
 fun LocationPickerMap(
     focus: MapFocus,
     onCenterSettled: (Double, Double) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val mapView = rememberMapView()
     // The listener registers once against the map; this keeps it calling the
@@ -512,7 +529,7 @@ fun LocationPickerMap(
                 }
             }
         },
-        modifier = modifier
+        modifier = modifier,
     )
 }
 

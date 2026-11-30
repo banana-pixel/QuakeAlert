@@ -6,4 +6,18 @@ plugins {
     // a google-services.json is actually present, so a checkout without Firebase
     // credentials still builds.
     alias(libs.plugins.google.services) apply false
+    alias(libs.plugins.spotless)
+}
+
+spotless {
+    kotlin {
+        target("app/src/**/*.kt")
+        ktlint(libs.versions.ktlint.get()).editorConfigOverride(
+            mapOf(
+                "ktlint_function_naming_ignore_when_annotated_with" to "Composable",
+                "ktlint_standard_kdoc" to "disabled",
+            )
+        )
+        ratchetFrom("origin/main")
+    }
 }

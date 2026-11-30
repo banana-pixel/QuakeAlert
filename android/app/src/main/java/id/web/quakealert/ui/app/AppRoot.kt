@@ -23,9 +23,9 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import id.web.quakealert.domain.resolveDisplayLanguage
 import id.web.quakealert.ui.addsensor.AddSensorViewModel
 import id.web.quakealert.ui.addsensor.AddSensorWizardDialog
-import id.web.quakealert.domain.resolveDisplayLanguage
 import id.web.quakealert.ui.main.MainScreen
 import id.web.quakealert.ui.onboarding.OnboardingScreen
 import id.web.quakealert.ui.theme.BackgroundGradientBottom
@@ -46,7 +46,7 @@ import id.web.quakealert.ui.theme.BackgroundGradientBottom
 fun AppRoot(
     modifier: Modifier = Modifier,
     openSettingsTrigger: Int = 0,
-    viewModel: AppViewModel = viewModel()
+    viewModel: AppViewModel = viewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -65,7 +65,7 @@ fun AppRoot(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(BackgroundGradientBottom)
+            .background(BackgroundGradientBottom),
     ) {
         AnimatedContent(
             targetState = uiState,
@@ -78,7 +78,7 @@ fun AppRoot(
             transitionSpec = {
                 fadeIn(tween(300)).togetherWith(fadeOut(tween(300)))
             },
-            label = "AppRootTransition"
+            label = "AppRootTransition",
         ) { state ->
             when (state) {
                 is AppUiState.Loading -> Box(modifier = Modifier.fillMaxSize())
@@ -105,7 +105,7 @@ fun AppRoot(
                             isAlarmVolumeLow = state.isAlarmVolumeLow,
                             onEnableAlerts = viewModel::enableAlerts,
                             onAdjustVolume = viewModel::openAlarmVolumeSlider,
-                            openSettingsTrigger = openSettingsTrigger
+                            openSettingsTrigger = openSettingsTrigger,
                         )
                         if (showAddSensor) {
                             val wizard: AddSensorViewModel = viewModel()
@@ -136,7 +136,7 @@ fun AppRoot(
                                 onCheckNow = wizard::onCheckNow,
                                 onBack = { wizard.onBack(dismissWizard) },
                                 onExitCancelled = wizard::onExitCancelled,
-                                onRequestExit = { wizard.requestExit(dismissWizard) }
+                                onRequestExit = { wizard.requestExit(dismissWizard) },
                             )
                         }
                     } else {
@@ -145,7 +145,7 @@ fun AppRoot(
                             // No preference exists yet pre-onboarding: the system
                             // locale decides (best practice for a global app).
                             lang = resolveDisplayLanguage(null),
-                            onFinish = viewModel::completeOnboarding
+                            onFinish = viewModel::completeOnboarding,
                         )
                     }
                 }

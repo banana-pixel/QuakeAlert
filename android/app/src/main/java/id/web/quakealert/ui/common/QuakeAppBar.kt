@@ -83,19 +83,19 @@ fun QuakeAppBar(
     health: ServerHealth,
     modifier: Modifier = Modifier,
     onUpdatesClicked: (() -> Unit)? = null,
-    lang: DisplayLanguage = DisplayLanguage.EN
+    lang: DisplayLanguage = DisplayLanguage.EN,
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
             .statusBarsPadding(),
         horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Crossfade(
             targetState = title,
             animationSpec = tween(260, easing = FastOutSlowInEasing),
-            label = "AppBarTitle"
+            label = "AppBarTitle",
         ) { currentTitle ->
             Text(
                 text = currentTitle,
@@ -103,13 +103,13 @@ fun QuakeAppBar(
                 fontFamily = NunitoFontFamily,
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 24.sp,
-                lineHeight = 26.sp
+                lineHeight = 26.sp,
             )
         }
 
         Row(
             modifier = Modifier.height(IntrinsicSize.Max),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             if (onUpdatesClicked != null) {
                 UpdatesIconButton(
@@ -121,7 +121,7 @@ fun QuakeAppBar(
                         "Buka pembaruan"
                     } else {
                         "Open Updates"
-                    }
+                    },
                 )
                 // Same gap as the All/Near pill pair, so the header's right
                 // cluster reads at the same rhythm as the filter row below it.
@@ -130,7 +130,7 @@ fun QuakeAppBar(
             ServerHealthBadge(
                 health = health,
                 modifier = Modifier.fillMaxHeight(),
-                lang = lang
+                lang = lang,
             )
         }
     }
@@ -149,7 +149,7 @@ fun QuakeAppBar(
 private fun UpdatesIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    contentDescription: String = "Open Updates"
+    contentDescription: String = "Open Updates",
 ) {
     val shape = RoundedCornerShape(Dimens.RadiusSmall)
     Box(
@@ -163,15 +163,15 @@ private fun UpdatesIconButton(
             // at the same height instead of merely similar ones.
             .padding(
                 horizontal = Dimens.BadgePaddingHorizontal,
-                vertical = Dimens.BadgePaddingVertical
+                vertical = Dimens.BadgePaddingVertical,
             ),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.Center,
     ) {
         Icon(
             painter = painterResource(id = R.drawable.ic_updates_notification),
             contentDescription = contentDescription,
             tint = TextPrimary,
-            modifier = Modifier.size(Dimens.FilterTriggerGlyphSize)
+            modifier = Modifier.size(Dimens.FilterTriggerGlyphSize),
         )
     }
 }
@@ -191,13 +191,16 @@ private fun UpdatesIconButton(
 private fun ServerHealthBadge(
     health: ServerHealth,
     modifier: Modifier = Modifier,
-    lang: DisplayLanguage = DisplayLanguage.EN
+    lang: DisplayLanguage = DisplayLanguage.EN,
 ) {
     val (fill, glyph) = when (health) {
         // Neutral grey, not amber: no verdict yet must not read as a caution.
         ServerHealth.CHECKING -> Pair(PillFill, R.drawable.ic_globe)
+
         ServerHealth.HEALTHY -> Pair(HealthyBadgeFill, R.drawable.ic_globe)
+
         ServerHealth.LIMITED -> Pair(ConnectingBadgeFill, R.drawable.ic_globe)
+
         ServerHealth.OFFLINE -> Pair(OfflineBadgeFill, R.drawable.ic_alert_triangle)
     }
     val label = health.label(lang)
@@ -214,10 +217,10 @@ private fun ServerHealthBadge(
             .border(Dimens.BorderThin, CardBorder, RoundedCornerShape(Dimens.RadiusSmall))
             .padding(
                 horizontal = Dimens.BadgePaddingHorizontal,
-                vertical = Dimens.BadgePaddingVertical
+                vertical = Dimens.BadgePaddingVertical,
             ),
         horizontalArrangement = Arrangement.spacedBy(Dimens.BadgeIconGap),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             painter = painterResource(id = glyph),
@@ -225,14 +228,14 @@ private fun ServerHealthBadge(
             // contentDescription here would make TalkBack read the glyph first.
             contentDescription = null,
             tint = TextPrimary,
-            modifier = Modifier.size(16.dp)
+            modifier = Modifier.size(16.dp),
         )
         Text(
             text = label,
             color = TextPrimary,
             fontFamily = NunitoFontFamily,
             fontWeight = FontWeight.Bold,
-            fontSize = 15.sp
+            fontSize = 15.sp,
         )
     }
 }

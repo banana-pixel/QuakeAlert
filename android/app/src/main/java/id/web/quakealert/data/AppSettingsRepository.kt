@@ -7,13 +7,13 @@ package id.web.quakealert.data
 import android.content.Context
 import android.util.Log
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.SharedPreferencesMigration
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.SharedPreferencesMigration
 import androidx.datastore.preferences.preferencesDataStore
 import id.web.quakealert.data.network.AppUpdateStorage
 import kotlinx.coroutines.CoroutineScope
@@ -39,7 +39,7 @@ private val Context.settingsDataStore: DataStore<Preferences> by preferencesData
     name = "quakealert_app_settings",
     produceMigrations = { context ->
         listOf(SharedPreferencesMigration(context, "quakealert_app_settings"))
-    }
+    },
 )
 
 /**
@@ -60,9 +60,8 @@ private val Context.settingsDataStore: DataStore<Preferences> by preferencesData
  */
 class AppSettingsRepository(
     context: Context,
-    private val scope: CoroutineScope = sharedScope
+    private val scope: CoroutineScope = sharedScope,
 ) : AppUpdateStorage {
-
     private val dataStore = context.applicationContext.settingsDataStore
 
     /**
@@ -76,11 +75,12 @@ class AppSettingsRepository(
     fun completeOnboarding() = write { it[KEY_ONBOARDING_COMPLETED] = true }
 
     /** Emits the selected distance unit system, [UnitSystem.METRIC] by default. */
-    val unitSystem: Flow<UnitSystem> = read { prefs ->
-        prefs[KEY_UNIT_SYSTEM]
-            ?.let { stored -> runCatching { UnitSystem.valueOf(stored) }.getOrNull() }
-            ?: UnitSystem.METRIC
-    }
+    val unitSystem: Flow<UnitSystem> =
+        read { prefs ->
+            prefs[KEY_UNIT_SYSTEM]
+                ?.let { stored -> runCatching { UnitSystem.valueOf(stored) }.getOrNull() }
+                ?: UnitSystem.METRIC
+        }
 
     /** Persists the distance unit system for the History / Sensors / Settings screens. */
     fun setUnitSystem(unit: UnitSystem) = write { it[KEY_UNIT_SYSTEM] = unit.name }
@@ -151,14 +151,18 @@ class AppSettingsRepository(
      *
      * The two keys are exposed as one flow so the pair can never be read half-updated.
      */
-    val lastAlert: Flow<LastAlert?> = read { prefs ->
-        val at = prefs[KEY_LAST_ALERT_AT_MS]
-        val summary = prefs[KEY_LAST_ALERT_SUMMARY]
-        if (at == null || summary.isNullOrBlank()) null else LastAlert(at, summary)
-    }
+    val lastAlert: Flow<LastAlert?> =
+        read { prefs ->
+            val at = prefs[KEY_LAST_ALERT_AT_MS]
+            val summary = prefs[KEY_LAST_ALERT_SUMMARY]
+            if (at == null || summary.isNullOrBlank()) null else LastAlert(at, summary)
+        }
 
     /** Records a shown alert, replacing any earlier one. Only the latest is kept. */
-    fun setLastAlert(summary: String, epochMs: Long) = write {
+    fun setLastAlert(
+        summary: String,
+        epochMs: Long,
+    ) = write {
         it[KEY_LAST_ALERT_AT_MS] = epochMs
         it[KEY_LAST_ALERT_SUMMARY] = summary
     }
@@ -173,8 +177,11 @@ class AppSettingsRepository(
     val lastLocalTestEventId: Flow<String?> = read { it[KEY_LAST_LOCAL_TEST_EVENT_ID] }
 
     fun setLastLocalTestEventId(eventId: String?) = write {
-        if (eventId.isNullOrBlank()) it.remove(KEY_LAST_LOCAL_TEST_EVENT_ID)
-        else it[KEY_LAST_LOCAL_TEST_EVENT_ID] = eventId
+        if (eventId.isNullOrBlank()) {
+            it.remove(KEY_LAST_LOCAL_TEST_EVENT_ID)
+        } else {
+            it[KEY_LAST_LOCAL_TEST_EVENT_ID] = eventId
+        }
     }
 
     /**
@@ -216,8 +223,11 @@ class AppSettingsRepository(
     override suspend fun readCachedAppVersionJson(): String? = cachedAppVersionJson.first()
 
     override fun setCachedAppVersionJson(payload: String?) = write {
-        if (payload.isNullOrBlank()) it.remove(KEY_CACHED_APP_VERSION_JSON)
-        else it[KEY_CACHED_APP_VERSION_JSON] = payload
+        if (payload.isNullOrBlank()) {
+            it.remove(KEY_CACHED_APP_VERSION_JSON)
+        } else {
+            it[KEY_CACHED_APP_VERSION_JSON] = payload
+        }
     }
 
     /** Latest `versionCode` whose MainScreen optional update banner was dismissed by the user. */
@@ -227,8 +237,7 @@ class AppSettingsRepository(
         it[KEY_DISMISSED_UPDATE_VERSION_CODE] = versionCode
     }
 
-    private fun <T> read(transform: (Preferences) -> T): Flow<T> =
-        dataStore.data.map(transform).distinctUntilChanged()
+    private fun <T> read(transform: (Preferences) -> T): Flow<T> = dataStore.data.map(transform).distinctUntilChanged()
 
     private fun write(mutate: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
         scope.launch {
@@ -263,4 +272,7 @@ class AppSettingsRepository(
  *
  * A pair rather than two flows because the status line reads both or neither.
  */
-data class LastAlert(val atMs: Long, val summary: String)
+data class LastAlert(
+    val atMs: Long,
+    val summary: String,
+)
