@@ -22,7 +22,7 @@ type deleteChatMessageResponse struct {
 // HandleAdminDeleteChatMessage melayani DELETE /api/v1/admin/chat/messages/{messageID}.
 func (s *Server) HandleAdminDeleteChatMessage(w http.ResponseWriter, r *http.Request) {
 	messageID := chi.URLParam(r, "messageID")
-	if !clientMessageIDPattern.MatchString(messageID) {
+	if !uuidPattern.MatchString(messageID) {
 		writeError(w, http.StatusBadRequest, "INVALID_ARGUMENT", "message_id harus UUID yang valid")
 		return
 	}
@@ -55,7 +55,7 @@ type muteChatUserResponse struct {
 // duration_minutes = 0 mencabut mute; 1..43200 menetapkan mute selama durasi tersebut.
 func (s *Server) HandleAdminMuteChatUser(w http.ResponseWriter, r *http.Request) {
 	userID := chi.URLParam(r, "userID")
-	if !clientMessageIDPattern.MatchString(userID) {
+	if !uuidPattern.MatchString(userID) {
 		writeError(w, http.StatusBadRequest, "INVALID_ARGUMENT", "user_id harus UUID yang valid")
 		return
 	}

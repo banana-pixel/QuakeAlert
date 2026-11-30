@@ -27,11 +27,11 @@ const (
 	chatSendWindow = 2 * time.Second
 )
 
-// clientMessageIDPattern mencerminkan CreateChatMessageRequest.client_message_id
-// pada kontrak (format uuid): kunci idempotensi yang cacat bentuknya ditolak
-// 400 di tepi HTTP, bukan 500 dari cast ::uuid Postgres. String kosong tetap
-// sah — artinya "tanpa kunci idempotensi" (disimpan sebagai NULL di store).
-var clientMessageIDPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+// uuidPattern mencerminkan bentuk UUID hex standar pada kontrak (format: uuid)
+// yang dipakai oleh endpoint chat dan admin: kunci idempotensi/ID yang cacat
+// bentuknya ditolak 400 di tepi HTTP, bukan 500 dari cast ::uuid Postgres.
+// String kosong pada client_message_id tetap sah (disimpan sebagai NULL).
+var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 // ChatEvent adalah pesan yang sudah tersimpan dan siap disiarkan.
 //
@@ -238,7 +238,7 @@ func (s *Server) HandleCreateChatMessage(w http.ResponseWriter, r *http.Request)
 	// Validasi bentuk sebelum apa pun yang berbiaya (keanggotaan, rate limit,
 	// tulis DB): permintaan yang cacat bentuknya tidak boleh menghabiskan
 	// kuota kirim user, dan tidak boleh mencapai cast ::uuid di store.
-	if id := strings.TrimSpace(req.ClientMessageID); id != "" && !clientMessageIDPattern.MatchString(id) {
+	if id := strings.TrimSpace(req.ClientMessageID); id != "" && !uuidPattern.MatchString(id) {
 		writeError(w, http.StatusBadRequest, "INVALID_ARGUMENT", "client_message_id harus UUID yang valid")
 		return
 	}
