@@ -1699,6 +1699,36 @@ and `.env.prod` (`PRELIM_EARLY_WARNING_VALIDITY_MS`) can be reverted to V1 value
 
 ---
 
+### D-047 - Optional OpenAI chat moderation (enabled when configured) (2026-11-30)
+
+**Context.** Community chat (`server/internal/api/chat.go`) enforces rate limits
+(per-user send window, per-IP burst, duplicate-message window), a local word
+blocklist, a URL/link ban, and repeated-character spam checks, plus operator
+delete/mute endpoints (`admin_chat.go`). An optional OpenAI Moderation API call
+(`server/internal/api/chat_moderation_ai.go`) was added to catch harassment, hate
+speech, and sexual content that static word lists miss.
+
+**Decision.**
+
+1. **Activation:** Controlled by `OPENAI_MODERATION_API_KEY` in `.env.prod`.
+   When set, the server runs the OpenAI check after rate limits and duplicate
+   checks; when empty, the call is skipped and the local filters remain the
+   enforced floor.
+2. **Data minimization:** Only `model` (`omni-moderation-latest`) and `input`
+   (the raw message body) leave the server. User ID, pseudonym, location, and IP
+   are never sent.
+3. **Fail-open posture:** Timeouts (2 s), network errors, non-200 responses,
+   malformed JSON, or empty `results` log at `Warn`, increment
+   `openAIModerationFailOpen`, and return `false` so emergency chat is never
+   blocked by a third-party outage.
+4. **Third-party retention:** Operators enabling `OPENAI_MODERATION_API_KEY`
+   accept OpenAI's API data-handling terms for chat message text.
+
+**Reversibility.** Remove or clear `OPENAI_MODERATION_API_KEY` in `.env.prod` and
+recreate the `server` container; no code or schema change is required.
+
+---
+
 ## Superseded decisions
 
 Superseded decisions are preserved, never deleted.

@@ -143,6 +143,10 @@ services:
       APP_MIN_SUPPORTED_VERSION_CODE: ${APP_MIN_SUPPORTED_VERSION_CODE:-0}
       APP_DOWNLOAD_URL: ${APP_DOWNLOAD_URL:-}
       APP_RELEASE_NOTES: ${APP_RELEASE_NOTES:-}
+
+      # Moderasi chat AI opsional (OpenAI Moderation API, D-047). Kosong =
+      # dilewati; terisi = aktif dengan perilaku fail-open.
+      OPENAI_MODERATION_API_KEY: ${OPENAI_MODERATION_API_KEY:-}
     volumes:
       # Service account FCM, read-only. Path di dalam container harus sama dengan
       # FCM_CREDENTIALS_FILE di .env.prod.

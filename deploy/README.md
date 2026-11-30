@@ -52,3 +52,11 @@ From `/opt/quakealert` (or the synced checkout acting as deploy source):
 Rollback is checkout of the previous commit + rebuild + `up -d`; a schema
 downgrade additionally needs its `down` migration and is only safe while no
 row depends on the new schema (e.g. no designated Admin Node).
+
+## Optional features
+
+- **OpenAI chat moderation (`OPENAI_MODERATION_API_KEY`):** Optional second-layer
+  check in `.env.prod` (active when set, skipped when empty). It is fail-open on
+  timeouts or upstream errors so emergency chat stays available, and sends only
+  the message body (no user ID, pseudonym, location, or IP). See `D-047` in
+  `docs/DECISIONS.md`.
