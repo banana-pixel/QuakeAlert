@@ -16,12 +16,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -201,17 +199,10 @@ private const val SPIN_DURATION_MS = 900
  * [SegmentActiveFill] and the rest use [SegmentInactiveFill]. Every pill carries
  * the same 2px white-30% stroke and 12dp radius.
  *
- * The row is [Dimens.SegmentControlWidth] wide and the pills share it equally (via
- * [RowScope.weight]), so "EN / ID" and "Metric / Imperial" have byte-identical
- * geometry and padding instead of one collapsing to two cramped boxes beside the
- * other.
- *
- * The width is fixed rather than `fillMaxWidth()`. This control lives in the
- * trailing slot of a [id.web.quakealert.ui.common.QuakeCard], which is a Row whose
- * title column is weighted: `fillMaxWidth` there resolves against the card's whole
- * width, not the space left over, so the pills took the entire row and squeezed the
- * "Units" and "Language" titles down to a sliver. A fixed width also means the two
- * controls match each other even though their titles differ in length.
+ * Each pill hugs its own label text using [Dimens.SegmentPillPaddingHorizontal]
+ * and [Dimens.SegmentPillPaddingVertical] rather than stretching to a fixed row
+ * width, so short labels like "EN" / "ID" stay compact while longer labels like
+ * "System" or "Imperial" keep full breathing room without clipping.
  *
  * @param options the selectable values.
  * @param selected the currently selected value.
@@ -227,7 +218,7 @@ fun <T> QuakeSegmentedControl(
     modifier: Modifier = Modifier
 ) {
     Row(
-        modifier = modifier.width(Dimens.SegmentControlWidth),
+        modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(Dimens.SegmentRowGap),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -235,8 +226,7 @@ fun <T> QuakeSegmentedControl(
             SegmentPill(
                 label = labelOf(option),
                 selected = option == selected,
-                onClick = { onSelect(option) },
-                modifier = Modifier.weight(1f)
+                onClick = { onSelect(option) }
             )
         }
     }
@@ -269,9 +259,8 @@ private fun SegmentPill(
             style = ChipLabel,
             color = TextPrimary,
             textAlign = TextAlign.Center,
-            // The pill is a fixed share of a fixed control, so a label that cannot
-            // fit is ellipsised rather than wrapped: two lines of text would make
-            // one pill taller than its neighbour.
+            // Single-line pill label; wrapping to two lines would make one pill
+            // taller than its neighbour.
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
