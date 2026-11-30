@@ -4,6 +4,11 @@
 
 package id.web.quakealert.ui.common
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -89,14 +94,22 @@ fun QuakeAppBar(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = title,
-            color = TextPrimary,
-            fontFamily = NunitoFontFamily,
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = 24.sp,
-            lineHeight = 26.sp
-        )
+        AnimatedContent(
+            targetState = title,
+            transitionSpec = {
+                fadeIn(tween(180)).togetherWith(fadeOut(tween(140)))
+            },
+            label = "AppBarTitle"
+        ) { currentTitle ->
+            Text(
+                text = currentTitle,
+                color = TextPrimary,
+                fontFamily = NunitoFontFamily,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 24.sp,
+                lineHeight = 26.sp
+            )
+        }
 
         Row(
             modifier = Modifier.height(IntrinsicSize.Max),

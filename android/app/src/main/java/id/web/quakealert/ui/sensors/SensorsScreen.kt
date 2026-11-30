@@ -62,6 +62,7 @@ fun SensorsRoute(
     health: ServerHealth,
     onSyncLocation: () -> Unit,
     onOpenUpdates: () -> Unit = {},
+    showTopBar: Boolean = true,
     modifier: Modifier = Modifier,
     onAddSensor: (() -> Unit)? = null,
     listState: LazyListState = rememberLazyListState(),
@@ -96,6 +97,7 @@ fun SensorsRoute(
         onRetry = viewModel::onRetry,
         onRefresh = viewModel::onRefresh,
         onAddSensor = onAddSensor,
+        showTopBar = showTopBar,
         listState = listState,
         modifier = modifier
     )
@@ -151,6 +153,7 @@ fun SensorsScreen(
     onWidenRadius: () -> Unit = {},
     onFiltersReset: () -> Unit = {},
     onRefresh: () -> Unit = {},
+    showTopBar: Boolean = true,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState()
 ) {
@@ -162,7 +165,9 @@ fun SensorsScreen(
             .padding(horizontal = Dimens.ScreenHorizontalPadding)
     ) {
         // --- Static header: title + map preview + filter row -----------------
-        QuakeAppBar(title = strings.appBar, health = health, onUpdatesClicked = onOpenUpdates, lang = lang)
+        if (showTopBar) {
+            QuakeAppBar(title = strings.appBar, health = health, onUpdatesClicked = onOpenUpdates, lang = lang)
+        }
 
         SensorMapCard(
             overview = uiState.overview,

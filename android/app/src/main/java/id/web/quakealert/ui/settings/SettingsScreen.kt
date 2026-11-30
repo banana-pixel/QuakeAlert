@@ -96,6 +96,7 @@ import id.web.quakealert.ui.theme.TextSecondary
 fun SettingsRoute(
     health: ServerHealth,
     onOpenUpdates: () -> Unit = {},
+    showTopBar: Boolean = true,
     modifier: Modifier = Modifier,
     scrollState: ScrollState = rememberScrollState(),
     viewModel: SettingsViewModel = viewModel()
@@ -210,6 +211,7 @@ fun SettingsRoute(
         onCheckForUpdates = viewModel::onCheckForUpdates,
         onDownloadUpdate = openLink,
         onReleasesClick = { openLink(ProjectLinks.RELEASES_URL) },
+        showTopBar = showTopBar,
         scrollState = scrollState,
         modifier = modifier
     )
@@ -316,6 +318,7 @@ fun SettingsScreen(
     onCheckForUpdates: () -> Unit = {},
     onDownloadUpdate: (String) -> Unit = {},
     onReleasesClick: () -> Unit = {},
+    showTopBar: Boolean = true,
     modifier: Modifier = Modifier,
     scrollState: ScrollState = rememberScrollState()
 ) {
@@ -325,12 +328,14 @@ fun SettingsScreen(
             .fillMaxSize()
             .padding(horizontal = Dimens.ScreenHorizontalPadding)
     ) {
-        QuakeAppBar(
-            title = strings.appBar,
-            health = health,
-            onUpdatesClicked = onOpenUpdates,
-            lang = uiState.language.toDisplay()
-        )
+        if (showTopBar) {
+            QuakeAppBar(
+                title = strings.appBar,
+                health = health,
+                onUpdatesClicked = onOpenUpdates,
+                lang = uiState.language.toDisplay()
+            )
+        }
 
         Column(
             modifier = Modifier

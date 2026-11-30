@@ -71,6 +71,7 @@ fun HistoryRoute(
     health: ServerHealth,
     onSyncLocation: () -> Unit,
     onOpenUpdates: () -> Unit = {},
+    showTopBar: Boolean = true,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     viewModel: HistoryViewModel = viewModel(),
@@ -124,6 +125,7 @@ fun HistoryRoute(
         onSyncLocation = onSyncLocation,
         onRefresh = viewModel::onRefresh,
         onLoadMore = viewModel::onLoadMore,
+        showTopBar = showTopBar,
         listState = listState,
         modifier = modifier
     )
@@ -186,6 +188,7 @@ fun HistoryScreen(
     onFiltersReset: () -> Unit = {},
     onRefresh: () -> Unit = {},
     onLoadMore: () -> Unit = {},
+    showTopBar: Boolean = true,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState()
 ) {
@@ -195,7 +198,9 @@ fun HistoryScreen(
             .padding(horizontal = Dimens.ScreenHorizontalPadding)
     ) {
         // --- Static header ---------------------------------------------------
-        QuakeAppBar(title = strings.appBar, health = health, onUpdatesClicked = onOpenUpdates, lang = lang)
+        if (showTopBar) {
+            QuakeAppBar(title = strings.appBar, health = health, onUpdatesClicked = onOpenUpdates, lang = lang)
+        }
 
         QuakeFilterRow(
             filter = uiState.filter,

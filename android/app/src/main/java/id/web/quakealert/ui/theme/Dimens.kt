@@ -215,8 +215,9 @@ object Dimens {
     /** Gap between segmented pills (Figma gap 6). */
     val SegmentRowGap = 6.dp
     /** Pill inner padding (Figma layout_c024a102: 14 vertical / 8 horizontal). */
-    val SegmentPillPaddingHorizontal = 8.dp
+    val SegmentPillPaddingHorizontal = 12.dp
     val SegmentPillPaddingVertical = 14.dp
+    val SegmentPillMinWidth = 48.dp
     /** Pill corner radius (Figma 12px). */
     val SegmentPillRadius = 12.dp
     /**

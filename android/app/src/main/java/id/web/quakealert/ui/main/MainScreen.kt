@@ -73,6 +73,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.CompositionLocalProvider
 import id.web.quakealert.ui.chat.ChatRoute
 import id.web.quakealert.ui.common.LocalQuakeToast
+import id.web.quakealert.ui.common.QuakeAppBar
 import id.web.quakealert.ui.common.QuakeToastHost
 import id.web.quakealert.ui.common.rememberQuakeToastState
 import id.web.quakealert.ui.history.HistoryRoute
@@ -258,26 +259,40 @@ fun MainScreen(
     ) { innerPadding ->
         CompositionLocalProvider(LocalQuakeToast provides toastState) {
             Box(modifier = Modifier.fillMaxSize()) {
-                // Smooth, non-blocking destination transition (Rule D). Enter fades and
-                // subtly scales in; exit fades out faster so the incoming screen leads.
-                AnimatedContent(
-                    targetState = selected,
-                    transitionSpec = {
-                        (fadeIn(tween(200, easing = LinearOutSlowInEasing)) +
-                            scaleIn(initialScale = 0.98f, animationSpec = tween(200)))
-                            .togetherWith(fadeOut(tween(150, easing = FastOutLinearInEasing)))
-                    },
-                    label = "MainDestinationTransition"
-                ) { destination ->
-                    Box(
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        // Reserve the bottom-bar space AND mark those insets consumed
+                        // so a descendant's imePadding() subtracts the already-applied
+                        // bottom offset instead of double-counting it (Rule A).
+                        .padding(innerPadding)
+                        .consumeWindowInsets(innerPadding)
+                ) {
+                    // Hoisted above AnimatedContent so the announcement icon and health
+                    // capsule stay stationary during tab transitions; only the title
+                    // text cross-fades cleanly inside QuakeAppBar.
+                    QuakeAppBar(
+                        title = selected.label(lang),
+                        health = health,
+                        onUpdatesClicked = openUpdates,
+                        lang = lang,
+                        modifier = Modifier.padding(horizontal = Dimens.ScreenHorizontalPadding)
+                    )
+
+                    // Smooth, non-blocking destination transition (Rule D). Enter fades and
+                    // subtly scales in; exit fades out faster so the incoming screen leads.
+                    AnimatedContent(
+                        targetState = selected,
+                        transitionSpec = {
+                            (fadeIn(tween(200, easing = LinearOutSlowInEasing)) +
+                                scaleIn(initialScale = 0.98f, animationSpec = tween(200)))
+                                .togetherWith(fadeOut(tween(150, easing = FastOutLinearInEasing)))
+                        },
+                        label = "MainDestinationTransition",
                         modifier = Modifier
-                            .fillMaxSize()
-                            // Reserve the bottom-bar space AND mark those insets consumed
-                            // so a descendant's imePadding() subtracts the already-applied
-                            // bottom offset instead of double-counting it (Rule A).
-                            .padding(innerPadding)
-                            .consumeWindowInsets(innerPadding)
-                    ) {
+                            .weight(1f)
+                            .fillMaxWidth()
+                    ) { destination ->
                         when (destination) {
                             MainDestination.HISTORY -> HistoryRoute(
                                 health = health,
@@ -287,6 +302,7 @@ fun MainScreen(
                                 // Settings — so the offer switches tabs rather than
                                 // duplicating that control here.
                                 onSyncLocation = { selected = MainDestination.SETTINGS },
+                                showTopBar = false,
                                 listState = historyListState
                             )
 
@@ -299,28 +315,31 @@ fun MainScreen(
                                 // Settings, so point at it rather than
                                 // duplicating it here.
                                 onSyncLocation = { selected = MainDestination.SETTINGS },
+                                showTopBar = false,
                                 listState = sensorsListState
                             )
 
                             MainDestination.WARNING -> WarningRoute(
                                 health = health,
                                 onOpenUpdates = openUpdates,
+                                showTopBar = false,
                                 listState = warningListState
                             )
 
                             MainDestination.CHAT -> ChatRoute(
                                 health = health,
                                 onOpenUpdates = openUpdates,
+                                showTopBar = false,
                                 listState = chatListState
                             )
 
                             MainDestination.SETTINGS -> SettingsRoute(
                                 health = health,
                                 onOpenUpdates = openUpdates,
+                                showTopBar = false,
                                 scrollState = settingsScrollState
                             )
                         }
-
                     }
                 }
 

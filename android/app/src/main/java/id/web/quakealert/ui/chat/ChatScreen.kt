@@ -52,6 +52,7 @@ import id.web.quakealert.ui.theme.TextSecondary
 fun ChatRoute(
     health: ServerHealth,
     onOpenUpdates: () -> Unit = {},
+    showTopBar: Boolean = true,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     viewModel: ChatViewModel = viewModel()
@@ -70,6 +71,7 @@ fun ChatRoute(
         onRetry = viewModel::onRetry,
         onRetrySend = viewModel::onRetrySend,
         onLoadOlder = viewModel::onLoadOlder,
+        showTopBar = showTopBar,
         listState = listState,
         modifier = modifier
     )
@@ -100,6 +102,7 @@ fun ChatScreen(
     onRetry: () -> Unit = {},
     onRetrySend: (String) -> Unit = {},
     onLoadOlder: () -> Unit = {},
+    showTopBar: Boolean = true,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState()
 ) {
@@ -111,7 +114,9 @@ fun ChatScreen(
             .padding(horizontal = Dimens.ScreenHorizontalPadding)
     ) {
         // --- Static header: title + channel card -----------------------------
-        QuakeAppBar(title = strings.appBar, health = health, onUpdatesClicked = onOpenUpdates, lang = lang)
+        if (showTopBar) {
+            QuakeAppBar(title = strings.appBar, health = health, onUpdatesClicked = onOpenUpdates, lang = lang)
+        }
 
         ChatChannelCard(
             channel = uiState.channel,

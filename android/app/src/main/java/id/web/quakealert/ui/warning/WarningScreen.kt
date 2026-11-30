@@ -56,6 +56,7 @@ import id.web.quakealert.ui.theme.SectionTitle
 fun WarningRoute(
     health: ServerHealth,
     onOpenUpdates: () -> Unit = {},
+    showTopBar: Boolean = true,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     viewModel: WarningViewModel = viewModel()
@@ -117,6 +118,7 @@ fun WarningRoute(
         onRetry = viewModel::onRetry,
         onMuteClick = viewModel::onMuteClick,
         onSosLightClick = viewModel::onSosLightClick,
+        showTopBar = showTopBar,
         listState = listState,
         modifier = modifier
     )
@@ -181,6 +183,7 @@ fun WarningScreen(
     onRetry: () -> Unit,
     onMuteClick: () -> Unit,
     onSosLightClick: () -> Unit,
+    showTopBar: Boolean = true,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState()
 ) {
@@ -192,7 +195,9 @@ fun WarningScreen(
     ) {
         // Rendered once, outside the branch: the header is the one part of the screen
         // the emergency state keeps, unchanged from the resting screen.
-        QuakeAppBar(title = strings.appBar, health = health, onUpdatesClicked = onOpenUpdates, lang = lang)
+        if (showTopBar) {
+            QuakeAppBar(title = strings.appBar, health = health, onUpdatesClicked = onOpenUpdates, lang = lang)
+        }
 
         when (uiState) {
             is WarningUiState.Idle -> IdleBody(
