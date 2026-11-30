@@ -158,7 +158,7 @@ class AppUpdateCheckerTest {
     }
 
     @Test
-    fun `recommendedBannerUpdate stays non-dismissible when below min_supported_version_code`() = runTest {
+    fun `bannerUpdate stays non-dismissible when below min_supported_version_code`() = runTest {
         var latestCode = 7
         val storage = InMemoryAppUpdateStorage()
         val checkerScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
@@ -171,17 +171,46 @@ class AppUpdateCheckerTest {
             nowMs = { 50_000L }
         )
 
-        val collectJob = backgroundScope.launch { checker.recommendedBannerUpdate.collect {} }
+        val collectJob = backgroundScope.launch { checker.bannerUpdate.collect {} }
         assertEquals(UpdateCheckOutcome.UPDATE_AVAILABLE, checker.checkNow())
-        assertEquals(7, checker.recommendedBannerUpdate.first { it != null }?.latestVersionCode)
+        assertEquals(7, checker.bannerUpdate.first { it != null }?.latestVersionCode)
 
-        // Critical updates remain surfaced even if dismiss is called on legacy callers.
-        checker.dismissRecommendedBanner(7)
-        assertEquals(7, checker.recommendedBannerUpdate.value?.latestVersionCode)
+        // Critical updates remain surfaced even if dismissOptionalUpdate is called.
+        checker.dismissOptionalUpdate(7)
+        assertEquals(7, checker.bannerUpdate.value?.latestVersionCode)
 
         latestCode = 8
         assertEquals(UpdateCheckOutcome.UPDATE_AVAILABLE, checker.checkNow())
-        assertEquals(8, checker.recommendedBannerUpdate.first { it?.latestVersionCode == 8 }?.latestVersionCode)
+        assertEquals(8, checker.bannerUpdate.first { it?.latestVersionCode == 8 }?.latestVersionCode)
+        collectJob.cancel()
+    }
+
+    @Test
+    fun `optional banner dismisses per version and re-shows on newer version`() = runTest {
+        var latestCode = 6
+        val storage = InMemoryAppUpdateStorage()
+        val checkerScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val checker = AppUpdateChecker(
+            fetchAppVersion = { Result.success(releaseDto(latestCode = latestCode, minSupportedCode = 5)) },
+            settings = storage,
+            json = json,
+            scope = checkerScope,
+            currentVersionCode = 5,
+            nowMs = { 60_000L }
+        )
+
+        val collectJob = backgroundScope.launch { checker.bannerUpdate.collect {} }
+        assertEquals(UpdateCheckOutcome.UPDATE_AVAILABLE, checker.checkNow())
+        val first = checker.bannerUpdate.first { it != null }
+        assertEquals(6, first?.latestVersionCode)
+        assertTrue(first!!.isOptional)
+
+        checker.dismissOptionalUpdate(6)
+        assertNull(checker.bannerUpdate.first { it == null })
+
+        latestCode = 7
+        assertEquals(UpdateCheckOutcome.UPDATE_AVAILABLE, checker.checkNow())
+        assertEquals(7, checker.bannerUpdate.first { it?.latestVersionCode == 7 }?.latestVersionCode)
         collectJob.cancel()
     }
 

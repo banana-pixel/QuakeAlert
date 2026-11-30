@@ -97,11 +97,14 @@ fun AppRoot(
                             modifier = Modifier.fillMaxSize(),
                             lang = state.displayLang,
                             onAddSensor = { showAddSensor = true },
-                            recommendedUpdate = state.recommendedUpdate,
+                            bannerUpdate = state.bannerUpdate,
+                            onDismissOptionalUpdate = viewModel::dismissOptionalUpdate,
                             onOpenUpdateUrl = openUpdateUrl,
                             alertsEnabled = state.alertsEnabled,
                             missingPermissions = state.missingPermissions,
+                            isAlarmVolumeLow = state.isAlarmVolumeLow,
                             onEnableAlerts = viewModel::enableAlerts,
+                            onAdjustVolume = viewModel::openAlarmVolumeSlider,
                             openSettingsTrigger = openSettingsTrigger
                         )
                         if (showAddSensor) {

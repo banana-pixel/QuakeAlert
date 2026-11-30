@@ -5,6 +5,7 @@
 package id.web.quakealert.ui.app
 
 import android.app.Application
+import android.media.AudioManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import id.web.quakealert.data.AppSettingsRepository
@@ -48,7 +49,8 @@ sealed interface AppUiState {
         val displayLang: DisplayLanguage,
         val alertsEnabled: Boolean,
         val missingPermissions: List<MissingPermission>,
-        val recommendedUpdate: AppUpdateInfo?,
+        val bannerUpdate: AppUpdateInfo?,
+        val isAlarmVolumeLow: Boolean = false,
     ) : AppUiState
 }
 
@@ -78,6 +80,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
      * refreshed on every resume.
      */
     private val systemState = MutableStateFlow(readSystemState(application))
+
+    private val alarmVolumeLow = MutableStateFlow(readIsAlarmVolumeLow(application))
+
+    private fun readIsAlarmVolumeLow(context: Application): Boolean {
+        val audioManager = context.getSystemService(AudioManager::class.java) ?: return false
+        val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+        if (max <= 0) return false
+        return audioManager.getStreamVolume(AudioManager.STREAM_ALARM) * 4 < max
+    }
 
     private fun readSystemState(context: Application) = SystemState(
         notificationsPermitted = context.canPostNotifications(),
@@ -139,16 +150,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private val updateSnapshot = combine(
         network.appUpdateChecker.isHydrated,
-        network.appUpdateChecker.recommendedBannerUpdate
-    ) { hydrated, recommended ->
-        UpdateSnapshot(hydrated = hydrated, recommendedUpdate = recommended)
+        network.appUpdateChecker.bannerUpdate
+    ) { hydrated, banner ->
+        UpdateSnapshot(hydrated = hydrated, bannerUpdate = banner)
     }
 
     val uiState: StateFlow<AppUiState> = combine(
         startupPreferences,
         systemState,
-        updateSnapshot
-    ) { prefs, system, update ->
+        updateSnapshot,
+        alarmVolumeLow
+    ) { prefs, system, update, isVolumeLow ->
         if (!update.hydrated) {
             AppUiState.Loading
         } else {
@@ -162,7 +174,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     batteryUnrestricted = system.batteryUnrestricted,
                     locationPermitted = system.locationPermitted
                 ),
-                recommendedUpdate = update.recommendedUpdate
+                bannerUpdate = update.bannerUpdate,
+                isAlarmVolumeLow = isVolumeLow
             )
         }
     }.stateIn(
@@ -192,7 +205,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun onAppForegrounded() {
         // Grants and exemptions can change in system Settings while backgrounded, with
         // no OS callback; re-read all of them on every resume.
-        systemState.value = readSystemState(getApplication())
+        val app = getApplication<Application>()
+        systemState.value = readSystemState(app)
+        alarmVolumeLow.value = readIsAlarmVolumeLow(app)
 
         network.applicationScope.launch {
             network.userLocationRepository.syncIfStale()
@@ -217,6 +232,23 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
         }
+    }
+
+    /** Opens the system alarm volume slider so the user can raise low alert volume in place. */
+    fun openAlarmVolumeSlider() {
+        val audioManager = getApplication<Application>().getSystemService(AudioManager::class.java) ?: return
+        runCatching {
+            audioManager.adjustStreamVolume(
+                AudioManager.STREAM_ALARM,
+                AudioManager.ADJUST_SAME,
+                AudioManager.FLAG_SHOW_UI
+            )
+        }
+    }
+
+    /** Dismisses the optional update banner for [versionCode] until a newer version ships. */
+    fun dismissOptionalUpdate(versionCode: Int) {
+        network.appUpdateChecker.dismissOptionalUpdate(versionCode)
     }
 
     /** Re-enables earthquake alerts from the main-screen disabled-alerts banner. */
@@ -334,5 +366,5 @@ private data class StartupPreferences(
 
 private data class UpdateSnapshot(
     val hydrated: Boolean,
-    val recommendedUpdate: AppUpdateInfo?
+    val bannerUpdate: AppUpdateInfo?
 )

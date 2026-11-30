@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -88,21 +88,20 @@ class AppUpdateChecker(
     val isHydrated: StateFlow<Boolean> = _isHydrated.asStateFlow()
 
     /**
-     * Non-blocking critical update prompt for [id.web.quakealert.ui.main.MainScreen],
-     * surfaced whenever the current build is below `min_supported_version_code`.
-     * Critical updates are non-dismissible so the user always sees the prompt while
-     * emergency alert delivery remains unblocked.
+     * Non-blocking update prompt for [id.web.quakealert.ui.main.MainScreen].
+     * Required updates (`current < min_supported_version_code`) are always surfaced
+     * and non-dismissible; optional updates are surfaced until dismissed for that
+     * `latestVersionCode`. Emergency alert delivery remains unblocked.
      */
-    val recommendedBannerUpdate: StateFlow<AppUpdateInfo?> =
-        _state
-            .map { updateState ->
-                updateState.availableUpdate?.takeIf { it.isRecommended }
-            }
-            .stateIn(
-                scope = scope,
-                started = SharingStarted.WhileSubscribed(5_000),
-                initialValue = null
-            )
+    val bannerUpdate: StateFlow<AppUpdateInfo?> =
+        combine(_state, settings.dismissedUpdateVersionCode) { updateState, dismissedCode ->
+            val info = updateState.availableUpdate ?: return@combine null
+            if (info.isRequired || info.latestVersionCode > (dismissedCode ?: 0)) info else null
+        }.stateIn(
+            scope = scope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = null
+        )
 
     init {
         scope.launch {
@@ -142,7 +141,7 @@ class AppUpdateChecker(
             performFetchLocked(recordManualOutcome = true)
         }
 
-    fun dismissRecommendedBanner(versionCode: Int) {
+    fun dismissOptionalUpdate(versionCode: Int) {
         settings.setDismissedUpdateVersionCode(versionCode)
     }
 

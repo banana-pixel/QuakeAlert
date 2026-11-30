@@ -69,7 +69,8 @@ class AppUpdateEvaluatorTest {
         assertNotNull(info)
         assertEquals(6, info!!.latestVersionCode)
         assertEquals("0.9.0-beta.5", info.latestVersionName)
-        assertFalse(info.isRecommended)
+        assertFalse(info.isRequired)
+        assertTrue(info.isOptional)
         assertEquals("https://github.com/banana-pixel/QuakeAlert/releases/latest", info.downloadUrl)
         assertNull(info.releaseNotes)
     }
@@ -86,7 +87,8 @@ class AppUpdateEvaluatorTest {
         )
         val info = evaluateAppUpdate(dto, currentVersionCode = 5)
         assertNotNull(info)
-        assertTrue(info!!.isRecommended)
+        assertTrue(info!!.isRequired)
+        assertFalse(info.isOptional)
         assertEquals("Perbaikan sirene darurat.", info.releaseNotes)
     }
 }

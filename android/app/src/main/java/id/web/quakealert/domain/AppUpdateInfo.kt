@@ -15,10 +15,12 @@ import id.web.quakealert.data.network.model.AppVersionDto
 data class AppUpdateInfo(
     val latestVersionCode: Int,
     val latestVersionName: String,
-    val isRecommended: Boolean,
+    val isRequired: Boolean,
     val downloadUrl: String,
     val releaseNotes: String?
-)
+) {
+    val isOptional: Boolean get() = !isRequired
+}
 
 /**
  * Compares [dto] against [currentVersionCode], returning [AppUpdateInfo] only
@@ -35,7 +37,7 @@ fun evaluateAppUpdate(dto: AppVersionDto, currentVersionCode: Int): AppUpdateInf
     return AppUpdateInfo(
         latestVersionCode = dto.latestVersionCode,
         latestVersionName = versionName,
-        isRecommended = dto.minSupportedVersionCode > currentVersionCode,
+        isRequired = dto.minSupportedVersionCode > currentVersionCode,
         downloadUrl = url,
         releaseNotes = dto.releaseNotes.trim().takeIf { it.isNotEmpty() }
     )

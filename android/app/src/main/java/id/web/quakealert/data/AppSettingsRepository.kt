@@ -220,7 +220,7 @@ class AppSettingsRepository(
         else it[KEY_CACHED_APP_VERSION_JSON] = payload
     }
 
-    /** Latest `versionCode` whose MainScreen recommended banner was dismissed by the user. */
+    /** Latest `versionCode` whose MainScreen optional update banner was dismissed by the user. */
     override val dismissedUpdateVersionCode: Flow<Int?> = read { it[KEY_DISMISSED_UPDATE_VERSION_CODE] }
 
     override fun setDismissedUpdateVersionCode(versionCode: Int) = write {

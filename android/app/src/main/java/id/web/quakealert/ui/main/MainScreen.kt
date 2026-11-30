@@ -178,11 +178,14 @@ fun MainScreen(
     onAddSensor: () -> Unit = {},
     serverHealthViewModel: ServerHealthViewModel = viewModel(),
     lang: DisplayLanguage = DisplayLanguage.EN,
-    recommendedUpdate: AppUpdateInfo? = null,
+    bannerUpdate: AppUpdateInfo? = null,
+    onDismissOptionalUpdate: (Int) -> Unit = {},
     onOpenUpdateUrl: (String) -> Unit = {},
     alertsEnabled: Boolean = true,
     missingPermissions: List<MissingPermission> = emptyList(),
+    isAlarmVolumeLow: Boolean = false,
     onEnableAlerts: () -> Unit = {},
+    onAdjustVolume: () -> Unit = {},
     openSettingsTrigger: Int = 0
 ) {
     var selected by rememberSaveable(stateSaver = MainDestinationSaver) {
@@ -241,12 +244,18 @@ fun MainScreen(
                         lang = lang,
                         onFix = { selected = MainDestination.SETTINGS }
                     )
-                }
-                if (recommendedUpdate != null) {
-                    RecommendedUpdateBanner(
-                        update = recommendedUpdate,
+                } else if (isAlarmVolumeLow) {
+                    LowVolumeBanner(
                         lang = lang,
-                        onDownload = { onOpenUpdateUrl(recommendedUpdate.downloadUrl) }
+                        onAdjust = onAdjustVolume
+                    )
+                }
+                if (bannerUpdate != null) {
+                    UpdateBanner(
+                        update = bannerUpdate,
+                        lang = lang,
+                        onDownload = { onOpenUpdateUrl(bannerUpdate.downloadUrl) },
+                        onDismissOptional = { onDismissOptionalUpdate(bannerUpdate.latestVersionCode) }
                     )
                 }
                 QuakeBottomNavigation(
@@ -482,26 +491,46 @@ private fun QuakeBottomNavigationPreview() {
 }
 
 /**
- * Non-blocking, non-dismissible critical update prompt shown above the bottom bar
- * when the installed build is below `min_supported_version_code`. Never gates alerts.
+ * Non-blocking update prompt shown above the bottom bar. Required updates
+ * (`current < min_supported_version_code`) are non-dismissible; optional updates
+ * (`current < latest_version_code` only) can be dismissed per version. Never gates alerts.
  */
 @Composable
-private fun RecommendedUpdateBanner(
+private fun UpdateBanner(
     update: AppUpdateInfo,
     lang: DisplayLanguage,
-    onDownload: () -> Unit
+    onDownload: () -> Unit,
+    onDismissOptional: () -> Unit
 ) {
-    val title = if (lang == DisplayLanguage.ID) {
-        "Pembaruan kritis: v${update.latestVersionName}"
+    if (update.isRequired) {
+        val title = if (lang == DisplayLanguage.ID) {
+            "Pembaruan kritis: v${update.latestVersionName}"
+        } else {
+            "Critical update: v${update.latestVersionName}"
+        }
+        BottomActionBanner(
+            title = title,
+            subtitle = update.releaseNotes,
+            actionLabel = if (lang == DisplayLanguage.ID) "Unduh" else "Update",
+            titleColor = MmiOrange,
+            onAction = onDownload
+        )
     } else {
-        "Critical update: v${update.latestVersionName}"
+        val title = if (lang == DisplayLanguage.ID) {
+            "Pembaruan tersedia: v${update.latestVersionName}"
+        } else {
+            "Update available: v${update.latestVersionName}"
+        }
+        BottomActionBanner(
+            title = title,
+            subtitle = update.releaseNotes,
+            actionLabel = if (lang == DisplayLanguage.ID) "Unduh" else "Update",
+            titleColor = TextPrimary,
+            dismissLabel = if (lang == DisplayLanguage.ID) "Nanti" else "Later",
+            onDismiss = onDismissOptional,
+            onAction = onDownload
+        )
     }
-    BottomActionBanner(
-        title = title,
-        subtitle = update.releaseNotes,
-        actionLabel = if (lang == DisplayLanguage.ID) "Unduh" else "Update",
-        onAction = onDownload
-    )
 }
 
 /**
@@ -528,6 +557,30 @@ private fun ProtectionWarningBanner(
         iconTint = MmiRed,
         actionColor = TextPrimary,
         onAction = onFix
+    )
+}
+
+@Composable
+private fun LowVolumeBanner(
+    lang: DisplayLanguage,
+    onAdjust: () -> Unit
+) {
+    BottomActionBanner(
+        title = if (lang == DisplayLanguage.ID) "Volume alarm rendah" else "Alarm volume is low",
+        subtitle = if (lang == DisplayLanguage.ID) {
+            "Naikkan volume alarm agar suara peringatan terdengar."
+        } else {
+            "Raise alarm volume so earthquake sirens stay audible."
+        },
+        actionLabel = if (lang == DisplayLanguage.ID) "Atur" else "Adjust",
+        containerColor = ConnectingBadgeFill,
+        borderColor = MmiOrange.copy(alpha = 0.75f),
+        titleColor = TextPrimary,
+        subtitleColor = TextPrimary.copy(alpha = 0.85f),
+        iconRes = R.drawable.ic_alert_triangle,
+        iconTint = MmiOrange,
+        actionColor = TextPrimary,
+        onAction = onAdjust
     )
 }
 
