@@ -668,9 +668,45 @@ func (f testAlertFanout) DispatchTestAlert(t api.TestAlert) {
 
 // Retensi chat: 7 hari, diperiksa setiap jam.
 const (
-	chatRetention     = 7 * 24 * time.Hour
-	chatPurgeInterval = time.Hour
+	chatRetention          = 7 * 24 * time.Hour
+	chatPurgeInterval      = time.Hour
+	periodicPurgeOpTimeout = 30 * time.Second
 )
+
+// runPeriodicPurge menjalankan pembersihan sekali di awal lalu setiap interval
+// hingga ctx dibatalkan, dengan batas waktu per-tick periodicPurgeOpTimeout.
+func runPeriodicPurge(
+	ctx context.Context,
+	log *slog.Logger,
+	interval time.Duration,
+	warnMsg, infoMsg string,
+	purge func(context.Context) (int64, error),
+) {
+	run := func() {
+		opCtx, cancel := context.WithTimeout(ctx, periodicPurgeOpTimeout)
+		defer cancel()
+		deleted, err := purge(opCtx)
+		if err != nil {
+			log.Warn(warnMsg, "err", err)
+			return
+		}
+		if deleted > 0 {
+			log.Info(infoMsg, "rows", deleted)
+		}
+	}
+
+	run()
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			run()
+		}
+	}
+}
 
 // purgeChatLoop menghapus pesan chat yang melewati masa retensi.
 //
@@ -679,30 +715,13 @@ const (
 // jam untuk membersihkannya berarti menyajikan riwayat yang seharusnya sudah
 // tidak ada.
 func purgeChatLoop(ctx context.Context, st *store.Store, log *slog.Logger) {
-	purge := func() {
-		opCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
-		defer cancel()
-		deleted, err := st.PurgeChatMessages(opCtx, chatRetention)
-		if err != nil {
-			log.Warn("gagal membersihkan pesan chat basi", "err", err)
-			return
-		}
-		if deleted > 0 {
-			log.Info("pesan chat basi dibersihkan", "rows", deleted)
-		}
-	}
-
-	purge()
-	ticker := time.NewTicker(chatPurgeInterval)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			purge()
-		}
-	}
+	runPeriodicPurge(ctx, log, chatPurgeInterval,
+		"gagal membersihkan pesan chat basi",
+		"pesan chat basi dibersihkan",
+		func(opCtx context.Context) (int64, error) {
+			return st.PurgeChatMessages(opCtx, chatRetention)
+		},
+	)
 }
 
 // Retensi node pending yang ditinggalkan: 14 hari, diperiksa sekali sehari.
@@ -718,11 +737,6 @@ const (
 	pendingNodeSweepInterval = 24 * time.Hour
 )
 
-// purgeAbandonedPendingLoop menghapus node pending yang tidak pernah heartbeat
-// melewati masa retensi. Pola sama dengan purgeChatLoop: goroutine terjadwal
-// (bukan pg_cron), berjalan sekali di awal untuk rekonsiliasi startup lalu
-// per interval, dengan timeout operasi per-tick dan pembatalan saat shutdown.
-//
 // trackerStatsAdapter menerjemahkan *event.Tracker ke api.TrackerStatsSource
 // tanpa membuat paket api mengimpor paket event (arah impor: main menjembatani).
 type trackerStatsAdapter struct{ t *event.Tracker }
@@ -818,28 +832,11 @@ func (a trackerStatsAdapter) NearConfirmedReport() api.NearConfirmedReportJSON {
 // nyata yang sedang menunggu konfirmasi operator tidak akan tersentuh berapa
 // pun lamanya menunggu.
 func purgeAbandonedPendingLoop(ctx context.Context, st *store.Store, log *slog.Logger) {
-	sweep := func() {
-		opCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
-		defer cancel()
-		deleted, err := st.PurgeAbandonedPendingNodes(opCtx, pendingNodeRetention)
-		if err != nil {
-			log.Warn("gagal membersihkan node pending terlantar", "err", err)
-			return
-		}
-		if deleted > 0 {
-			log.Info("node pending terlantar dibersihkan", "rows", deleted)
-		}
-	}
-
-	sweep()
-	ticker := time.NewTicker(pendingNodeSweepInterval)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			sweep()
-		}
-	}
+	runPeriodicPurge(ctx, log, pendingNodeSweepInterval,
+		"gagal membersihkan node pending terlantar",
+		"node pending terlantar dibersihkan",
+		func(opCtx context.Context) (int64, error) {
+			return st.PurgeAbandonedPendingNodes(opCtx, pendingNodeRetention)
+		},
+	)
 }

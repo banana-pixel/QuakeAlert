@@ -4,10 +4,15 @@
 package main
 
 import (
+	"bytes"
+	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -83,5 +88,51 @@ func TestEventOptionsMapsEveryConfiguredThreshold(t *testing.T) {
 	}
 	if got != want {
 		t.Fatalf("eventOptions = %+v, mau %+v", got, want)
+	}
+}
+
+func TestRunPeriodicPurge(t *testing.T) {
+	var buf bytes.Buffer
+	log := slog.New(slog.NewTextHandler(&buf, nil))
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	var calls atomic.Int32
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		runPeriodicPurge(ctx, log, 15*time.Millisecond, "warn msg", "info msg", func(opCtx context.Context) (int64, error) {
+			if _, ok := opCtx.Deadline(); !ok {
+				t.Error("expected context deadline on purge opCtx")
+			}
+			n := calls.Add(1)
+			switch n {
+			case 1:
+				return 0, errors.New("boom")
+			case 2:
+				return 0, nil
+			default:
+				cancel()
+				return 3, nil
+			}
+		})
+	}()
+
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("runPeriodicPurge did not exit on context cancel")
+	}
+
+	if calls.Load() < 3 {
+		t.Fatalf("calls = %d, want >= 3", calls.Load())
+	}
+	logs := buf.String()
+	if !strings.Contains(logs, "warn msg") {
+		t.Fatalf("expected warn log, got %q", logs)
+	}
+	if strings.Count(logs, "info msg") != 1 {
+		t.Fatalf("expected info log once (only when deleted > 0), got %q", logs)
 	}
 }
