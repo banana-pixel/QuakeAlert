@@ -1,34 +1,34 @@
 # QuakeAlert Sensor Node Firmware (ESP32 + MPU6050)
 
-Firmware untuk node sensor gempa berbasis **ESP32** dan akselerometer **MPU6050 (modul GY-521)**.
+Firmware for the crowdsourced earthquake sensor node built with an **ESP32** and an **MPU6050 (GY-521)** accelerometer.
 
-## Komponen yang Dibutuhkan
+## Hardware Requirements
 
-- **ESP32 DevKit** (atau board ESP32 kompatibel)
-- **Modul MPU6050 (GY-521)**
-- Kabel jumper female-to-female (4 buah)
+- **ESP32 DevKit** (or compatible ESP32 board)
+- **MPU6050 (GY-521) accelerometer module**
+- 4x female-to-female jumper wires
 
-## Tabel Wiring (Pinout)
+## Wiring (Pinout)
 
-Sesuai konfigurasi default di [`src/config.h`](src/config.h#L157-L158) (`SDA_PIN 21`, `SCL_PIN 22`):
+Matches the default I2C pins in [`src/config.h`](src/config.h#L157-L158) (`SDA_PIN 21`, `SCL_PIN 22`):
 
-| Pin MPU6050 (GY-521) | Pin ESP32 | Keterangan |
+| MPU6050 (GY-521) Pin | ESP32 Pin | Description |
 | --- | --- | --- |
-| `VCC` | `3V3` | Sumber daya 3.3V |
+| `VCC` | `3V3` | 3.3V power |
 | `GND` | `GND` | Ground |
-| `SDA` | `GPIO 21` (`D21`) | Jalur data I2C |
-| `SCL` | `GPIO 22` (`D22`) | Jalur clock I2C |
+| `SDA` | `GPIO 21` (`D21`) | I2C data |
+| `SCL` | `GPIO 22` (`D22`) | I2C clock |
 
-> **Catatan:** Pastikan sensor dipasang di permukaan yang kokoh dan rata agar pembacaan getaran stabil.
+> **Note:** Mount the sensor on a rigid, level surface so ground-motion readings stay stable.
 
-## Konfigurasi & Upload
+## Configuration & Flashing
 
-1. Salin `src/secrets.h.example` menjadi `src/secrets.h` dan isi kredensial Wi-Fi serta MQTT Anda.
-2. Build dan upload menggunakan PlatformIO:
+1. Copy `src/secrets.h.example` to `src/secrets.h` and fill in your Wi-Fi and MQTT credentials.
+2. Build and flash using PlatformIO:
    ```bash
    pio run -t upload
    ```
-3. Pantau output serial untuk memastikan inisialisasi MPU6050 berhasil:
+3. Open the serial monitor to verify MPU6050 initialization:
    ```bash
    pio device monitor
    ```

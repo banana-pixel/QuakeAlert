@@ -22,12 +22,14 @@ The project exists to explore low-cost, community-deployable early warning. A fe
 
 When the ground shakes near a sensor, the system moves through four stages:
 
-1. **Sense.** An ESP32 board with an MPU6050 accelerometer continuously monitors ground motion with an STA/LTA onset detector. On a confirmed onset it publishes signed trigger messages.
+1. **Sense.** An ESP32 board with an MPU6050 accelerometer continuously monitors ground motion with an STA/LTA onset detector. On a confirmed onset it publishes signed trigger messages. See [`firmware/README.md`](firmware/README.md) for wiring and flashing instructions.
 2. **Verify.** The Go server checks each trigger's HMAC signature, rejects replays and stale data, and correlates independent observations.
 3. **Track.** Verified triggers advance an event lifecycle (detected → unconfirmed → confirmed → resolved) with durable state in PostGIS.
 4. **Warn.** Confirmed events are dispatched over WebSocket and Firebase Cloud Messaging; the Android app raises a full-screen alert, including a trusted-local path for the designated Admin Node's area.
 
 ## Screenshots
+
+*Captured on Android (`v0.9.0-beta.9`).*
 
 | | | |
 | :---: | :---: | :---: |
