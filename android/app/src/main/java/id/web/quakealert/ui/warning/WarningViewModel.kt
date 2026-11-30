@@ -1000,16 +1000,18 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
     }
 
     /**
-     * Releases both hardware effects. `viewModelScope` is cancelled around this
-     * point, which would cancel the strobe loop anyway — but the torch is switched
-     * off explicitly rather than left to that ordering, because a leaked LED is the
-     * one failure here the user cannot recover from inside the app.
+     * Releases all hardware effects on teardown. `siren` is shared with
+     * `WarningActivity`, so `siren.release()` is gated on
+     * `!network.isWarningActivityActive`. `vibrator` and `torch` are owned by
+     * this ViewModel and stopped unconditionally (`viewModelScope` is cancelled
+     * around this point, but the torch is switched off explicitly so a leaked
+     * LED cannot persist).
      */
     override fun onCleared() {
         if (!network.isWarningActivityActive) {
             siren.release()
-        vibrator.stop()
         }
+        vibrator.stop()
         torch.stop()
         super.onCleared()
     }
