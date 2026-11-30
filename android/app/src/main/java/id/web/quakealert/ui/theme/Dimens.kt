@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.dp
 object Dimens {
     // --- Screen scaffolding -------------------------------------------------
     /** Horizontal inset for the History content column (Figma padding 0 28). */
-    val ScreenHorizontalPadding = 28.dp
+    val ScreenHorizontalPadding = 20.dp
 
     // --- Top bar / header ---------------------------------------------------
     /** Gap between the header row and the filter row (Figma gap 16). */
