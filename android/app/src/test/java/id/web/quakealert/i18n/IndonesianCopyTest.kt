@@ -330,7 +330,7 @@ class IndonesianCopyTest {
 
     @Test
     fun `server badge speaks Indonesian`() {
-        assertEquals("Normal", ServerHealth.HEALTHY.label(ID))
+        assertEquals("Online", ServerHealth.HEALTHY.label(ID))
         assertEquals("Terbatas", ServerHealth.LIMITED.label(ID))
         assertEquals("Memeriksa…", ServerHealth.CHECKING.label(ID))
         assertEquals("Offline", ServerHealth.OFFLINE.label(ID))

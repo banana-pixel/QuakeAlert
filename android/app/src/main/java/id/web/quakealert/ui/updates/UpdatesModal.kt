@@ -104,9 +104,7 @@ fun UpdatesModal(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .then(
-                if (uiState.isEmpty) Modifier else Modifier.background(AboutModalGradient, shape)
-            )
+            .background(AboutModalGradient, shape)
             .border(Dimens.BorderThin, CardBorder, shape)
             .padding(Dimens.ModalPadding),
         verticalArrangement = Arrangement.spacedBy(Dimens.UpdatesModalSectionGap)

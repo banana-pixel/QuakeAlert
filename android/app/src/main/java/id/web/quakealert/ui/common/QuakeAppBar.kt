@@ -4,9 +4,8 @@
 
 package id.web.quakealert.ui.common
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.snap
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -96,13 +95,9 @@ fun QuakeAppBar(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        AnimatedContent(
+        Crossfade(
             targetState = title,
-            transitionSpec = {
-                fadeIn(tween(180)).togetherWith(fadeOut(tween(140))) using
-                    SizeTransform(clip = false) { _, _ -> snap() }
-            },
-            contentAlignment = Alignment.CenterStart,
+            animationSpec = tween(260, easing = FastOutSlowInEasing),
             label = "AppBarTitle"
         ) { currentTitle ->
             Text(
@@ -253,7 +248,7 @@ internal fun ServerHealth.label(lang: DisplayLanguage): String {
     if (lang == DisplayLanguage.ID) {
         return when (this) {
             ServerHealth.CHECKING -> "Memeriksa…"
-            ServerHealth.HEALTHY -> "Normal"
+            ServerHealth.HEALTHY -> "Online"
             ServerHealth.LIMITED -> "Terbatas"
             ServerHealth.OFFLINE -> "Offline"
         }

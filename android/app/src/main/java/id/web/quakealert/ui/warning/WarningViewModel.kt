@@ -16,6 +16,7 @@ import id.web.quakealert.data.network.mapper.intensityBannerLabel
 import id.web.quakealert.data.network.mapper.intensityValueLabel
 import id.web.quakealert.data.network.mapper.toHistoryItem
 import id.web.quakealert.device.AlertSiren
+import id.web.quakealert.device.AlertVibrator
 import id.web.quakealert.device.DeviceCountry
 import id.web.quakealert.device.TorchController
 import id.web.quakealert.device.canPostNotifications
@@ -158,6 +159,8 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
     private val siren: AlertSiren get() = network.alertSiren
 
     private val torch = TorchController(application)
+
+    private val vibrator = AlertVibrator(application)
 
     private val _uiState = MutableStateFlow<WarningUiState>(
         WarningUiState.Idle(isLoading = true)
@@ -673,6 +676,7 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
         Log.i(TAG, RaiseOutcomeLog.shown(selectedId, sirenStarted))
         if (sirenStarted) {
             siren.start()
+            vibrator.start()
             stampSirenStarted(selectedId)
         }
     }
@@ -729,6 +733,7 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
         Log.i(TAG, RaiseOutcomeLog.shown(alert.eventId, sirenStarted))
         if (sirenStarted) {
             siren.start()
+            vibrator.start()
             stampSirenStarted(alert.eventId)
         }
     }
@@ -798,6 +803,7 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
             )
         }
         siren.release()
+        vibrator.stop()
         torch.stop()
 
         val promotedId = snap.boardState.selectedId()
@@ -833,7 +839,13 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
     fun onMuteClick() {
         val current = _uiState.value as? WarningUiState.ActiveAlert ?: return
         val muted = network.lifecycleCoordinator.toggleMute(current.eventId)
-        if (muted) siren.mute() else siren.unmute()
+        if (muted) {
+            siren.mute()
+            vibrator.stop()
+        } else {
+            siren.unmute()
+            vibrator.start()
+        }
         _uiState.update { state ->
             if (state is WarningUiState.ActiveAlert) state.copy(isMuted = muted) else state
         }
@@ -996,6 +1008,7 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
     override fun onCleared() {
         if (!network.isWarningActivityActive) {
             siren.release()
+        vibrator.stop()
         }
         torch.stop()
         super.onCleared()
