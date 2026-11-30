@@ -168,6 +168,18 @@ class IndonesianCopyTest {
         assertEquals("Memantau, tetapi izin lokasi mati", locOff.headline(ID))
         locOff.lines(ID).forEach { assertNoEmDash("protection-loc", it) }
 
+        val offline = ProtectionStatus(
+            alertsEnabled = true,
+            notificationsPermitted = true,
+            autoSyncEnabled = true,
+            batteryUnrestricted = true,
+            lastSyncLabel = "2 menit yang lalu",
+            isOnline = false
+        )
+        assertEquals("Offline, peringatan tidak dapat diterima", offline.headline(ID))
+        assertNoEmDash("protection-offline-headline", offline.headline(ID))
+        offline.lines(ID).forEach { assertNoEmDash("protection-offline", it) }
+
         val (bannerTitle, bannerSub) = protectionBannerCopy(
             listOf(MissingPermission.FULLSCREEN_INTENTS, MissingPermission.LOCATION),
             ID

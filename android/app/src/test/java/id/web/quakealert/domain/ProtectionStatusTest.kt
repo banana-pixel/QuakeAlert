@@ -28,7 +28,8 @@ class ProtectionStatusTest {
         lastAlertLabel: String? = null,
         radiusLabel: String = "200 km",
         fullscreenIntentGranted: Boolean = true,
-        locationPermitted: Boolean = true
+        locationPermitted: Boolean = true,
+        isOnline: Boolean = true
     ) = ProtectionStatus(
         alertsEnabled = alertsEnabled,
         notificationsPermitted = notificationsPermitted,
@@ -38,7 +39,8 @@ class ProtectionStatusTest {
         lastAlertLabel = lastAlertLabel,
         radiusLabel = radiusLabel,
         fullscreenIntentGranted = fullscreenIntentGranted,
-        locationPermitted = locationPermitted
+        locationPermitted = locationPermitted,
+        isOnline = isOnline
     )
 
     @Test
@@ -83,6 +85,25 @@ class ProtectionStatusTest {
         assertEquals(
             "Watching, but alerts may arrive late",
             status(batteryUnrestricted = false).headline()
+        )
+    }
+
+    @Test
+    fun `offline status replaces active headline and coverage line`() {
+        val offline = status(isOnline = false)
+        assertEquals("Offline, alerts cannot be delivered", offline.headline())
+        assertTrue(offline.deliverable)
+        val lines = offline.lines()
+        assertEquals(2, lines.size)
+        assertEquals("No internet connection. Alerts will resume when back online.", lines.first())
+
+        assertEquals(
+            "Alerts blocked by system settings",
+            status(notificationsPermitted = false, isOnline = false).headline()
+        )
+        assertEquals(
+            "Earthquake protection disabled",
+            status(alertsEnabled = false, isOnline = false).headline()
         )
     }
 

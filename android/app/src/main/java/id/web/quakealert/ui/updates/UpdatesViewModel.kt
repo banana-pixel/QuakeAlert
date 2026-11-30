@@ -14,6 +14,7 @@ import id.web.quakealert.domain.DisplayLanguage
 import id.web.quakealert.domain.OperatorUpdate
 import id.web.quakealert.domain.resolveDisplayLanguage
 import id.web.quakealert.ui.common.errorCopy
+import id.web.quakealert.ui.common.shouldReloadOnReconnect
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -68,6 +69,21 @@ class UpdatesViewModel(application: Application) : AndroidViewModel(application)
         load()
         observeSocket()
         observeLanguage()
+        observeConnectivity()
+    }
+
+    /**
+     * Reloads announcements when connectivity returns over an error state.
+     */
+    private fun observeConnectivity() {
+        viewModelScope.launch {
+            network.networkMonitor.onlineRegained.collect {
+                val state = _uiState.value
+                if (shouldReloadOnReconnect(isError = state.error != null, isBusy = state.isLoading)) {
+                    load()
+                }
+            }
+        }
     }
 
     /** Retry hook for the error state's action. */

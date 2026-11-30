@@ -58,6 +58,7 @@ fun computeMissingPermissions(
  *   (`USE_FULL_SCREEN_INTENT`, API 34+ special app access). False degrades locked delivery
  *   to heads-up notifications without auto-opening `WarningActivity`.
  * @param locationPermitted whether `ACCESS_FINE_LOCATION` or `ACCESS_COARSE_LOCATION` is granted.
+ * @param isOnline whether the device currently has a validated internet connection.
  */
 data class ProtectionStatus(
     val alertsEnabled: Boolean,
@@ -68,7 +69,8 @@ data class ProtectionStatus(
     val lastAlertLabel: String? = null,
     val radiusLabel: String = "",
     val fullscreenIntentGranted: Boolean = true,
-    val locationPermitted: Boolean = true
+    val locationPermitted: Boolean = true,
+    val isOnline: Boolean = true
 ) {
 
     /** Whether an alert would reach the screen at all: the user's switch and the grant. */
@@ -96,6 +98,7 @@ data class ProtectionStatus(
     private fun headlineId(): String = when {
         !notificationsPermitted -> "Peringatan diblokir oleh pengaturan sistem"
         !alertsEnabled -> "Peringatan gempa nonaktif"
+        !isOnline -> "Offline, peringatan tidak dapat diterima"
         !locationPermitted -> "Memantau, tetapi izin lokasi mati"
         lastSyncLabel == null -> "Memantau, tetapi lokasi Anda belum diatur"
         !batteryUnrestricted -> "Memantau, tetapi peringatan bisa terlambat"
@@ -106,6 +109,7 @@ data class ProtectionStatus(
     private fun headlineEn(): String = when {
         !notificationsPermitted -> "Alerts blocked by system settings"
         !alertsEnabled -> "Earthquake protection disabled"
+        !isOnline -> "Offline, alerts cannot be delivered"
         !locationPermitted -> "Watching, but location permission is off"
         lastSyncLabel == null -> "Watching, but your location is not set"
         !batteryUnrestricted -> "Watching, but alerts may arrive late"
@@ -135,6 +139,9 @@ data class ProtectionStatus(
             add("Notifikasi diblokir di pengaturan sistem, sehingga peringatan tidak bisa masuk.")
         }
         if (!alertsEnabled) add("Peringatan gempa dimatikan. Nyalakan lagi di Pengaturan.")
+        if (!isOnline) {
+            add("Tidak ada koneksi internet. Peringatan akan aktif kembali saat online.")
+        }
         if (!locationPermitted) {
             add("Izin lokasi mati, sehingga posisi tidak bisa diperbarui otomatis.")
         }
@@ -155,7 +162,7 @@ data class ProtectionStatus(
         if (!fullscreenIntentGranted) {
             add("Izin layar penuh mati, sehingga peringatan tidak bisa muncul di layar kunci.")
         }
-        if (deliverable && lastSyncLabel != null && batteryUnrestricted && fullscreenIntentGranted && locationPermitted) {
+        if (deliverable && isOnline && lastSyncLabel != null && batteryUnrestricted && fullscreenIntentGranted && locationPermitted) {
             add("Memantau radius $radiusLabel dari lokasi Anda.")
         }
         add(lastAlertLabel?.let { "Peringatan terakhir: $it" } ?: "Belum ada peringatan sejak Anda memasang QuakeAlert.")
@@ -166,6 +173,9 @@ data class ProtectionStatus(
                 add("Notifications are blocked in system settings, so alerts cannot arrive.")
             }
             if (!alertsEnabled) add("Earthquake warnings are turned off. Re-enable them in Settings.")
+            if (!isOnline) {
+                add("No internet connection. Alerts will resume when back online.")
+            }
             if (!locationPermitted) {
                 add("Location permission is off, so your position cannot update automatically.")
             }
@@ -188,7 +198,7 @@ data class ProtectionStatus(
             }
             // All clear: one calm row instead of the absence of rows, which would leave
             // the expanded notification looking empty rather than looking fine.
-            if (deliverable && lastSyncLabel != null && batteryUnrestricted && fullscreenIntentGranted && locationPermitted) {
+            if (deliverable && isOnline && lastSyncLabel != null && batteryUnrestricted && fullscreenIntentGranted && locationPermitted) {
                 add("Watching within $radiusLabel of you.")
             }
             add(lastAlertLabel?.let { "Last alert: $it" } ?: "No alerts since you installed QuakeAlert.")

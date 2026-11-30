@@ -5,6 +5,8 @@
 package id.web.quakealert.ui.common
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -97,8 +99,10 @@ fun QuakeAppBar(
         AnimatedContent(
             targetState = title,
             transitionSpec = {
-                fadeIn(tween(180)).togetherWith(fadeOut(tween(140)))
+                fadeIn(tween(180)).togetherWith(fadeOut(tween(140))) using
+                    SizeTransform(clip = false) { _, _ -> snap() }
             },
+            contentAlignment = Alignment.CenterStart,
             label = "AppBarTitle"
         ) { currentTitle ->
             Text(

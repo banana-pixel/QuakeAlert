@@ -39,6 +39,7 @@ import id.web.quakealert.domain.unconfirmedActivityLabel
 import id.web.quakealert.service.CoordinatorSnapshot
 import id.web.quakealert.service.WarningNotifier
 import id.web.quakealert.ui.common.errorCopy
+import id.web.quakealert.ui.common.shouldReloadOnReconnect
 import id.web.quakealert.ui.history.QuakeHistoryItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -245,6 +246,24 @@ class WarningViewModel(application: Application) : AndroidViewModel(application)
         observeAlerts()
         observeCoordinatorState()
         observeLanguage()
+        observeConnectivity()
+    }
+
+    /**
+     * Reloads the alert feed when connectivity returns over an error state, so opening
+     * the app offline recovers automatically without tapping Retry.
+     */
+    private fun observeConnectivity() {
+        viewModelScope.launch {
+            network.networkMonitor.onlineRegained.collect {
+                val state = _uiState.value
+                if (state is WarningUiState.Idle &&
+                    shouldReloadOnReconnect(isError = state.isError, isBusy = state.isLoading)
+                ) {
+                    load()
+                }
+            }
+        }
     }
 
     /** Re-syncs the displayed alert card with [QuakeAlertLifecycleCoordinator] on resume. */

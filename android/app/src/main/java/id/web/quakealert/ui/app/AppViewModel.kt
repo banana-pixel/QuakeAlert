@@ -106,6 +106,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
         observeStatusNotification()
         observeRegionForWebSocket()
+        observeConnectivity()
     }
 
     /**
@@ -201,6 +202,23 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * Retries stale location sync and update check if the app was opened offline
+     * and stays in the foreground when connectivity returns.
+     */
+    private fun observeConnectivity() {
+        viewModelScope.launch {
+            network.networkMonitor.onlineRegained.collect {
+                network.applicationScope.launch {
+                    network.userLocationRepository.syncIfStale()
+                }
+                network.applicationScope.launch {
+                    network.appUpdateChecker.checkIfStale()
+                }
+            }
+        }
+    }
+
     /** Re-enables earthquake alerts from the main-screen disabled-alerts banner. */
     fun enableAlerts() {
         repository.setNotificationsEnabled(true)
@@ -235,7 +253,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             StatusPreferences(enabled, alertsEnabled, autoSync, lastSyncAtMs, languageTag)
         }
         viewModelScope.launch {
-            combine(preferences, systemState, repository.lastAlert) { prefs, system, lastAlert ->
+            combine(
+                preferences,
+                systemState,
+                repository.lastAlert,
+                network.networkMonitor.isOnline
+            ) { prefs, system, lastAlert, isOnline ->
                 // No early-out on alertsEnabled: a switched-off app still posts its
                 // status, reading "Earthquake protection disabled" — the shade line is
                 // the one surface that speaks while nothing is running, and silence
@@ -259,7 +282,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                             SafetyPolicy.ALERT_RADIUS_KM
                         ),
                         fullscreenIntentGranted = system.fullscreenIntentGranted,
-                        locationPermitted = system.locationPermitted
+                        locationPermitted = system.locationPermitted,
+                        isOnline = isOnline
                     ),
                     lang,
                     prefs.enabled
