@@ -88,7 +88,7 @@ class TombstoneRegistry(
         return realPool.contains(eventId, snap) || testPool.contains(eventId, snap)
     }
 
-    fun recordTerminal(
+    internal fun recordTerminal(
         eventId: String,
         classification: IncomingFrameClassification,
     ): PutResult {
