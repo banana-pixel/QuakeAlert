@@ -415,3 +415,41 @@ func TestObservationFromCopiesAdminFlag(t *testing.T) {
 		t.Error("ObservationFrom mengarang lencana admin")
 	}
 }
+
+func TestMarkAdminEdgeFired_FlagsAreIndependent(t *testing.T) {
+	h := newHarness(t)
+	h.node(adminTestStation, -6.87, 107.54)
+	h.ingest(v2admin(adminTestStation, 90, onsetBase, PhasePrelim, 700))
+
+	h.trk.mu.Lock()
+	var eventID string
+	var rev int
+	for id, ev := range h.trk.events {
+		eventID = id
+		rev = ev.Revision
+		break
+	}
+	h.trk.mu.Unlock()
+	if eventID == "" {
+		t.Fatal("expected an open UNCONFIRMED event")
+	}
+
+	if h.trk.MarkAdminEdgeFired("missing-id", rev) {
+		t.Fatal("expected false for missing eventID")
+	}
+	if h.trk.MarkAdminEdgeFired(eventID, rev+1) {
+		t.Fatal("expected false for wrong revision")
+	}
+	if !h.trk.MarkAdminEdgeFired(eventID, rev) {
+		t.Fatal("expected first MarkAdminEdgeFired to succeed")
+	}
+	if h.trk.MarkAdminEdgeFired(eventID, rev) {
+		t.Fatal("expected second MarkAdminEdgeFired to fail")
+	}
+	if !h.trk.MarkAdminPrelimEdgeFired(eventID, rev) {
+		t.Fatal("expected MarkAdminPrelimEdgeFired to remain independent and succeed")
+	}
+	if h.trk.MarkAdminPrelimEdgeFired(eventID, rev) {
+		t.Fatal("expected second MarkAdminPrelimEdgeFired to fail")
+	}
+}

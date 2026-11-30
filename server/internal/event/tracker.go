@@ -396,18 +396,26 @@ func isDetectionDecision(to State) bool {
 	return to == StateUnconfirmed || to == StateConfirmed
 }
 
+func (t *Tracker) markEdgeFired(eventID string, revision int, flagOf func(*Event) *bool) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	e, ok := t.events[eventID]
+	if !ok || e.State != StateUnconfirmed || e.Revision != revision {
+		return false
+	}
+	flag := flagOf(e)
+	if *flag {
+		return false
+	}
+	*flag = true
+	return true
+}
+
 // MarkAdminEdgeFired mengakuikan satu tepi-FINAL Admin yang telah lolos gate
 // trusted-local. Sama seperti PRELIM, kandidat tidak mengonsumsi flag sebelum
 // kelayakan; FINAL pertama yang ineligible tidak mematikan FINAL berikutnya.
 func (t *Tracker) MarkAdminEdgeFired(eventID string, revision int) bool {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	e, ok := t.events[eventID]
-	if !ok || e.State != StateUnconfirmed || e.Revision != revision || e.adminEdgeFired {
-		return false
-	}
-	e.adminEdgeFired = true
-	return true
+	return t.markEdgeFired(eventID, revision, func(e *Event) *bool { return &e.adminEdgeFired })
 }
 
 // MarkAdminPrelimEdgeFired mengakuikan satu tepi-PRELIM Admin yang telah lolos
@@ -419,14 +427,7 @@ func (t *Tracker) MarkAdminEdgeFired(eventID string, revision int) bool {
 // terminal, direkonsiliasi, atau sudah maju revision, callback menjawab false
 // dan Bridge tidak menerbitkan advisory stale.
 func (t *Tracker) MarkAdminPrelimEdgeFired(eventID string, revision int) bool {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	e, ok := t.events[eventID]
-	if !ok || e.State != StateUnconfirmed || e.Revision != revision || e.adminPrelimEdgeFired {
-		return false
-	}
-	e.adminPrelimEdgeFired = true
-	return true
+	return t.markEdgeFired(eventID, revision, func(e *Event) *bool { return &e.adminPrelimEdgeFired })
 }
 
 // Keempat callback ledger.EventPersistObserver. Counter-nya dimiliki Tracker
