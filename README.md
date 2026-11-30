@@ -12,7 +12,7 @@
 
 QuakeAlert is an open-source earthquake early-warning prototype: ESP32-based seismic sensors publish shaking observations over MQTT, a Go server verifies and tracks events, and an Android app delivers warnings to users.
 
-The project exists to explore low-cost, community-deployable early warning. A few seconds of notice before strong shaking can let people take cover, stop machinery, or trigger automated responses. This repository contains the full system — sensor firmware, backend, and mobile client — as built and operated by the project so far.
+The project exists to explore low-cost, community-deployable early warning. A few seconds of notice before strong shaking can let people take cover, stop machinery, or trigger automated responses. This repository contains the full system - sensor firmware, backend, and mobile client - as built and operated by the project so far.
 
 > **Safety status.** This is experimental software, not a certified public warning service. Real-earthquake performance has not yet been demonstrated, and nothing here guarantees detection, timely delivery, or coverage. Do not rely on it as your only source of earthquake warning. See [Project status and limitations](#project-status-and-limitations).
 
@@ -26,6 +26,13 @@ When the ground shakes near a sensor, the system moves through four stages:
 2. **Verify.** The Go server checks each trigger's HMAC signature, rejects replays and stale data, and correlates independent observations.
 3. **Track.** Verified triggers advance an event lifecycle (detected → unconfirmed → confirmed → resolved) with durable state in PostGIS.
 4. **Warn.** Confirmed events are dispatched over WebSocket and Firebase Cloud Messaging; the Android app raises a full-screen alert, including a trusted-local path for the designated Admin Node's area.
+
+## Screenshots
+
+| | | |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/Screenshot_20261130_115909_QuakeAlert.jpg" alt="QuakeAlert screenshot 1" width="220" /> | <img src="docs/screenshots/Screenshot_20261130_115918_QuakeAlert.jpg" alt="QuakeAlert screenshot 2" width="220" /> | <img src="docs/screenshots/Screenshot_20261130_115923_QuakeAlert.jpg" alt="QuakeAlert screenshot 3" width="220" /> |
+| <img src="docs/screenshots/Screenshot_20261130_115927_QuakeAlert.jpg" alt="QuakeAlert screenshot 4" width="220" /> | <img src="docs/screenshots/Screenshot_20261130_115931_QuakeAlert.jpg" alt="QuakeAlert screenshot 5" width="220" /> | <img src="docs/screenshots/Screenshot_20261130_115939_QuakeAlert.jpg" alt="QuakeAlert screenshot 6" width="220" /> |
 
 ## Architecture
 
@@ -114,11 +121,11 @@ cd android
 ./gradlew assembleDebug
 ```
 
-The debug APK is produced under `app/build/outputs/apk/debug/`. Unit tests: `./gradlew testDebugUnitTest`. FCM push requires an (uncommitted) `google-services.json`; without it the app builds and runs with WebSocket alerts only — see [`docs/FIREBASE_SETUP.md`](docs/FIREBASE_SETUP.md).
+The debug APK is produced under `app/build/outputs/apk/debug/`. Unit tests: `./gradlew testDebugUnitTest`. FCM push requires an (uncommitted) `google-services.json`; without it the app builds and runs with WebSocket alerts only - see [`docs/FIREBASE_SETUP.md`](docs/FIREBASE_SETUP.md).
 
 ## Configuration
 
-All secrets (database password, master key, JWT secret, admin key, MQTT passwords, signing keys) are supplied through the environment or local untracked files — never committed. The authoritative variable lists live in [`deploy/.env.prod.example`](deploy/.env.prod.example) and [`firmware/src/secrets.h.example`](firmware/src/secrets.h.example). Tunables are documented alongside the code and in [`docs/`](docs/).
+All secrets (database password, master key, JWT secret, admin key, MQTT passwords, signing keys) are supplied through the environment or local untracked files - never committed. The authoritative variable lists live in [`deploy/.env.prod.example`](deploy/.env.prod.example) and [`firmware/src/secrets.h.example`](firmware/src/secrets.h.example). Tunables are documented alongside the code and in [`docs/`](docs/).
 
 ## Testing
 
@@ -140,11 +147,11 @@ Automated tests verify engineering behavior (parsing, verification, lifecycle, A
 
 ## Security
 
-Report suspected vulnerabilities privately, not through public issues — see [SECURITY.md](SECURITY.md). Never commit secrets, tokens, keystores, or service-account files; the ignore rules refuse the known-sensitive paths.
+Report suspected vulnerabilities privately, not through public issues - see [SECURITY.md](SECURITY.md). Never commit secrets, tokens, keystores, or service-account files; the ignore rules refuse the known-sensitive paths.
 
 ## Contributing
 
-Contributions are welcome under the project's contribution guidelines — see [CONTRIBUTING.md](CONTRIBUTING.md). Architectural and behavioral decisions are owner-governed and recorded in `docs/DECISIONS.md`; propose before implementing.
+Contributions are welcome under the project's contribution guidelines - see [CONTRIBUTING.md](CONTRIBUTING.md). Architectural and behavioral decisions are owner-governed and recorded in `docs/DECISIONS.md`; propose before implementing.
 
 ## Licensing
 
@@ -152,8 +159,8 @@ Contributions are welcome under the project's contribution guidelines — see [C
 - Server and deployment: [AGPL-3.0-or-later](server/LICENSE)
 - Android: [GPL-3.0-or-later](android/LICENSE), with the [Google Play Services linking exception](android/LICENSE-EXCEPTION) for the single-APK distribution
 - Third-party dependencies: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
-- Trademark (name, logo, "Official QuakeAlert Node"): [TRADEMARK.md](TRADEMARK.md) — separate from copyright
-- `docs/`, `contracts/`, and repository meta: license pending, all rights reserved for now — see [LICENSING.md](LICENSING.md)
+- Trademark (name, logo, "Official QuakeAlert Node"): [TRADEMARK.md](TRADEMARK.md) - separate from copyright
+- `docs/`, `contracts/`, and repository meta: license pending, all rights reserved for now - see [LICENSING.md](LICENSING.md)
 
 ## Project status and limitations
 
