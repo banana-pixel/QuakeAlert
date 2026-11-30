@@ -5,6 +5,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -22,26 +23,45 @@ func UserIDFromContext(ctx context.Context) (string, bool) {
 	return v, ok
 }
 
+var (
+	errAuthHeaderMissing = errors.New("authorization header missing")
+	errAuthSchemeInvalid = errors.New("authorization header not bearer")
+)
+
+func parseBearerSubject(r *http.Request, secret []byte, now time.Time) (string, error) {
+	authz := r.Header.Get("Authorization")
+	if authz == "" {
+		return "", errAuthHeaderMissing
+	}
+	const prefix = "Bearer "
+	if !strings.HasPrefix(authz, prefix) {
+		return "", errAuthSchemeInvalid
+	}
+	token := strings.TrimSpace(authz[len(prefix):])
+	claims, err := verifyHS256(token, secret, now)
+	if err != nil {
+		return "", err
+	}
+	return claims.Sub, nil
+}
+
 // AuthMiddleware memvalidasi header Authorization: Bearer <jwt> (HS256) dan
 // menaruh user_id ke context. Tanpa/invalid token → 401 (life-safety: endpoint
 // tidak boleh terbuka tanpa auth di produksi).
 func AuthMiddleware(secret []byte, log *slog.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			authz := r.Header.Get("Authorization")
-			const prefix = "Bearer "
-			if !strings.HasPrefix(authz, prefix) {
-				writeError(w, http.StatusUnauthorized, "UNAUTHENTICATED", "header Authorization Bearer diperlukan")
-				return
-			}
-			token := strings.TrimSpace(authz[len(prefix):])
-			claims, err := verifyHS256(token, secret, time.Now())
+			sub, err := parseBearerSubject(r, secret, time.Now())
 			if err != nil {
+				if errors.Is(err, errAuthHeaderMissing) || errors.Is(err, errAuthSchemeInvalid) {
+					writeError(w, http.StatusUnauthorized, "UNAUTHENTICATED", "header Authorization Bearer diperlukan")
+					return
+				}
 				log.Debug("jwt tidak valid", "err", err)
 				writeError(w, http.StatusUnauthorized, "UNAUTHENTICATED", "token tidak valid")
 				return
 			}
-			ctx := context.WithValue(r.Context(), userIDKey, claims.Sub)
+			ctx := context.WithValue(r.Context(), userIDKey, sub)
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
@@ -59,24 +79,21 @@ func AuthMiddleware(secret []byte, log *slog.Logger) func(http.Handler) http.Han
 func OptionalAuthMiddleware(secret []byte, log *slog.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			authz := r.Header.Get("Authorization")
-			if authz == "" {
-				next.ServeHTTP(w, r)
-				return
-			}
-			const prefix = "Bearer "
-			if !strings.HasPrefix(authz, prefix) {
-				writeError(w, http.StatusUnauthorized, "UNAUTHENTICATED", "header Authorization harus berskema Bearer")
-				return
-			}
-			token := strings.TrimSpace(authz[len(prefix):])
-			claims, err := verifyHS256(token, secret, time.Now())
+			sub, err := parseBearerSubject(r, secret, time.Now())
 			if err != nil {
+				if errors.Is(err, errAuthHeaderMissing) {
+					next.ServeHTTP(w, r)
+					return
+				}
+				if errors.Is(err, errAuthSchemeInvalid) {
+					writeError(w, http.StatusUnauthorized, "UNAUTHENTICATED", "header Authorization harus berskema Bearer")
+					return
+				}
 				log.Debug("jwt opsional tidak valid", "err", err)
 				writeError(w, http.StatusUnauthorized, "UNAUTHENTICATED", "token tidak valid")
 				return
 			}
-			ctx := context.WithValue(r.Context(), userIDKey, claims.Sub)
+			ctx := context.WithValue(r.Context(), userIDKey, sub)
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
