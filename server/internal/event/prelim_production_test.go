@@ -336,3 +336,41 @@ func TestPrelimProdSinkExclusivityAndValidityGate(t *testing.T) {
 		t.Fatalf("frame produksi terkirim dari jalur uji: %d", got)
 	}
 }
+
+func TestPrelimFrames_ShareAllCommonFields(t *testing.T) {
+	s := Snapshot{
+		EventID:          "evt-prelim-1",
+		MMIScale:         "V",
+		IntensityLabel:   "V",
+		PeakPGA:          42.5,
+		CentroidLat:      -6.91,
+		CentroidLon:      107.61,
+		LocationName:     "Bandung",
+		DecidedAt:        1_781_913_558_000,
+		NodeCount:        2,
+		To:               StateUnconfirmed,
+		Revision:         3,
+		OriginTS:         1_781_913_550_000,
+		OriginTSSource:   "first_onset",
+		IndependentCells: 1,
+	}
+
+	tf := prelimTestFrame(s)
+	pf := prelimProductionFrame(s, 65_000)
+
+	if !tf.IsTest || tf.TrustedLocal || tf.ValidityMs != prelimTestWarningValidityMs {
+		t.Fatalf("unexpected test frame flags/validity: %+v", tf)
+	}
+	if pf.IsTest || pf.TrustedLocal || pf.ValidityMs != 65_000 {
+		t.Fatalf("unexpected prod frame flags/validity: %+v", pf)
+	}
+
+	tfCopy := *tf
+	pfCopy := *pf
+	tfCopy.IsTest = false
+	tfCopy.ValidityMs = 0
+	pfCopy.ValidityMs = 0
+	if tfCopy != pfCopy {
+		t.Fatalf("common fields diverged:\ntest: %+v\nprod: %+v", tfCopy, pfCopy)
+	}
+}

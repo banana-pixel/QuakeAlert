@@ -198,12 +198,8 @@ func (pw *prelimWarning) validityAttrs() []any {
 	return []any{"validity_ms", pw.raiseValidity(), "validity_basis", "DPE-6-PLACEHOLDER-90S"}
 }
 
-// prelimTestFrame membangun frame peringatan pra-wujud: bentuk persis
-// TrustedLocalFrameFor KECUALI TrustedLocal tetap false (bukan peringatan
-// otoritas D-036 — gerbang radiusnya berbeda di perangkat) plus is_test=true
-// dan validity placeholder.
-func prelimTestFrame(s Snapshot) *dispatch.AlertMessage {
-	return &dispatch.AlertMessage{
+func prelimFrameBase(s Snapshot) dispatch.AlertMessage {
+	return dispatch.AlertMessage{
 		Type:                 dispatch.TypeAlert,
 		EventID:              s.EventID,
 		MMI:                  s.MMIScale,
@@ -219,9 +215,18 @@ func prelimTestFrame(s Snapshot) *dispatch.AlertMessage {
 		OriginTS:             s.OriginTS,
 		OriginTSSource:       s.OriginTSSource,
 		IndependentCellCount: s.IndependentCells,
-		IsTest:               true,
-		ValidityMs:           prelimTestWarningValidityMs,
 	}
+}
+
+// prelimTestFrame membangun frame peringatan pra-wujud: bentuk persis
+// TrustedLocalFrameFor KECUALI TrustedLocal tetap false (bukan peringatan
+// otoritas D-036 — gerbang radiusnya berbeda di perangkat) plus is_test=true
+// dan validity placeholder.
+func prelimTestFrame(s Snapshot) *dispatch.AlertMessage {
+	msg := prelimFrameBase(s)
+	msg.IsTest = true
+	msg.ValidityMs = prelimTestWarningValidityMs
+	return &msg
 }
 
 // prelimProductionFrame membangun frame peringatan pra-wujud PRODUKSI (D-044):
@@ -230,25 +235,10 @@ func prelimTestFrame(s Snapshot) *dispatch.AlertMessage {
 // diperluas — klien memakai jalur peringatan biasa), dan validity dari
 // konfigurasi eksplisit yang sudah disetujui (DPE-6).
 func prelimProductionFrame(s Snapshot, validityMs int64) *dispatch.AlertMessage {
-	return &dispatch.AlertMessage{
-		Type:                 dispatch.TypeAlert,
-		EventID:              s.EventID,
-		MMI:                  s.MMIScale,
-		IntensityLabel:       s.IntensityLabel,
-		PGAGal:               s.PeakPGA,
-		CentroidLat:          s.CentroidLat,
-		CentroidLon:          s.CentroidLon,
-		LocationName:         s.LocationName,
-		Timestamp:            s.DecidedAt,
-		NodeCount:            s.NodeCount,
-		EventState:           string(s.To),
-		EventRevision:        s.Revision,
-		OriginTS:             s.OriginTS,
-		OriginTSSource:       s.OriginTSSource,
-		IndependentCellCount: s.IndependentCells,
-		// IsTest dan TrustedLocal sengaja nol (false) — lihat komentar di atas.
-		ValidityMs: validityMs,
-	}
+	msg := prelimFrameBase(s)
+	// IsTest dan TrustedLocal sengaja nol (false) — lihat komentar di atas.
+	msg.ValidityMs = validityMs
+	return &msg
 }
 
 // prelimWithdrawFrame membangun frame PENARIKAN dari frame dasar pengangkatan
