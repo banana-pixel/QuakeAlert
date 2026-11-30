@@ -305,6 +305,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 onSuccess = { available ->
                     channels = available
                     val active = available.firstOrNull { it.id == activeChannelId }
+                        ?: available.firstOrNull { it.kind == ChatChannelKind.REGIONAL }
                         ?: available.firstOrNull()
                     if (active == null) {
                         // No rooms at all is a server-side state the client cannot act

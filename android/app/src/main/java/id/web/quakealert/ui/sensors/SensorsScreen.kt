@@ -18,6 +18,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -76,6 +77,10 @@ fun SensorsRoute(
     val filter by filterViewModel.filter.collectAsStateWithLifecycle()
     val isSheetOpen by filterViewModel.isSheetOpen.collectAsStateWithLifecycle()
     LaunchedEffect(filter) { viewModel.applyFilter(filter) }
+
+    DisposableEffect(viewModel) {
+        onDispose { viewModel.clearSelection() }
+    }
 
     SensorsScreen(
         uiState = uiState,

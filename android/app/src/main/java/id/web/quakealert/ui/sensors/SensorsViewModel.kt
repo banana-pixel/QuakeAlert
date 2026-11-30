@@ -369,6 +369,13 @@ class SensorsViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /** Clears the selected station when leaving the Sensors tab. */
+    fun clearSelection() {
+        _uiState.update { state ->
+            if (state.selectedStationId == null) state else state.copy(selectedStationId = null)
+        }
+    }
+
     private companion object {
         const val TAG = "SensorsViewModel"
 
