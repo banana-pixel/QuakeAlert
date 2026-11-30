@@ -5,6 +5,7 @@
 package id.web.quakealert.data
 
 import android.content.Context
+import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -57,11 +58,12 @@ private val Context.settingsDataStore: DataStore<Preferences> by preferencesData
  * Separate from [id.web.quakealert.data.local.SessionStore] on purpose: this is
  * disposable UI state, that one is identity.
  */
-class AppSettingsRepository(context: Context) : AppUpdateStorage {
+class AppSettingsRepository(
+    context: Context,
+    private val scope: CoroutineScope = sharedScope
+) : AppUpdateStorage {
 
     private val dataStore = context.applicationContext.settingsDataStore
-
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /**
      * Emits whether the user has finished onboarding. Defaults to `false` on a
@@ -229,10 +231,15 @@ class AppSettingsRepository(context: Context) : AppUpdateStorage {
         dataStore.data.map(transform).distinctUntilChanged()
 
     private fun write(mutate: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
-        scope.launch { dataStore.edit(mutate) }
+        scope.launch {
+            runCatching { dataStore.edit(mutate) }
+                .onFailure { Log.w(TAG, "Failed to persist app settings", it) }
+        }
     }
 
     companion object {
+        private const val TAG = "AppSettingsRepo"
+        private val sharedScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         private val KEY_ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         private val KEY_UNIT_SYSTEM = stringPreferencesKey("unit_system")
         private val KEY_AUTO_SYNC_LOCATION = booleanPreferencesKey("auto_sync_location")

@@ -56,6 +56,13 @@ class NodeLink(context: Context) {
 
     private val json = Json { ignoreUnknownKeys = true }
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
+    private val baseClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(PORTAL_CONNECT_TIMEOUT_S, TimeUnit.SECONDS)
+            .readTimeout(PORTAL_READ_TIMEOUT_S, TimeUnit.SECONDS)
+            .callTimeout(PORTAL_CALL_TIMEOUT_S, TimeUnit.SECONDS)
+            .build()
+    }
 
     /**
      * Asks the system to bring up the node network. Resumes with the bound
@@ -120,7 +127,16 @@ class NodeLink(context: Context) {
 
                     override fun onUnavailable() {
                         Log.w(TAG, "node network unavailable (dialog dismissed or timed out)")
-                        continuation.resume(null)
+                        if (continuation.isActive) {
+                            continuation.resume(null)
+                        }
+                    }
+
+                    override fun onLost(network: Network) {
+                        if (boundNetwork == network) {
+                            Log.w(TAG, "node network lost: $network")
+                            boundNetwork = null
+                        }
                     }
                 }
                 boundCallback = callback
@@ -153,10 +169,11 @@ class NodeLink(context: Context) {
      */
     suspend fun scanNetworks(): Result<List<String>> = withContext(Dispatchers.IO) {
         runPortalCall {
-            val response = clientFor(boundNetwork).newCall(
+            clientFor(boundNetwork).newCall(
                 Request.Builder().url("http://$NODE_ADDRESS/scan").build()
-            ).execute()
-            parseScanResponse(response.body?.string())
+            ).execute().use { response ->
+                parseScanResponse(response.body?.string())
+            }
         }
     }
 
@@ -171,10 +188,11 @@ class NodeLink(context: Context) {
                 .url("http://$NODE_ADDRESS/config")
                 .post(json.encodeToString(config).toRequestBody(jsonMediaType))
                 .build()
-            val response = clientFor(boundNetwork).newCall(request).execute()
-            val outcome = parseConfigOutcome(response.body?.string(), response.code)
-            Log.i(TAG, "POST /config -> http=$response.code echo=${outcome.getOrNull()}")
-            outcome.getOrThrow()
+            clientFor(boundNetwork).newCall(request).execute().use { response ->
+                val outcome = parseConfigOutcome(response.body?.string(), response.code)
+                Log.i(TAG, "POST /config -> http=${response.code} echo=${outcome.getOrNull()}")
+                outcome.getOrThrow()
+            }
         }
     }
 
@@ -191,15 +209,10 @@ class NodeLink(context: Context) {
         }
 
     private fun clientFor(network: Network?): OkHttpClient {
-        val base = OkHttpClient.Builder()
-            .connectTimeout(PORTAL_CONNECT_TIMEOUT_S, TimeUnit.SECONDS)
-            .readTimeout(PORTAL_READ_TIMEOUT_S, TimeUnit.SECONDS)
-            .callTimeout(PORTAL_CALL_TIMEOUT_S, TimeUnit.SECONDS)
-            .build()
-        if (network == null) return base
+        if (network == null) return baseClient
         // The specifier network has no default route: without this binding, calls
         // to 192.168.4.1 go out the mobile interface and vanish.
-        return base.newBuilder()
+        return baseClient.newBuilder()
             .socketFactory(network.socketFactory)
             .dns(
                 object : okhttp3.Dns {

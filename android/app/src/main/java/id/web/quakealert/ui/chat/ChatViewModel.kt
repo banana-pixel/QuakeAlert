@@ -406,20 +406,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * Reacts to the regional room appearing, changing or going away.
-     *
-     * A first location sync creates a room this screen was told did not exist, and
-     * nothing else would ever ask again: the channel list is fetched once at start-up.
-     * Two things therefore happen on a change, and both are needed —
-     *
-     *  - the list is re-read, so the switcher and the notice stop describing the old
-     *    membership;
-     *  - the socket is reconnected, because the server reads membership at handshake
-     *    only, so an already-open connection will never fan out the new room's frames
-     *    (docs/CLIENT_SPEC.md §5.4).
+     * Reacts to the regional room appearing, changing or going away by re-reading
+     * the channel list so the switcher and notice stay in sync. App-wide WebSocket
+     * re-enrollment on region changes is handled by [AppViewModel].
      *
      * `drop(1)` skips the value DataStore replays on collection: a cold start is not a
-     * change, and treating it as one would reconnect a healthy socket on every launch.
+     * change.
      */
     private fun observeRegion() {
         viewModelScope.launch {
@@ -427,9 +419,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 .distinctUntilChanged()
                 .drop(1)
                 .collect {
-                    Log.i(TAG, "region changed, re-reading channels and reconnecting")
+                    Log.i(TAG, "region changed, re-reading channels")
                     loadChannels()
-                    webSocketClient.reconnect()
                 }
         }
     }

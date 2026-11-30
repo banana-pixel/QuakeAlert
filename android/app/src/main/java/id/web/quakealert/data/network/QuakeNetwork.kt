@@ -46,6 +46,10 @@ class QuakeNetwork private constructor(context: Context) {
 
     val sessionStore: SessionStore = SessionStore(appContext)
 
+    val appSettings: AppSettingsRepository by lazy {
+        AppSettingsRepository(appContext, scope = networkScope)
+    }
+
     val authRepository: AuthRepository by lazy {
         // The client is passed as a provider, not a value: its interceptor needs this
         // repository, so eager construction either way would be circular.
@@ -115,7 +119,7 @@ class QuakeNetwork private constructor(context: Context) {
             context = appContext,
             apiClient = apiClient,
             sessionStore = sessionStore,
-            settings = AppSettingsRepository(appContext)
+            settings = appSettings
         )
     }
 
@@ -223,7 +227,7 @@ class QuakeNetwork private constructor(context: Context) {
     val appUpdateChecker: AppUpdateChecker by lazy {
         AppUpdateChecker(
             apiClient = apiClient,
-            settings = AppSettingsRepository(appContext),
+            settings = appSettings,
             json = json,
             scope = networkScope
         )

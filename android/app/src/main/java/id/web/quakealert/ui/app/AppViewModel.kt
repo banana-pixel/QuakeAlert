@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -59,9 +60,9 @@ sealed interface AppUiState {
  */
 class AppViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val repository = AppSettingsRepository(application)
-
     private val network = QuakeNetwork.from(application)
+
+    private val repository = network.appSettings
 
     /** Current unit system, for the status notification's radius line. */
     private val unitSystem = MutableStateFlow(UnitSystem.METRIC)
@@ -104,6 +105,23 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         observeStatusNotification()
+        observeRegionForWebSocket()
+    }
+
+    /**
+     * Re-enrolls the shared WebSocket whenever the derived regional chat room
+     * changes (e.g. from Onboarding, Settings sync, or background syncIfStale),
+     * even if the user has never opened the Chat tab.
+     */
+    private fun observeRegionForWebSocket() {
+        viewModelScope.launch {
+            repository.regionCode
+                .distinctUntilChanged()
+                .drop(1)
+                .collect {
+                    network.webSocketClient.reconnect()
+                }
+        }
     }
 
     private val startupPreferences = combine(

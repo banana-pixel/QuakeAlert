@@ -9,7 +9,6 @@ import android.os.PowerManager
 import android.util.Log
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
-import id.web.quakealert.data.AppSettingsRepository
 import id.web.quakealert.data.network.QuakeNetwork
 import id.web.quakealert.data.network.mapper.toOperatorUpdateOrNull
 import id.web.quakealert.data.network.mapper.toWsAlertMessageOrNull
@@ -54,8 +53,6 @@ class QuakeMessagingService : FirebaseMessagingService() {
 
     private val network by lazy { QuakeNetwork.from(applicationContext) }
 
-    private val settings by lazy { AppSettingsRepository(applicationContext) }
-
     /**
      * A rotated token, delivered whenever Firebase issues a new one — including
      * while the app is not running, which is why registration cannot live only in
@@ -74,12 +71,12 @@ class QuakeMessagingService : FirebaseMessagingService() {
         // (server/internal/dispatch/broadcast.go).
         val update = remoteMessage.data.toOperatorUpdateOrNull()
         if (update != null) {
-            // onMessageReceived runs on an FCM background thread (never the main
-            // thread), so a bounded first() read for the stored language is safe.
-            val lang = resolveDisplayLanguage(
-                runCatching { runBlocking { settings.language.first() } }.getOrNull()
-            )
-            UpdatesNotifier.notify(applicationContext, update, lang)
+            network.applicationScope.launch {
+                val lang = resolveDisplayLanguage(
+                    runCatching { network.appSettings.language.first() }.getOrNull()
+                )
+                UpdatesNotifier.notify(applicationContext, update, lang)
+            }
             return
         }
 

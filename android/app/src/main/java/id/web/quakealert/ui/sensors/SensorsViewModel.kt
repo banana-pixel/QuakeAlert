@@ -224,7 +224,7 @@ class SensorsViewModel(application: Application) : AndroidViewModel(application)
                             // the request still measures from the stored position,
                             // but the badge must not print the endpoint ceiling as
                             // though it were a choice.
-                            rangeKm = _uiState.value.filter.sensorsRadiusKm,
+                            rangeKm = state.filter.sensorsRadiusKm,
                             geofenceFraction = geofenceFraction(effectiveRangeKm()),
                             // Left at the previous value when the position is
                             // unknown, so a transient null does not blank a basemap

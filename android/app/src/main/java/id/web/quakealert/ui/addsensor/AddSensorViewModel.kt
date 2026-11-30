@@ -76,6 +76,7 @@ class AddSensorViewModel(application: Application) : AndroidViewModel(applicatio
      * eventually write its answer into a fresh wizard.
      */
     private var confirmJob: Job? = null
+    private var reverseGeocodeJob: Job? = null
 
     /**
      * Monotonic session generation. Captured when a provisioning request starts
@@ -137,7 +138,8 @@ class AddSensorViewModel(application: Application) : AndroidViewModel(applicatio
                 failure = null
             )
         }
-        viewModelScope.launch { reverseGeocodeInto(latitude, longitude) }
+        reverseGeocodeJob?.cancel()
+        reverseGeocodeJob = viewModelScope.launch { reverseGeocodeInto(latitude, longitude) }
     }
 
     /** Sync button: one fresh GPS fix, then the matching place name. */
@@ -534,6 +536,8 @@ class AddSensorViewModel(application: Application) : AndroidViewModel(applicatio
 
         confirmJob?.cancel()
         confirmJob = null
+        reverseGeocodeJob?.cancel()
+        reverseGeocodeJob = null
         nodeLink.releaseNode()
 
         val exiting = _state.value
@@ -559,6 +563,8 @@ class AddSensorViewModel(application: Application) : AndroidViewModel(applicatio
 
     override fun onCleared() {
         confirmJob?.cancel()
+        reverseGeocodeJob?.cancel()
+        reverseGeocodeJob = null
         nodeLink.releaseNode()
         super.onCleared()
     }

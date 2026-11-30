@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -200,6 +201,27 @@ private fun Basemap(
 ) {
     val mapView = rememberMapView()
 
+    LaunchedEffect(mapView, focus) {
+        mapView.getMapAsync { map ->
+            map.cameraPosition = CameraPosition.Builder()
+                .target(LatLng(focus.latitude, focus.longitude))
+                .zoom(focus.zoom)
+                .build()
+        }
+    }
+
+    LaunchedEffect(mapView, markers) {
+        mapView.getMapAsync { map ->
+            // getStyle's callback fires only once the style has finished
+            // loading, so a marker list that arrives before the tiles do is
+            // applied when they land instead of being dropped on the floor.
+            map.getStyle { style ->
+                style.getSourceAs<GeoJsonSource>(MARKER_SOURCE_ID)
+                    ?.setGeoJson(markers.toFeatureCollection())
+            }
+        }
+    }
+
     AndroidView(
         factory = {
             mapView.apply {
@@ -222,21 +244,6 @@ private fun Basemap(
                         )
                         MapMarkerKind.entries.forEach { style.addLayer(it.toCircleLayer()) }
                     }
-                }
-            }
-        },
-        update = { view ->
-            view.getMapAsync { map ->
-                map.cameraPosition = CameraPosition.Builder()
-                    .target(LatLng(focus.latitude, focus.longitude))
-                    .zoom(focus.zoom)
-                    .build()
-                // getStyle's callback fires only once the style has finished
-                // loading, so a marker list that arrives before the tiles do is
-                // applied when they land instead of being dropped on the floor.
-                map.getStyle { style ->
-                    style.getSourceAs<GeoJsonSource>(MARKER_SOURCE_ID)
-                        ?.setGeoJson(markers.toFeatureCollection())
                 }
             }
         },
