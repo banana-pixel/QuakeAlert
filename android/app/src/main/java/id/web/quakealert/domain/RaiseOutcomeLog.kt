@@ -30,14 +30,6 @@ object RaiseOutcomeLog {
     fun gatedOut(eventId: String, reason: AlertGateReason): String =
         "raise $eventId gated-out (${reason.name}); not raising"
 
-    /** A duplicate delivery was suppressed; the original raise stands. */
-    fun duplicateSuppressed(eventId: String): String =
-        "raise $eventId duplicate-suppressed; original stands"
-
-    /** The emergency notification was posted to the shade (stamped legacy twin of [notificationPostedAt]). */
-    fun notificationPosted(eventId: String): String =
-        "notification posted for $eventId"
-
     /**
      * A frame arrived too late to act on. [validityDeclared] distinguishes the
      * D-018 sender-declared expiry from the legacy recent-window expiry, so a
@@ -62,14 +54,6 @@ object RaiseOutcomeLog {
      */
     fun collapsedIntoCount(evictedId: String): String =
         "event $evictedId collapsed into count; identity retained for stand-down"
-
-    /**
-     * A stand-down promoted another live event to selected (D-020). Rendered
-     * silently by contract — this line exists so the promotion is observable
-     * without ever starting a siren for it.
-     */
-    fun promotedSilent(promotedId: String): String =
-        "event $promotedId promoted to selected (silent; no siren)"
 
     // ------------------------------------------------------------------
     // Latency stamps (research instrumentation; no decision logic reads

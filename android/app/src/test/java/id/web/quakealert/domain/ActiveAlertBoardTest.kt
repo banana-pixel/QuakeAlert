@@ -217,11 +217,6 @@ class ActiveAlertBoardTest {
 
         val collapsed = RaiseOutcomeLog.collapsedIntoCount("A")
         assertTrue(collapsed.contains("A"))
-
-        val promoted = RaiseOutcomeLog.promotedSilent("A")
-        assertTrue(promoted.contains("A"))
-        assertTrue(promoted.contains("silent"))
-        assertFalse("promotion must never promise sound", promoted.contains("start"))
     }
 
     @Test

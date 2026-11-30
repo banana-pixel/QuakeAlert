@@ -65,22 +65,6 @@ class RaiseOutcomeLogTest {
     }
 
     @Test
-    fun `duplicate-suppressed carries id`() {
-        val line = RaiseOutcomeLog.duplicateSuppressed(id)
-
-        assertTrue(line.contains(id))
-        assertNoPosition(line)
-    }
-
-    @Test
-    fun `notification posted carries id`() {
-        val line = RaiseOutcomeLog.notificationPosted(id)
-
-        assertTrue(line.contains(id))
-        assertNoPosition(line)
-    }
-
-    @Test
     fun `expired distinguishes declared validity from legacy window`() {
         val declared = RaiseOutcomeLog.expired(id, validityDeclared = true)
         val legacy = RaiseOutcomeLog.expired(id, validityDeclared = false)
