@@ -81,6 +81,11 @@ cd android
    maintainer review.
 5. If your change affects a recorded decision or contract, note it in the PR and
    flag it for the maintainer to update `docs/DECISIONS.md`.
+6. Keep commits scoped: one concern per commit; version bumps always get their
+   own commit; never combine "fix" and "polish" in the same commit.
+7. Use `<type>(<layer>): <summary>` subjects naming the touched layer (`server`,
+   `android`, `firmware`, `deploy`, `docs`, `process`), and include
+   `AI-Model: <model>; AI-Effort: <level>` in the commit trailer when AI-assisted.
 
 ## Reporting bugs and vulnerabilities
 
@@ -89,4 +94,9 @@ cd android
 
 ## Style
 
-Use plain hyphens, not em dashes, in prose and comments (a project convention).
+- Use plain hyphens, not em dashes, in prose and comments (a project convention).
+- Comment the constraint or tradeoff, never the next line.
+- If a comment contains a number, name the constant or cite the source; do not
+  repeat the literal.
+- Do not add new `// --- Section ---` dividers; use a file-level doc comment
+  instead.
