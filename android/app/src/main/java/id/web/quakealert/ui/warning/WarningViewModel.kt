@@ -20,7 +20,6 @@ import id.web.quakealert.device.AlertVibrator
 import id.web.quakealert.device.DeviceCountry
 import id.web.quakealert.device.TorchController
 import id.web.quakealert.device.canPostNotifications
-import id.web.quakealert.domain.ActiveAlertBoard
 import id.web.quakealert.domain.AlertDedup
 import id.web.quakealert.domain.AlertGate
 import id.web.quakealert.domain.AlertType

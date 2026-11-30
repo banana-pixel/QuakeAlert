@@ -6,7 +6,6 @@ package id.web.quakealert.data.network.mapper
 
 import id.web.quakealert.data.network.model.EventDto
 import id.web.quakealert.domain.EarthquakeEvent
-import id.web.quakealert.domain.EventState
 import id.web.quakealert.domain.EventStatus
 import id.web.quakealert.domain.UserLocation
 import id.web.quakealert.domain.distanceKmTo

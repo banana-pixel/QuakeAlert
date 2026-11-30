@@ -29,7 +29,6 @@ import id.web.quakealert.domain.EarthquakeEvent
 import id.web.quakealert.domain.OperatorUpdate
 import id.web.quakealert.domain.ProvisionedNode
 import id.web.quakealert.domain.SensorNetworkSnapshot
-import id.web.quakealert.domain.SensorNode
 import id.web.quakealert.domain.UserLocation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow

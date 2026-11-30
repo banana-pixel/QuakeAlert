@@ -7,28 +7,18 @@ package id.web.quakealert.service
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
 import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
-import id.web.quakealert.R
-import id.web.quakealert.data.AppSettingsRepository
 import id.web.quakealert.data.network.QuakeNetwork
-import id.web.quakealert.data.network.mapper.intensityValueLabel
 import id.web.quakealert.device.canPostNotifications
-import id.web.quakealert.domain.AcceptedAlert
 import id.web.quakealert.domain.ActiveAlertBoard
 import id.web.quakealert.domain.AlertDecision
-import id.web.quakealert.domain.AlertDedup
 import id.web.quakealert.domain.DisplayLanguage
-import id.web.quakealert.domain.RaiseOutcomeLog
 import id.web.quakealert.domain.WsAlertMessage
 import id.web.quakealert.ui.warning.WarningActivity
-import kotlin.math.roundToInt
 
 /**
  * Posts the emergency notification that wakes the device, and hands it the

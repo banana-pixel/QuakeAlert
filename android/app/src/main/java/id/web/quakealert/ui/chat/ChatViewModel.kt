@@ -19,7 +19,6 @@ import id.web.quakealert.domain.DisplayLanguage
 import id.web.quakealert.domain.resolveDisplayLanguage
 import id.web.quakealert.ui.common.errorCopy
 import id.web.quakealert.ui.common.shouldReloadOnReconnect
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow

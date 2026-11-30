@@ -71,7 +71,6 @@ import id.web.quakealert.ui.theme.PossibilityModalGradient
 import id.web.quakealert.ui.theme.PrepIconBorder
 import id.web.quakealert.ui.theme.QuakeAlertTheme
 import id.web.quakealert.ui.theme.TextPrimary
-import id.web.quakealert.ui.theme.TextSecondary
 import id.web.quakealert.ui.theme.WarningDividerColor
 
 /**
