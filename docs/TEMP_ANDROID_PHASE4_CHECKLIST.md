@@ -303,7 +303,7 @@ paths return **401** unauthenticated and **200** with the key.
       **Correction:** an intermediate reading of this run as an app defect, and the
       suspicion of a MIUI autostart policy, were both wrong — the device runs PixelOS
       `BP3A.250905.014` (`ro.miui.ui.version.name` empty), so no OEM policy is
-      involved. `docs/TEMP_DEVICE_VALIDATION_PLAN.md` T-9 already said to run swipe
+      involved. `docs/archive/TEMP_DEVICE_VALIDATION_PLAN.md` T-9 already said to run swipe
       and force-stop separately; only the swipe result speaks to real-user behaviour.
       Also note a stale notification 4301 (`when=…144605`, i.e. 19:42:24) was still
       posted from an earlier drill whose all-clear arrived after the app was killed —

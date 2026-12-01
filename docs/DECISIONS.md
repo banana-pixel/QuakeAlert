@@ -927,91 +927,91 @@ per event_id.
 ---
 
 ### D-021 — The status notification re-reads OS grants on every resume; "may post" means runtime grant plus app-level toggle
-**Status:** ACCEPTED · **Owner-approved:** 2026-09-09 · **See:** `docs/PLANNING_2026-09-09.md` § P-NOTIF-SYNC
+**Status:** ACCEPTED · **Owner-approved:** 2026-09-09 · **See:** `docs/archive/PLANNING_2026-09-09.md` § P-NOTIF-SYNC
 
 `AppRoot` refreshes `AppViewModel.systemState` on every resume (`LifecycleResumeEffect`), not only ON_START: the runtime-permission dialog never stops the activity, so an ON_START-only read keeps a stale `notificationsPermitted=false` that the next collector emission re-posts as "blocked". `canPostNotifications()` (`device/DeliveryPrerequisites.kt`) means the `POST_NOTIFICATIONS` grant plus the app-level toggle (`NotificationManagerCompat.areNotificationsEnabled()`), replacing the bare `checkSelfPermission`. Channel-level degradation stays diagnostic-only per the `AlertPresentationHealth` precedent and never gates. Consumers (`AlertRaiser`, `AppViewModel`, `SettingsViewModel`, `WarningViewModel`) inherit the corrected meaning unchanged. Verification is manual (in-app grant flips status without backgrounding; app-level toggle off/on flips blocked/active) plus the unit suite and lint green; no new JVM-testable surface (Context-dependent).
 
 ---
 
 ### D-022 — The app language defaults to System: Indonesian devices read Indonesian, everything else English
-**Status:** ACCEPTED · **Owner-approved:** 2026-09-09 · **See:** `docs/PLANNING_2026-09-09.md` § P-LANG-SYSTEM
+**Status:** ACCEPTED · **Owner-approved:** 2026-09-09 · **See:** `docs/archive/PLANNING_2026-09-09.md` § P-LANG-SYSTEM
 
 No stored language (null) means System: `resolveDisplayLanguage(null)` follows `Locale.getDefault()` (Indonesian → ID, anything else → EN), with English as the last resort. `AppSettingsRepository.language` becomes `Flow<String?>` (the `"en"` default is removed); an explicit user choice still wins and is mirrored to the system per-app language page via framework `LocaleManager.setApplicationLocales()` on API 33+ (version-guarded; in-app only below 33, no new dependency). `AppLanguage` gains a SYSTEM entry (null tag); unknown tags still fall back to EN. Installs that already stored `"en"` count as explicit English (pre-release, accepted). Background surfaces (`AlertRaiser`, `QuakeMessagingService`, `BackgroundAlertBridge`) already resolve through the same function, so no mixed-language screen is possible. Verification: Indonesian locale → ID automatically; other locales → EN; changing the device language is followed after recreate; an explicit choice is never overridden; unit suite and lint green.
 
 ---
 
 ### D-023 — The official logo (transparent variant, shape intact) replaces placeholders in launcher, About, onboarding, and notification icons
-**Status:** ACCEPTED · **Owner-approved:** 2026-09-09 · **See:** `docs/PLANNING_2026-09-09.md` § P-ICON-SVG, `docs/brand/`
+**Status:** ACCEPTED · **Owner-approved:** 2026-09-09 · **See:** `docs/archive/PLANNING_2026-09-09.md` § P-ICON-SVG, `docs/brand/`
 
 The transparent logo variant replaces the Android Studio placeholders throughout: launcher (foreground = transparent variant, background = the red variant's diagonal `#2c0c23`→`#82283a` gradient as its own layer, monochrome = transparent variant, plus re-exported `mipmap-*` WebP for API<26), `AboutLogoBadge` (`AboutModal.kt`) via `Image` + `clip(RoundedCornerShape)`, the onboarding `ic_puzzle_piece` (`OnboardingScreen.kt:491`), and the small icons of `StatusNotifier`, `UpdatesNotifier`, and `WarningNotifier`. Shape and motif are never altered; only minor sizing/stroke adjustments are allowed. Verification is visual on-device (round/squircle launcher masks, rounded About logo, onboarding, notification shade) plus the unit suite and lint green.
 
 ---
 
 ### D-024 — RecentSeismicActivity carries the plotted events; the card draws one dot per counted event
-**Status:** ACCEPTED · **Owner-approved:** 2026-09-09 · **See:** `docs/PLANNING_2026-09-09.md` § P-SEA-DOTS
+**Status:** ACCEPTED · **Owner-approved:** 2026-09-09 · **See:** `docs/archive/PLANNING_2026-09-09.md` § P-SEA-DOTS
 
 `RecentSeismicActivity` gains the plotted events (`dots: List<MapMarker>`, built from the same page that backs the count — no new request, up to `ACTIVITY_PAGE_LIMIT`), and `RecentSeismicActivityCard` passes them to `QuakeMap`. A new `MapMarkerKind.EVENT` in a color distinct from stations; single color for now, no intensity grading. When the page is full the count already reads "100+", which covers the dots' limit — no new strings. Zero events, offline, or no position plots nothing, preserving the existing honest-empty behaviour. Verification: unit tests for the mapping and the cap, visual check (N events → N dots within radius; empty → clean map), plus the unit suite and lint green.
 
 ---
 
 ### D-025 — Switching the status notification toggle off removes the notification
-**Status:** ACCEPTED · **Owner-approved:** 2026-09-09 · **See:** `docs/PLANNING_2026-09-09.md` § P-NOTIF-TOGGLE
+**Status:** ACCEPTED · **Owner-approved:** 2026-09-09 · **See:** `docs/archive/PLANNING_2026-09-09.md` § P-NOTIF-TOGGLE
 
 The status collector emits the triple (status, lang, enabled): enabled posts via `StatusNotifier.notify()`, disabled removes via the previously never-called `StatusNotifier.clear()`. Previously the toggle only persisted a preference nobody read, and `distinctUntilChanged` on (status, lang) meant switching off never even re-fired the collector — the stale ongoing notification survived, including across restarts. Switching on without the OS grant stays suppressed by `canPost()`. Verification: off → disappears instantly; on → appears; restart while off → stays gone; unit suite and lint green.
 
 ---
 
 ### D-026 — The fullscreen settings page opens via the settings launcher so the pill refreshes on return
-**Status:** ACCEPTED · **Owner-approved:** 2026-09-09 · **See:** `docs/PLANNING_2026-09-09.md` § P-ONBOARD-FULLSCREEN
+**Status:** ACCEPTED · **Owner-approved:** 2026-09-09 · **See:** `docs/archive/PLANNING_2026-09-09.md` § P-ONBOARD-FULLSCREEN
 
 The dedicated "Manage full screen intents" page (API 34+) opens via `settingsLauncher`, like the battery page already does, so the return callback re-reads `canUseFullScreenIntentCompat()` into `fullscreenGranted` immediately. Previously the dedicated page was opened via direct `startActivity`, bypassing the launcher, leaving the `remember`ed pill stale until an unrelated recomposition (page swipe). Adds a launcher-accepting overload in `FullscreenIntentSettings.kt`; no new strings. Verification: grant → pill flips to "Allowed" without leaving the page; deny → invitation stands; unit suite and lint green.
 
 ---
 
 ### D-027 — The Delivery Checklist Precise Location row uses the onboarding location icon
-**Status:** ACCEPTED · **Owner-approved:** 2026-09-09 · **See:** `docs/PLANNING_2026-09-09.md` § P-CHECKLIST-ICON
+**Status:** ACCEPTED · **Owner-approved:** 2026-09-09 · **See:** `docs/archive/PLANNING_2026-09-09.md` § P-CHECKLIST-ICON
 
 The Precise Location row in `SettingsComponents.kt` uses `ic_location_permission`, consistent with the onboarding location page. Previously it used `ic_pin_location` while the other three rows already matched onboarding. One drawable; no new strings. Verification: visual checklist vs onboarding; unit suite and lint green.
 
 ---
 
 ### D-028 — The empty window is based on the app's dark background so language-change recreation reads as a still frame
-**Status:** ACCEPTED · **Owner-approved:** 2026-09-09 · **See:** `docs/PLANNING_2026-09-09.md` § P-LANG-FLICKER
+**Status:** ACCEPTED · **Owner-approved:** 2026-09-09 · **See:** `docs/archive/PLANNING_2026-09-09.md` § P-LANG-FLICKER
 
 `Theme.QuakeAlert` sets `android:windowBackground` to `@color/app_window_background` (`#FF000000`, the same value as `BackgroundGradientBottom`). On API 33+, `LocaleManager.setApplicationLocales()` (D-022's system mirror) recreates the Activity, and the window shown before Compose draws its first frame — plus the `Loading` surface `AppRoot` holds until the onboarding flag is read — previously flashed an unsynchronised system default against the app's dark content. The recreation still happens (it is platform behaviour the mirror requires); only the gap's colour is camouflaged, so the switch reads as a brief still frame rather than a flash. Presentation only: no language, contract, threshold, or delivery semantic changes; covers `MainActivity` and `WarningActivity` alike, both of which paint opaque content over it on the first frame. Verification: EN↔ID switch shows a dark still gap instead of a contrasting flash; cold start normal; unit suite and lint green.
 
 ---
 
 ### D-029 — Notifications use an optically-scaled small-icon variant; D-023's whole-variant rule stands everywhere else
-**Status:** ACCEPTED · **Owner-approved:** 2026-09-09 · **See:** `docs/PLANNING_2026-09-09.md` § P-NOTIF-ICON
+**Status:** ACCEPTED · **Owner-approved:** 2026-09-09 · **See:** `docs/archive/PLANNING_2026-09-09.md` § P-NOTIF-ICON
 
 `StatusNotifier`, `UpdatesNotifier` and `WarningNotifier` set `ic_notification_small` as their small icon: the same logo motif and strokes as `ic_quake_logo`, paths verbatim, wrapped in a scale-1.35 group about the viewport centre so the 88–423px content fills ~30–482px. The launcher asset centres the motif on 65% of the viewport for the adaptive-icon safe zone; the status bar renders at ~24dp through an alpha mask, where that margin read as "too small". Shape and motif are unchanged — optical scaling only — and launcher, About, onboarding and all other surfaces keep the whole transparent variant, so **D-023 is narrowed, not superseded**: its shape-intact rule gains one recorded optical exception for the status-bar glyph. Verification: shade icon legible at status-bar size; unit suite and lint green.
 
 ---
 
 ### D-030 — The full-screen alert freezes its chrome language from the raising intent
-**Status:** ACCEPTED · **Owner-approved:** 2026-09-09 · **See:** `docs/PLANNING_2026-09-09.md` § P-ALERT-LANG
+**Status:** ACCEPTED · **Owner-approved:** 2026-09-09 · **See:** `docs/archive/PLANNING_2026-09-09.md` § P-ALERT-LANG
 
 `WarningNotifier.notify` passes its already-resolved language tag (`DisplayLanguage.tag`, stable `"en"`/`"id"`) as `EXTRA_LANG` on the `WarningActivity` intent; the Activity resolves it once (`fromTagOrNull ?: EN`) into a `lang` state — in `onCreate` and `onNewIntent` alike — and passes it to `ActiveAlertCard`. Previously the Activity never read the stored language, so **every** full-screen alert (test and real) rendered English while the shade beside it was localised. Freezing (rather than observing the repository live) is deliberate: the screen is one coherent snapshot of what the raiser decided to show — intensity label and location are already frozen the same way — so a mid-alert language switch does not produce a mixed-language screen, and an Activity woken from a dead process needs no DataStore read. Absent or unrecognised (a pre-change PendingIntent, or anything forged) degrades to EN, the default every warning component already carries. No raise-path, gate, contract, or delivery change. Verification: ID drill → fully Indonesian full-screen card (badge, AKHIRI TES, suggested actions); EN drill → English; unit suite and lint green (no new JVM-testable surface: the mapping is Intent-bound, as in D-026).
 
 ---
 
 ### D-031 — The filter dialog's Apply is primary teal and its Reset is a ghost
-**Status:** ACCEPTED · **Owner-approved:** 2026-09-09 · **See:** `docs/PLANNING_2026-09-09.md` § P-FILTER-BUTTONS
+**Status:** ACCEPTED · **Owner-approved:** 2026-09-09 · **See:** `docs/archive/PLANNING_2026-09-09.md` § P-FILTER-BUTTONS
 
 `FilterDialogAction` gains a `primary` weight over one unchanged geometry: Apply carries `FilterActiveFill` (`#003346`, the filter family's own active fill); Reset is a ghost — transparent fill under the same white-30% stroke. Previously both capsules shared the wine-red `EmergencyCtaFill`, so the committing action was indistinguishable from the housekeeping one, and an alarm hue spoke on a reversible tap: Reset discards only an uncommitted, session-only draft. The wine-red fill stays reserved for emergency contexts. No new colour token (`Color.Transparent`), no new strings, order and position unchanged. Verification: dialog screenshot (weight hierarchy at identical geometry); unit suite and lint green.
 
 ---
 
 ### D-032 — Project URLs live once in ProjectLinks; About and onboarding reference it
-**Status:** ACCEPTED · **Owner-approved:** 2026-09-09 · **See:** `docs/PLANNING_2026-09-09.md` § P-GITHUB-LINKS
+**Status:** ACCEPTED · **Owner-approved:** 2026-09-09 · **See:** `docs/archive/PLANNING_2026-09-09.md` § P-GITHUB-LINKS
 
 `ProjectLinks` (root package, beside `MainActivity`) is the single definition of `REPO_URL` (`https://github.com/banana-pixel/QuakeAlert`), `PROFILE_URL` and `PAGES_URL` (`https://banana-pixel.github.io/QuakeAlert/`). The repository URL previously lived as separate private constants in the About overlay and the onboarding flow, which is how the two pages silently disagreed after the repository moved to `QuakeAlert`. `AboutLinks` keeps only About-specific destinations (contact, support); the Settings call site and the onboarding links reference `ProjectLinks` directly, with no forwarding aliases. No visible copy changes (link labels untouched), no new strings. Verification: About action opens the new Pages site, onboarding Page 7 links open the new repo and the unchanged profile; unit suite and lint green.
 
 ---
 
 ### D-033 — Test-drive follow-ups: About links at the repo and Saweria, Apply in confirming green
-**Status:** ACCEPTED · **Owner-approved:** 2026-09-09 · **See:** `docs/PLANNING_2026-09-09.md` § P-TESTDRIVE-FOLLOWUP
+**Status:** ACCEPTED · **Owner-approved:** 2026-09-09 · **See:** `docs/archive/PLANNING_2026-09-09.md` § P-TESTDRIVE-FOLLOWUP
 
 Owner test drive of the D-029…D-032 build passed everything except three corrections, decided together:
 
@@ -1026,14 +1026,14 @@ No raise-path, gate, contract, or delivery change in any of the three. Verificat
 ---
 
 ### D-034 — The launcher icon is owner-built via Asset Studio
-**Status:** ACCEPTED · **Owner-approved:** 2026-09-09 · **See:** `docs/PLANNING_2026-09-09.md` § P-LAUNCHER-ICON
+**Status:** ACCEPTED · **Owner-approved:** 2026-09-09 · **See:** `docs/archive/PLANNING_2026-09-09.md` § P-LAUNCHER-ICON
 
 The committed D-023 launcher logo was reverted (`5ece266`) and the owner rebuilt the icon through Android Studio's Asset Studio (`7ddf48a`): adaptive foreground/background layers, re-exported `mipmap-*` WebP densities, `mipmap-anydpi` migrated to `anydpi-v26`, plus the Play Store icon. Shape and motif decisions stay with D-023; this entry records the production mechanics and the revert. Verification: owner test drive round 1 PASS (installed beside production under the `.debug` id on one device); unit suite and lint green (resource-only change).
 
 ---
 
 ### D-035 — Onboarding page 2 shows the globe beside the sensor chip
-**Status:** ACCEPTED · **Owner-approved:** 2026-09-09 · **See:** `docs/PLANNING_2026-09-09.md` § P-ONBOARD-GLOBE
+**Status:** ACCEPTED · **Owner-approved:** 2026-09-09 · **See:** `docs/archive/PLANNING_2026-09-09.md` § P-ONBOARD-GLOBE
 
 Page 2 of onboarding renders `ic_globe_05` beside the sensor chip (Figma 1:341, `e968fa6`). Presentational only; no copy, string, or flow change. Verification: owner test drive round 1 PASS (visual, one device); unit suite and lint green.
 
