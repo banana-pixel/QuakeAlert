@@ -16,7 +16,7 @@ The project exists to explore low-cost, community-deployable early warning. A fe
 
 > **Safety status.** This is experimental software, not a certified public warning service. Real-earthquake performance has not yet been demonstrated, and nothing here guarantees detection, timely delivery, or coverage. Do not rely on it as your only source of earthquake warning. See [Project status and limitations](#project-status-and-limitations).
 
-> **Download Android APK:** Prebuilt APKs and release notes are published on the [**GitHub Releases**](https://github.com/banana-pixel/QuakeAlert/releases/latest) page ([all releases](https://github.com/banana-pixel/QuakeAlert/releases)).
+> **Download Android APK:** Prebuilt APKs and release notes are published on [**GitHub Releases**](https://github.com/banana-pixel/QuakeAlert/releases).
 
 ## Overview
 
@@ -24,17 +24,25 @@ When the ground shakes near a sensor, the system moves through four stages:
 
 1. **Sense.** An ESP32 board with an MPU6050 accelerometer continuously monitors ground motion with an STA/LTA onset detector. On a confirmed onset it publishes signed trigger messages. See [`firmware/README.md`](firmware/README.md) for wiring and flashing instructions.
 2. **Verify.** The Go server checks each trigger's HMAC signature, rejects replays and stale data, and correlates independent observations.
-3. **Track.** Verified triggers advance an event lifecycle (detected → unconfirmed → confirmed → resolved) with durable state in PostGIS.
+3. **Track.** Verified triggers advance an event lifecycle (detected → unconfirmed → confirmed → resolved / cancelled) with durable state in PostGIS.
 4. **Warn.** Confirmed events are dispatched over WebSocket and Firebase Cloud Messaging; the Android app raises a full-screen alert, including a trusted-local path for the designated Admin Node's area.
 
 ## Screenshots
 
-*Captured on Android (`v0.9.0-beta.9`).*
+*Captured on Android (`v0.9.0-beta.17`).*
 
-| | | |
-| :---: | :---: | :---: |
-| <img src="docs/screenshots/Screenshot_20261130_115909_QuakeAlert.jpg" alt="QuakeAlert screenshot 1" width="220" /> | <img src="docs/screenshots/Screenshot_20261130_115918_QuakeAlert.jpg" alt="QuakeAlert screenshot 2" width="220" /> | <img src="docs/screenshots/Screenshot_20261130_115923_QuakeAlert.jpg" alt="QuakeAlert screenshot 3" width="220" /> |
-| <img src="docs/screenshots/Screenshot_20261130_115927_QuakeAlert.jpg" alt="QuakeAlert screenshot 4" width="220" /> | <img src="docs/screenshots/Screenshot_20261130_115931_QuakeAlert.jpg" alt="QuakeAlert screenshot 5" width="220" /> | <img src="docs/screenshots/Screenshot_20261130_115939_QuakeAlert.jpg" alt="QuakeAlert screenshot 6" width="220" /> |
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/Screenshot_20261201_204850_QuakeAlert.jpg" alt="QuakeAlert History screen" width="220" /></td>
+    <td align="center"><img src="docs/screenshots/Screenshot_20261201_204855_QuakeAlert.jpg" alt="QuakeAlert Sensors map and station status screen" width="220" /></td>
+    <td align="center"><img src="docs/screenshots/Screenshot_20261201_204900_QuakeAlert.jpg" alt="QuakeAlert Warning and preparedness screen" width="220" /></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/Screenshot_20261201_204907_QuakeAlert.jpg" alt="QuakeAlert Global community chat screen" width="220" /></td>
+    <td align="center"><img src="docs/screenshots/Screenshot_20261201_204912_QuakeAlert.jpg" alt="QuakeAlert Settings screen" width="220" /></td>
+    <td align="center"><img src="docs/screenshots/Screenshot_20261201_205302_QuakeAlert.jpg" alt="QuakeAlert full-screen earthquake alert drill" width="220" /></td>
+  </tr>
+</table>
 
 ## Architecture
 
@@ -50,7 +58,7 @@ flowchart LR
 
 - **Transport.** Nodes publish to `sensor/+/trigger` and `sensor/+/heartbeat` (QoS 0 from the device; the server subscribes with a persistent QoS 1 session). Payloads follow [`contracts/mqtt/`](contracts/mqtt/).
 - **Trust.** Each node holds a per-device HMAC secret, provisioned encrypted and verified server-side; an operator-verified Admin Node serves as the trusted reference station.
-- **API.** The server exposes REST (`/healthz`, anonymous auth, node provisioning, event/timeline reads, operator admin routes) and a WebSocket stream, described in [`contracts/openapi/`](contracts/openapi/).
+- **API.** The server exposes REST (`/healthz`, anonymous auth, node provisioning, event history, sensor status, broadcasts, community chat, operator admin routes) and a WebSocket stream, described in [`contracts/openapi/`](contracts/openapi/).
 - **Canonical units.** PGA in gal, timestamps in milliseconds epoch UTC, distances in km.
 
 ## Repository structure
@@ -79,13 +87,14 @@ Implemented and covered by the current tree and its tests:
 - Multi-stage event lifecycle with durable PostGIS state, replay, and timeline reads.
 - Operator workflow: node provisioning, pending/verified states, Admin Node designation and revocation.
 - Dispatch over WebSocket and FCM, including operator broadcasts and test alerts.
-- Android client with live sensor map, warning UI, drill/test mode, background delivery, and offline-tolerant WebSocket reconnect.
+- Android client with live sensor map, warning UI, drill/test mode, community chat, background delivery, and offline-tolerant WebSocket reconnect.
+- Community chat channels and messages with operator moderation (delete/mute).
 - Device provisioning flow: SoftAP setup portal, server-issued node identity, NVS-backed configuration.
 - Anonymous JWT auth, admin-key operator routes, rate limiting, and structured observability on the server.
 
 ## Getting started
 
-Prerequisites depend on the component: Go 1.24 for the server, PlatformIO for firmware, and JDK 21 with the Android SDK for the app. Docker Compose is used for the full stack (PostGIS, Redis, Mosquitto, Caddy).
+Prerequisites depend on the component: Go 1.25 for the server, PlatformIO for firmware, and JDK 21 with the Android SDK for the app. Docker Compose is used for the full stack (PostGIS, Redis, Mosquitto, Caddy).
 
 ### Server
 
@@ -123,7 +132,7 @@ cd android
 ./gradlew assembleDebug
 ```
 
-The debug APK is produced under `app/build/outputs/apk/debug/`. Unit tests: `./gradlew testDebugUnitTest`. FCM push requires an (uncommitted) `google-services.json`; without it the app builds and runs with WebSocket alerts only - see [`docs/FIREBASE_SETUP.md`](docs/FIREBASE_SETUP.md).
+The debug APK is produced under `app/build/outputs/apk/debug/`. Unit tests: `./gradlew testDebugUnitTest`. FCM push requires an (uncommitted) `android/app/google-services.json`; without it the app builds and runs with WebSocket alerts only - see [`docs/FIREBASE_SETUP.md`](docs/FIREBASE_SETUP.md).
 
 ## Configuration
 
@@ -131,7 +140,7 @@ All secrets (database password, master key, JWT secret, admin key, MQTT password
 
 ## Testing
 
-- Server: `cd server && go test ./...` (plus `go vet ./...`).
+- Server: `cd server && go test -race -count=1 ./...` (plus `go vet ./...`).
 - Firmware: host-side canonical/onset tests via `firmware/scripts/canonical-host-test.sh`; on-device behavior is validated on the bench.
 - Android: `./gradlew testDebugUnitTest` from `android/`.
 - Contract conformance: `bash server/scripts/check_contracts.sh`.
@@ -153,7 +162,7 @@ Report suspected vulnerabilities privately, not through public issues - see [SEC
 
 ## Contributing
 
-Contributions are welcome under the project's contribution guidelines - see [CONTRIBUTING.md](CONTRIBUTING.md). Architectural and behavioral decisions are owner-governed and recorded in `docs/DECISIONS.md`; propose before implementing.
+Contributions are welcome under the project's contribution guidelines - see [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). Architectural and behavioral decisions are owner-governed and recorded in `docs/DECISIONS.md`; propose before implementing.
 
 ## Licensing
 
