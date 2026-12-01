@@ -44,6 +44,8 @@ data class WsBroadcastMessageDto(
     @SerialName("broadcast_id") val broadcastId: String = "",
     @SerialName("title") val title: String = "",
     @SerialName("body") val body: String = "",
+    @SerialName("title_en") val titleEn: String = "",
+    @SerialName("body_en") val bodyEn: String = "",
     @SerialName("region_code") val regionCode: String = "",
     @SerialName("timestamp") val timestamp: Long = 0L
 )

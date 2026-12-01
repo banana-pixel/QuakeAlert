@@ -689,6 +689,37 @@ func (s *Store) UpdateUserFCMToken(ctx context.Context, userID, token string) (t
 	return updatedAt, nil
 }
 
+// UpdateUserLocale menyimpan preferensi bahasa terakhir perangkat ('id' atau 'en').
+// Mengembalikan ErrUserNotFound bila user_id tidak ada.
+func (s *Store) UpdateUserLocale(ctx context.Context, userID, locale string) error {
+	const q = `
+		UPDATE user_profiles
+		SET locale = $2, last_active = NOW()
+		WHERE user_id = $1`
+	tag, err := s.pool.Exec(ctx, q, userID, locale)
+	if err != nil {
+		return fmt.Errorf("update user locale: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrUserNotFound
+	}
+	return nil
+}
+
+// GetUserLocale membaca preferensi bahasa user ('id' bila tidak ditemukan).
+func (s *Store) GetUserLocale(ctx context.Context, userID string) (string, error) {
+	const q = `SELECT COALESCE(locale, 'id') FROM user_profiles WHERE user_id = $1`
+	var locale string
+	err := s.pool.QueryRow(ctx, q, userID).Scan(&locale)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "id", nil
+	}
+	if err != nil {
+		return "id", fmt.Errorf("get user locale: %w", err)
+	}
+	return locale, nil
+}
+
 // FcmTokenByPseudonym membaca registration token FCM satu profil anonim
 // berdasarkan pseudonimnya — jalur drill bertarget (api.testalert target_pseudonym).
 // Read-only penuh: tidak ada kolom yang disentuh, tidak ada last_active yang

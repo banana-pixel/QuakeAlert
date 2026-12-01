@@ -266,3 +266,80 @@ func TestListBroadcasts_RequiresAuth(t *testing.T) {
 		t.Fatalf("status = %d, mau 401", rec.Code)
 	}
 }
+
+func TestCreateBroadcast_WithEnglishTranslation(t *testing.T) {
+	repo := &fakeRepo{}
+	fanout := &fakeBroadcastFanout{}
+	h := newAdminServer(repo, fanout, adminTestKey)
+
+	body := `{"title":"Pemeliharaan","body":"Server dimatikan sebentar.","title_en":"Maintenance","body_en":"Server will restart briefly."}`
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/admin/broadcasts", strings.NewReader(body))
+	req.Header.Set(AdminKeyHeader, adminTestKey)
+	rec := do(h, req)
+
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	if repo.insertedBTitleEN != "Maintenance" || repo.insertedBBodyEN != "Server will restart briefly." {
+		t.Fatalf("terjemahan tidak tersimpan: title_en=%q body_en=%q", repo.insertedBTitleEN, repo.insertedBBodyEN)
+	}
+	if len(fanout.got) != 1 || fanout.got[0].TitleEN != "Maintenance" {
+		t.Fatalf("fanout tidak membawa title_en: %+v", fanout.got)
+	}
+}
+
+func TestListBroadcasts_SelectsLanguageFromAcceptLanguage(t *testing.T) {
+	repo := &fakeRepo{broadcasts: []store.Broadcast{
+		{
+			ID:        "b-1",
+			Title:     "Pemeliharaan",
+			Body:      "Server dimatikan sebentar.",
+			TitleEN:   "Maintenance",
+			BodyEN:    "Server will restart briefly.",
+			CreatedAt: time.Unix(1_781_913_558, 0).UTC(),
+		},
+		{
+			ID:        "b-2",
+			Title:     "Tanpa Terjemahan",
+			Body:      "Hanya bahasa Indonesia.",
+			CreatedAt: time.Unix(1_781_913_400, 0).UTC(),
+		},
+	}}
+	h := newTestServer(repo, NewMemoryRateLimiter())
+
+	req := authedRequest(http.MethodGet, "/api/v1/broadcasts", "", testSecret, "user-1")
+	req.Header.Set("Accept-Language", "en-US,en;q=0.9")
+	rec := do(h, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	var resp listBroadcastsResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if resp.Broadcasts[0].Title != "Maintenance" || resp.Broadcasts[0].Body != "Server will restart briefly." {
+		t.Fatalf("siaran[0] tidak memakai bahasa Inggris: %+v", resp.Broadcasts[0])
+	}
+	if resp.Broadcasts[1].Title != "Tanpa Terjemahan" {
+		t.Fatalf("siaran[1] harus fallback ke bahasa default: %+v", resp.Broadcasts[1])
+	}
+}
+
+func TestUpdateLocale_ValidAndInvalid(t *testing.T) {
+	repo := &fakeRepo{}
+	h := newTestServer(repo, NewMemoryRateLimiter())
+
+	rec := do(h, authedRequest(http.MethodPut, "/api/v1/users/locale", `{"locale":"en-US"}`, testSecret, "user-1"))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	if repo.userLocale != "en" {
+		t.Fatalf("userLocale = %q, mau en", repo.userLocale)
+	}
+
+	recBad := do(h, authedRequest(http.MethodPut, "/api/v1/users/locale", `{"locale":"fr"}`, testSecret, "user-1"))
+	if recBad.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, mau 400", recBad.Code)
+	}
+}

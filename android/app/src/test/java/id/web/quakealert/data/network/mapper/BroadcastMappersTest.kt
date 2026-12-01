@@ -13,6 +13,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
+import java.util.Locale
 
 /**
  * An announcement reaches the device by three routes — REST, the socket and an FCM
@@ -113,7 +114,30 @@ class BroadcastMappersTest {
         assertEquals(listOf("new", "old"), items.map { it.id })
         assertEquals("Jawa Barat", items[0].scope)
         assertEquals("1 hour ago", items[0].published)
-        assertEquals("Nationwide", items[1].scope)
+        assertEquals("Global", items[1].scope)
+    }
+
+    @Test
+    fun `renders English translation from WebSocket frame when locale is English`() {
+        val update = WsBroadcastMessageDto(
+            type = TYPE_ADMIN_BROADCAST,
+            broadcastId = "b-en",
+            title = "Pemeliharaan",
+            body = "Server dimatikan sebentar.",
+            titleEn = "Maintenance",
+            bodyEn = "Server will restart briefly.",
+            timestamp = now.toEpochMilli(),
+        ).toDomainOrNull()!!
+
+        val enItem = update.toUpdateItem(now, Locale.US)
+        assertEquals("Maintenance", enItem.title)
+        assertEquals("Server will restart briefly.", enItem.body)
+        assertEquals("Global", enItem.scope)
+
+        val idItem = update.toUpdateItem(now, Locale("in"))
+        assertEquals("Pemeliharaan", idItem.title)
+        assertEquals("Server dimatikan sebentar.", idItem.body)
+        assertEquals("Global", idItem.scope)
     }
 
     @Test

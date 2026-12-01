@@ -247,12 +247,13 @@ data class AddSensorState(
      * other screen holds a minted identity or a display-once secret.
      */
     val exitLosesProgress: Boolean
-        get() = when (currentStep) {
-            AddSensorWizardStep.WELCOME,
-            AddSensorWizardStep.RATE_LIMIT,
-            -> false
+        get() = when {
+            shouldRevokeOnExit -> true
 
-            AddSensorWizardStep.FINISHING -> confirmState == ConfirmState.WAITING
+            currentStep == AddSensorWizardStep.WELCOME ||
+                currentStep == AddSensorWizardStep.RATE_LIMIT -> false
+
+            currentStep == AddSensorWizardStep.FINISHING -> confirmState == ConfirmState.WAITING
 
             else -> true
         }

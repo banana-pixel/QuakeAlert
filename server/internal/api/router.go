@@ -61,6 +61,7 @@ func (s *Server) Router(wsHandler http.HandlerFunc, log *slog.Logger) http.Handl
 		r.Post("/api/v1/users/pseudonym/reroll", s.HandleRerollPseudonym)
 		r.Put("/api/v1/users/location", s.HandleUpdateLocation)
 		r.Put("/api/v1/users/fcm-token", s.HandleUpdateFCMToken)
+		r.Put("/api/v1/users/locale", s.HandleUpdateLocale)
 		// Chat: kanal mana yang boleh diakses dijawab server, bukan ditebak
 		// klien. Kirim tetap lewat REST agar durable dan bisa diulang; socket
 		// hanya memfanout apa yang sudah tersimpan.

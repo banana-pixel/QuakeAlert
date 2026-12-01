@@ -107,7 +107,7 @@ class UpdatesViewModel(application: Application) : AndroidViewModel(application)
                 runCatching { repository.language.first() }.getOrNull()
             )
             val locale = lang.locale()
-            network.apiClient.fetchBroadcasts()
+            network.apiClient.fetchBroadcasts(acceptLanguage = lang.tag)
                 .onSuccess { updates ->
                     held = updates.newestFirst()
                     _uiState.value = UpdatesUiState(

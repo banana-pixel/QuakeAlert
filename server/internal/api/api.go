@@ -163,6 +163,8 @@ type Repo interface {
 	CreateUserProfile(ctx context.Context, userID, pseudonym string) (time.Time, error)
 	UpdateUserLocation(ctx context.Context, userID string, lat, lon float64, locationName string) (store.LocationUpdate, error)
 	UpdateUserFCMToken(ctx context.Context, userID, token string) (time.Time, error)
+	UpdateUserLocale(ctx context.Context, userID, locale string) error
+	GetUserLocale(ctx context.Context, userID string) (string, error)
 	ListEvents(ctx context.Context, limit, offset int, filter *store.EventFilter) ([]store.Event, error)
 	SetUserRegion(ctx context.Context, userID, regionCode string) error
 	GetUserChatIdentity(ctx context.Context, userID string) (*store.UserChatIdentity, error)
@@ -171,7 +173,7 @@ type Repo interface {
 	ListChatMessages(ctx context.Context, channelID string, limit int, before *time.Time) ([]store.ChatMessage, error)
 	LastChatMessageBySender(ctx context.Context, senderID string) (*store.ChatMessage, error)
 	InsertChatMessage(ctx context.Context, channelID, senderID, pseudonym, locationTag, body, clientMessageID string) (*store.ChatMessage, error)
-	InsertBroadcast(ctx context.Context, title, body, regionCode string) (*store.Broadcast, error)
+	InsertBroadcast(ctx context.Context, title, body, titleEN, bodyEN, regionCode string) (*store.Broadcast, error)
 	ListBroadcastsForUser(ctx context.Context, userID string, limit int) ([]store.Broadcast, error)
 	ListUnverifiedNodes(ctx context.Context) ([]store.PendingNode, error)
 	SetNodeVerified(ctx context.Context, stationID string, verified bool) (bool, error)
@@ -1108,6 +1110,81 @@ func (s *Server) HandleUpdateFCMToken(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, updateFCMTokenResponse{
 		UpdatedAt: updatedAt.UTC().Format(time.RFC3339),
 	})
+}
+
+// --- Update locale handler ---
+
+type updateLocaleRequest struct {
+	Locale string `json:"locale"`
+}
+
+type updateLocaleResponse struct {
+	Locale string `json:"locale"`
+}
+
+// normalizeLocale memetakan tag bahasa ('id', 'in', 'id-ID', 'en', 'en-US')
+// menjadi salah satu kode yang didukung ('id' atau 'en'), atau "" bila tidak dikenal.
+func normalizeLocale(raw string) string {
+	tag := strings.ToLower(strings.TrimSpace(raw))
+	if tag == "" {
+		return ""
+	}
+	if i := strings.IndexAny(tag, "-_"); i >= 0 {
+		tag = tag[:i]
+	}
+	switch tag {
+	case "id", "in":
+		return "id"
+	case "en":
+		return "en"
+	default:
+		return ""
+	}
+}
+
+// parseAcceptLanguage membaca header Accept-Language dan mengembalikan kode
+// bahasa pertama yang didukung ('id' atau 'en'), atau "" bila tidak ada.
+func parseAcceptLanguage(header string) string {
+	for _, part := range strings.Split(header, ",") {
+		tag := strings.TrimSpace(strings.SplitN(part, ";", 2)[0])
+		if loc := normalizeLocale(tag); loc != "" {
+			return loc
+		}
+	}
+	return ""
+}
+
+// HandleUpdateLocale menyimpan preferensi bahasa perangkat ('id' atau 'en')
+// agar siaran dan riwayat pembaruan mengikuti bahasa aktif pengguna.
+func (s *Server) HandleUpdateLocale(w http.ResponseWriter, r *http.Request) {
+	userID, ok := UserIDFromContext(r.Context())
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "UNAUTHENTICATED", "user tidak terautentikasi")
+		return
+	}
+
+	var req updateLocaleRequest
+	if !s.decodeBody(w, r, &req) {
+		return
+	}
+	locale := normalizeLocale(req.Locale)
+	if locale == "" {
+		writeError(w, http.StatusBadRequest, "INVALID_ARGUMENT", "locale harus 'id' atau 'en'")
+		return
+	}
+
+	err := s.repo.UpdateUserLocale(r.Context(), userID, locale)
+	if errors.Is(err, store.ErrUserNotFound) {
+		writeError(w, http.StatusUnauthorized, "UNAUTHENTICATED", "profil user tidak ditemukan")
+		return
+	}
+	if err != nil {
+		s.log.Error("gagal update locale user", "err", err)
+		writeError(w, http.StatusInternalServerError, "INTERNAL", "gagal menyimpan locale")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, updateLocaleResponse{Locale: locale})
 }
 
 // --- List events handler ---

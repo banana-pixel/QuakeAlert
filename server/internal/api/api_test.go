@@ -121,15 +121,19 @@ type fakeRepo struct {
 	muteMissing   bool
 	muteErr       error
 
-	// Siaran admin
-	broadcasts     []store.Broadcast
-	broadcastErr   error
-	listBroadErr   error
-	insertedBTitle string
-	insertedBBody  string
-	insertedBRegn  string
-	broadcastLimit int
-	broadcastUser  string
+	// Siaran admin & locale
+	broadcasts       []store.Broadcast
+	broadcastErr     error
+	listBroadErr     error
+	insertedBTitle   string
+	insertedBBody    string
+	insertedBTitleEN string
+	insertedBBodyEN  string
+	insertedBRegn    string
+	broadcastLimit   int
+	broadcastUser    string
+	userLocale       string
+	userLocaleErr    error
 }
 
 func (f *fakeRepo) CreateNode(_ context.Context, n *store.NewNode) error {
@@ -160,6 +164,19 @@ func (f *fakeRepo) UpdateUserLocation(_ context.Context, userID string, lat, lon
 func (f *fakeRepo) UpdateUserFCMToken(_ context.Context, _, token string) (time.Time, error) {
 	f.fcmToken = token
 	return f.fcmUpdate, f.fcmErr
+}
+func (f *fakeRepo) UpdateUserLocale(_ context.Context, _, locale string) error {
+	if f.userLocaleErr != nil {
+		return f.userLocaleErr
+	}
+	f.userLocale = locale
+	return nil
+}
+func (f *fakeRepo) GetUserLocale(_ context.Context, _ string) (string, error) {
+	if f.userLocale == "" {
+		return "id", nil
+	}
+	return f.userLocale, nil
 }
 func (f *fakeRepo) ListEvents(_ context.Context, limit, offset int, filter *store.EventFilter) ([]store.Event, error) {
 	f.eventsLimit, f.eventsOff, f.eventsFilt = limit, offset, filter
@@ -229,16 +246,19 @@ func (f *fakeRepo) InsertChatMessage(
 }
 
 func (f *fakeRepo) InsertBroadcast(
-	_ context.Context, title, body, regionCode string,
+	_ context.Context, title, body, titleEN, bodyEN, regionCode string,
 ) (*store.Broadcast, error) {
 	if f.broadcastErr != nil {
 		return nil, f.broadcastErr
 	}
-	f.insertedBTitle, f.insertedBBody, f.insertedBRegn = title, body, regionCode
+	f.insertedBTitle, f.insertedBBody, f.insertedBTitleEN, f.insertedBBodyEN, f.insertedBRegn =
+		title, body, titleEN, bodyEN, regionCode
 	return &store.Broadcast{
 		ID:         "bcast-1",
 		Title:      title,
 		Body:       body,
+		TitleEN:    titleEN,
+		BodyEN:     bodyEN,
 		RegionCode: regionCode,
 		CreatedAt:  time.Unix(1_781_913_558, 0).UTC(),
 	}, nil

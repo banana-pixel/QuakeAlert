@@ -224,7 +224,12 @@ class QuakeNetwork private constructor(context: Context) {
 
     /** FCM token registration + topic subscription, a no-op without Firebase. */
     val pushRegistrar: PushRegistrar by lazy {
-        PushRegistrar(context = appContext, apiClient = apiClient, scope = networkScope)
+        PushRegistrar(
+            context = appContext,
+            apiClient = apiClient,
+            settings = appSettings,
+            scope = networkScope,
+        )
     }
 
     val appUpdateChecker: AppUpdateChecker by lazy {

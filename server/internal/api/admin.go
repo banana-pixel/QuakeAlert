@@ -60,6 +60,8 @@ type AdminBroadcast struct {
 	ID         string
 	Title      string
 	Body       string
+	TitleEN    string
+	BodyEN     string
 	RegionCode string
 	CreatedAt  time.Time
 }
@@ -88,8 +90,10 @@ func (s *Server) SetAdminAPIKey(key string) {
 // --- POST /api/v1/admin/broadcasts ---
 
 type createBroadcastRequest struct {
-	Title string `json:"title"`
-	Body  string `json:"body"`
+	Title   string `json:"title"`
+	Body    string `json:"body"`
+	TitleEN string `json:"title_en"`
+	BodyEN  string `json:"body_en"`
 	// RegionCode opsional: kosong/absen = nasional. Nilainya adalah kunci yang
 	// sama dengan kanal chat regional, mis. "ID-jawa-barat".
 	RegionCode string `json:"region_code"`
@@ -99,6 +103,8 @@ type broadcastDTO struct {
 	BroadcastID string  `json:"broadcast_id"`
 	Title       string  `json:"title"`
 	Body        string  `json:"body"`
+	TitleEN     string  `json:"title_en,omitempty"`
+	BodyEN      string  `json:"body_en,omitempty"`
 	RegionCode  *string `json:"region_code"`
 	CreatedAt   string  `json:"created_at"`
 }
@@ -132,6 +138,22 @@ func (s *Server) HandleCreateBroadcast(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var titleEN, bodyEN string
+	if strings.TrimSpace(req.TitleEN) != "" {
+		titleEN, err = broadcastText(req.TitleEN, maxBroadcastTitleLen, "title_en")
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "INVALID_ARGUMENT", err.Error())
+			return
+		}
+	}
+	if strings.TrimSpace(req.BodyEN) != "" {
+		bodyEN, err = broadcastText(req.BodyEN, maxBroadcastBodyLen, "body_en")
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "INVALID_ARGUMENT", err.Error())
+			return
+		}
+	}
+
 	// Wilayah dinormalisasi lewat fungsi yang SAMA dengan sinkronisasi lokasi.
 	// Operator yang mengetik "Jawa Barat" dan ponsel yang mengirim "Jawa Barat"
 	// harus menghasilkan satu kunci; kalau tidak, siaran akan menyasar ruang
@@ -147,7 +169,7 @@ func (s *Server) HandleCreateBroadcast(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ctx := r.Context()
-	saved, err := s.repo.InsertBroadcast(ctx, title, body, region)
+	saved, err := s.repo.InsertBroadcast(ctx, title, body, titleEN, bodyEN, region)
 	if err != nil {
 		s.log.Error("gagal simpan siaran", "err", err)
 		writeError(w, http.StatusInternalServerError, "INTERNAL", "gagal menyimpan siaran")
@@ -161,12 +183,17 @@ func (s *Server) HandleCreateBroadcast(w http.ResponseWriter, r *http.Request) {
 			ID:         saved.ID,
 			Title:      saved.Title,
 			Body:       saved.Body,
+			TitleEN:    saved.TitleEN,
+			BodyEN:     saved.BodyEN,
 			RegionCode: saved.RegionCode,
 			CreatedAt:  saved.CreatedAt,
 		})
 	}
 
-	writeJSON(w, http.StatusCreated, toBroadcastDTO(*saved))
+	dto := toBroadcastDTOForLang(*saved, "id")
+	dto.TitleEN = saved.TitleEN
+	dto.BodyEN = saved.BodyEN
+	writeJSON(w, http.StatusCreated, dto)
 }
 
 // --- GET /api/v1/broadcasts ---
@@ -196,6 +223,16 @@ func (s *Server) HandleListBroadcasts(w http.ResponseWriter, r *http.Request) {
 		limit = n
 	}
 
+	lang := parseAcceptLanguage(r.Header.Get("Accept-Language"))
+	if lang == "" {
+		if stored, err := s.repo.GetUserLocale(r.Context(), userID); err == nil && stored != "" {
+			lang = normalizeLocale(stored)
+		}
+	}
+	if lang == "" {
+		lang = "id"
+	}
+
 	rows, err := s.repo.ListBroadcastsForUser(r.Context(), userID, limit)
 	if err != nil {
 		s.log.Error("gagal membaca siaran", "err", err)
@@ -205,16 +242,25 @@ func (s *Server) HandleListBroadcasts(w http.ResponseWriter, r *http.Request) {
 
 	out := make([]broadcastDTO, 0, len(rows))
 	for _, b := range rows {
-		out = append(out, toBroadcastDTO(b))
+		out = append(out, toBroadcastDTOForLang(b, lang))
 	}
 	writeJSON(w, http.StatusOK, listBroadcastsResponse{Broadcasts: out})
 }
 
-func toBroadcastDTO(b store.Broadcast) broadcastDTO {
+func toBroadcastDTOForLang(b store.Broadcast, lang string) broadcastDTO {
+	title, body := b.Title, b.Body
+	if lang == "en" {
+		if b.TitleEN != "" {
+			title = b.TitleEN
+		}
+		if b.BodyEN != "" {
+			body = b.BodyEN
+		}
+	}
 	dto := broadcastDTO{
 		BroadcastID: b.ID,
-		Title:       b.Title,
-		Body:        b.Body,
+		Title:       title,
+		Body:        body,
 		CreatedAt:   b.CreatedAt.UTC().Format(time.RFC3339),
 	}
 	if b.RegionCode != "" {

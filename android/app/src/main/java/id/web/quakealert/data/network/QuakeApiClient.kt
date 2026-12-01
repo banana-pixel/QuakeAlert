@@ -21,6 +21,7 @@ import id.web.quakealert.data.network.model.RerollPseudonymResponseDto
 import id.web.quakealert.data.network.model.RevokeNodeRequestDto
 import id.web.quakealert.data.network.model.SensorsResponseDto
 import id.web.quakealert.data.network.model.UpdateFcmTokenRequestDto
+import id.web.quakealert.data.network.model.UpdateLocaleRequestDto
 import id.web.quakealert.data.network.model.UpdateLocationRequestDto
 import id.web.quakealert.data.network.model.UpdateLocationResponseDto
 import id.web.quakealert.domain.ChatChannel
@@ -338,6 +339,20 @@ class QuakeApiClient(
     }
 
     /**
+     * `PUT /api/v1/users/locale` — persists the active app language (`id` or `en`)
+     * so server-rendered updates and regional broadcasts match the device.
+     */
+    suspend fun updateLocale(locale: String): Result<Unit> = guarded {
+        val request = Request.Builder()
+            .url(QuakeApiConfig.url(QuakeApiConfig.PATH_USER_LOCALE))
+            .put(json.encodeToString(UpdateLocaleRequestDto(locale)).toRequestBody(JSON_MEDIA_TYPE))
+            .build()
+
+        perform(request = request, fallback = "Could not sync language preference")
+        Unit
+    }
+
+    /**
      * `POST /api/v1/users/pseudonym/reroll` — asks the server for a new display
      * name, returning the one it assigned.
      *
@@ -441,9 +456,18 @@ class QuakeApiClient(
      *
      * @param limit clamped to the contract's 1..50; the server answers 400 above it.
      */
-    suspend fun fetchBroadcasts(limit: Int = DEFAULT_BROADCAST_LIMIT): Result<List<OperatorUpdate>> = guarded {
+    suspend fun fetchBroadcasts(
+        limit: Int = DEFAULT_BROADCAST_LIMIT,
+        acceptLanguage: String? = null,
+    ): Result<List<OperatorUpdate>> = guarded {
+        val baseRequest = getRequest(broadcastsUrl(limit))
+        val request = if (acceptLanguage.isNullOrBlank()) {
+            baseRequest
+        } else {
+            baseRequest.newBuilder().header("Accept-Language", acceptLanguage).build()
+        }
         val body = perform(
-            request = getRequest(broadcastsUrl(limit)),
+            request = request,
             fallback = "Could not load updates",
         )
         json.decodeFromString<BroadcastsResponseDto>(body).toOperatorUpdates()

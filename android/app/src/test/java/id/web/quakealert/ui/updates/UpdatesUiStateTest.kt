@@ -66,7 +66,7 @@ class UpdatesUiStateTest {
         assertFalse(
             UpdatesUiState(
                 updates = listOf(
-                    OperatorUpdateItem("b-1", "t", "b", "Nationwide", "just now")
+                    OperatorUpdateItem("b-1", "t", "b", "Global", "just now")
                 )
             ).isEmpty
         )

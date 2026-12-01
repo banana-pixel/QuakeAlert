@@ -498,6 +498,45 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
 
+  /api/v1/users/locale:
+    put:
+      tags: [users]
+      summary: Simpan preferensi bahasa perangkat
+      description: >
+        Menyimpan preferensi bahasa aktif ('id' atau 'en') agar pengumuman
+        operator dan siaran regional dikirim dalam bahasa yang sesuai.
+      operationId: updateUserLocale
+      x-client: true
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [locale]
+              properties:
+                locale:
+                  type: string
+                  enum: [id, en]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [locale]
+                properties:
+                  locale:
+                    type: string
+                    enum: [id, en]
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
   /api/v1/chat/channels:
     get:
       tags: [chat]

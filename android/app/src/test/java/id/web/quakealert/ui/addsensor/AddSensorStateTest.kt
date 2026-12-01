@@ -201,6 +201,36 @@ class AddSensorStateTest {
                 confirmState = ConfirmState.ONLINE,
             ).exitLosesProgress,
         )
+
+        // Provisioned-but-unconfigured node still triggers discard warning even if
+        // the user navigated back to WELCOME or hit RATE_LIMIT.
+        val minted = ProvisionedNode(
+            stationId = "NODE-00000001",
+            provisioningSecret = "sec",
+            mqttBroker = "mqtt.example.com",
+            mqttPort = 8883,
+            mqttTls = true,
+        )
+        assertTrue(
+            AddSensorState(
+                currentStep = AddSensorWizardStep.WELCOME,
+                provisioned = minted,
+            ).exitLosesProgress,
+        )
+        assertTrue(
+            AddSensorState(
+                currentStep = AddSensorWizardStep.RATE_LIMIT,
+                provisioned = minted,
+            ).exitLosesProgress,
+        )
+        assertFalse(
+            AddSensorState(
+                currentStep = AddSensorWizardStep.FINISHING,
+                provisioned = minted,
+                effectiveStationId = "NODE-00000001",
+                confirmState = ConfirmState.ONLINE,
+            ).exitLosesProgress,
+        )
     }
 
     // --- copy hygiene: the house rule, as a test ---

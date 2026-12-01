@@ -80,6 +80,14 @@ data class UpdateFcmTokenRequestDto(
 )
 
 /**
+ * Request body of `PUT /api/v1/users/locale`.
+ */
+@Serializable
+data class UpdateLocaleRequestDto(
+    @SerialName("locale") val locale: String
+)
+
+/**
  * Response of `POST /api/v1/users/pseudonym/reroll` (HTTP 200).
  *
  * The endpoint is rate-limited to once per 60 s per user and answers `429` when

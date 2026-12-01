@@ -16,7 +16,7 @@ import java.time.Instant
  * copy is testable without a Compose harness, which is the same split every other
  * screen in the app uses.
  *
- * @param scope why the user was told: "Nationwide" or the province key the notice was
+ * @param scope why the user was told: "Global" or the province key the notice was
  *   aimed at. Shown because it is the difference between a notice that concerns
  *   everyone and one that concerns where the user is, and a list that hid it would
  *   leave the user guessing why a message about another province arrived at all.

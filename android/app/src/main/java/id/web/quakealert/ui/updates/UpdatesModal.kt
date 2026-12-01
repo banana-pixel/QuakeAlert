@@ -197,7 +197,7 @@ private fun UpdatesModalPreview() {
                         title = "Scheduled maintenance",
                         body = "Sensor data may lag by a few minutes tonight between " +
                             "01:00 and 02:00 WIB.",
-                        scope = "Nationwide",
+                        scope = "Global",
                         published = "2 hours ago"
                     ),
                     OperatorUpdateItem(

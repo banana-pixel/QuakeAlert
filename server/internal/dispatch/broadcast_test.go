@@ -55,19 +55,38 @@ func TestDispatchBroadcast_NationalUsesTheUpdatesTopic(t *testing.T) {
 	h := testHub()
 	d := NewDispatcher(&fakeSaver{}, h, fcm, 0, testLogger())
 
-	d.DispatchBroadcast(testBroadcast())
+	msg := testBroadcast()
+	msg.TitleEN = "System test"
+	msg.BodyEN = "This is a test announcement."
+	d.DispatchBroadcast(msg)
 
-	waitForSends(t, fcm, 1)
+	waitForSends(t, fcm, 3)
 	_, topics := fcm.targets()
-	if len(topics) != 1 || topics[0] != UpdatesTopic {
-		t.Fatalf("topic = %v, mau [%s]", topics, UpdatesTopic)
+	wantTopics := []string{UpdatesTopicID, UpdatesTopicEN, UpdatesTopic}
+	if len(topics) != len(wantTopics) {
+		t.Fatalf("topic = %v, mau %v", topics, wantTopics)
 	}
-	if fcm.sends[0].Priority != "NORMAL" {
-		t.Fatalf("priority = %q, mau NORMAL: pengumuman tidak boleh berbunyi seperti alert",
-			fcm.sends[0].Priority)
+	for i, want := range wantTopics {
+		if topics[i] != want {
+			t.Fatalf("topic[%d] = %q, mau %q", i, topics[i], want)
+		}
 	}
-	if fcm.sends[0].Data["type"] != TypeBroadcast {
-		t.Fatalf("data type = %q", fcm.sends[0].Data["type"])
+	for _, s := range fcm.sends {
+		if s.Priority != "NORMAL" {
+			t.Fatalf("priority = %q, mau NORMAL: pengumuman tidak boleh berbunyi seperti alert", s.Priority)
+		}
+		if s.Data["type"] != TypeBroadcast {
+			t.Fatalf("data type = %q", s.Data["type"])
+		}
+	}
+	if fcm.sends[0].Data["title"] != "Uji sistem" {
+		t.Fatalf("updates_id title = %q, mau Uji sistem", fcm.sends[0].Data["title"])
+	}
+	if fcm.sends[1].Data["title"] != "System test" || fcm.sends[1].Data["body"] != "This is a test announcement." {
+		t.Fatalf("updates_en payload = %+v", fcm.sends[1].Data)
+	}
+	if fcm.sends[2].Data["title"] != "Uji sistem" {
+		t.Fatalf("updates_all title = %q, mau Uji sistem", fcm.sends[2].Data["title"])
 	}
 }
 

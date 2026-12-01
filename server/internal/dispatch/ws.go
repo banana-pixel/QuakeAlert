@@ -122,6 +122,8 @@ type BroadcastMessage struct {
 	BroadcastID string `json:"broadcast_id"`
 	Title       string `json:"title"`
 	Body        string `json:"body"`
+	TitleEN     string `json:"title_en,omitempty"`
+	BodyEN      string `json:"body_en,omitempty"`
 	// RegionCode kosong berarti nasional; bila terisi, hanya anggota kanal
 	// dengan kunci itu yang menerimanya.
 	RegionCode string `json:"region_code,omitempty"`

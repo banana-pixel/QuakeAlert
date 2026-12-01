@@ -671,6 +671,8 @@ func (f broadcastFanout) BroadcastAdmin(b api.AdminBroadcast) {
 		BroadcastID: b.ID,
 		Title:       b.Title,
 		Body:        b.Body,
+		TitleEN:     b.TitleEN,
+		BodyEN:      b.BodyEN,
 		RegionCode:  b.RegionCode,
 		Timestamp:   b.CreatedAt.UnixMilli(),
 	})

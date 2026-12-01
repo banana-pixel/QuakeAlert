@@ -315,6 +315,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         repository.setLanguage(language.tag)
         _uiState.update { it.copy(language = language) }
         mirrorToSystemLocales(language.tag)
+        network.pushRegistrar.syncLanguage(language.toDisplay())
     }
 
     private fun mirrorToSystemLocales(tag: String?) {

@@ -55,7 +55,9 @@ fun WsBroadcastMessageDto.toDomainOrNull(): OperatorUpdate? {
         title = title,
         body = body,
         regionCode = regionCode.takeIf { it.isNotBlank() },
-        publishedAt = Instant.ofEpochMilli(timestamp)
+        publishedAt = Instant.ofEpochMilli(timestamp),
+        titleEn = titleEn.takeIf { it.isNotBlank() },
+        bodyEn = bodyEn.takeIf { it.isNotBlank() },
     )
 }
 
@@ -101,12 +103,14 @@ fun OperatorUpdate.toUpdateItem(
     locale: Locale = Locale.US
 ): OperatorUpdateItem {
     val indonesian = locale.isIndonesian()
+    val resolvedTitle = if (!indonesian && !titleEn.isNullOrBlank()) titleEn else title
+    val resolvedBody = if (!indonesian && !bodyEn.isNullOrBlank()) bodyEn else body
     return OperatorUpdateItem(
         id = id,
-        title = title.ifBlank { if (indonesian) "Pembaruan QuakeAlert" else "QuakeAlert update" },
-        body = body,
+        title = resolvedTitle.ifBlank { if (indonesian) "Pembaruan QuakeAlert" else "QuakeAlert update" },
+        body = resolvedBody,
         scope = if (isNational) {
-            if (indonesian) "Nasional" else SCOPE_NATIONAL
+            SCOPE_GLOBAL
         } else {
             regionScopeLabel(regionCode)
         },
@@ -121,7 +125,7 @@ fun OperatorUpdate.toUpdateItem(
 }
 
 /** Every device was told, and the list says so rather than leaving the scope blank. */
-private const val SCOPE_NATIONAL = "Nationwide"
+private const val SCOPE_GLOBAL = "Global"
 
 /**
  * `ID-jawa-barat` → "Jawa Barat".
@@ -134,7 +138,7 @@ private const val SCOPE_NATIONAL = "Nationwide"
  */
 private fun regionScopeLabel(regionCode: String?): String {
     val raw = regionCode?.trim().orEmpty()
-    if (raw.isEmpty()) return SCOPE_NATIONAL
+    if (raw.isEmpty()) return SCOPE_GLOBAL
     val area = raw.substringAfter('-', missingDelimiterValue = "").trim()
     if (area.isEmpty()) return raw
     return area.split('-', '_', ' ')

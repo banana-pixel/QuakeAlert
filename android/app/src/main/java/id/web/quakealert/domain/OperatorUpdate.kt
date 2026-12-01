@@ -30,7 +30,9 @@ data class OperatorUpdate(
     val title: String,
     val body: String,
     val regionCode: String?,
-    val publishedAt: Instant
+    val publishedAt: Instant,
+    val titleEn: String? = null,
+    val bodyEn: String? = null,
 ) {
     /** True when this went to every device rather than one province. */
     val isNational: Boolean get() = regionCode.isNullOrBlank()

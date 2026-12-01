@@ -9,8 +9,12 @@ import android.util.Log
 import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
 import id.web.quakealert.BuildConfig
+import id.web.quakealert.data.AppSettingsRepository
 import id.web.quakealert.data.network.QuakeApiClient
+import id.web.quakealert.domain.DisplayLanguage
+import id.web.quakealert.domain.resolveDisplayLanguage
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
@@ -37,6 +41,7 @@ import kotlinx.coroutines.tasks.await
 class PushRegistrar(
     context: Context,
     private val apiClient: QuakeApiClient,
+    private val settings: AppSettingsRepository,
     private val scope: CoroutineScope
 ) {
 
@@ -65,13 +70,34 @@ class PushRegistrar(
             return
         }
         scope.launch {
+            val lang = resolveCurrentLanguage()
             subscribeToAlertTopic()
-            subscribeToUpdatesTopic()
+            subscribeToUpdatesLanguageTopic(lang)
             subscribeToTestAlertsTopic()
+            apiClient.updateLocale(lang.tag)
+                .onFailure { Log.w(TAG, "could not sync locale", it) }
             val token = currentToken() ?: return@launch
             uploadToken(token)
         }
     }
+
+    /**
+     * Re-subscribes the updates topic and syncs the server locale when the user
+     * switches language in Settings. Safe to call without Firebase (still syncs
+     * the server locale so REST `GET /api/v1/broadcasts` matches).
+     */
+    fun syncLanguage(lang: DisplayLanguage) {
+        scope.launch {
+            if (isAvailable) {
+                subscribeToUpdatesLanguageTopic(lang)
+            }
+            apiClient.updateLocale(lang.tag)
+                .onFailure { Log.w(TAG, "could not sync locale", it) }
+        }
+    }
+
+    private suspend fun resolveCurrentLanguage(): DisplayLanguage =
+        resolveDisplayLanguage(runCatching { settings.language.first() }.getOrNull())
 
     /** Pushes a token to the server. Also the `onNewToken` path. */
     suspend fun uploadToken(token: String) {
@@ -97,18 +123,25 @@ class PushRegistrar(
     }
 
     /**
-     * Subscribes to `updates_all`, the operator-announcement topic.
+     * Subscribes to the language-specific operator-announcement topic
+     * (`updates_id` or `updates_en`), unsubscribing from the opposite language
+     * topic and the legacy `updates_all` topic so beta.15+ devices never receive
+     * duplicate announcements or announcements in the wrong language.
      *
      * A **separate** topic from [GEO_TOPIC], and subscribed separately, so the two can
-     * be unsubscribed one at a time: someone tired of announcements can leave this
-     * topic without losing the siren, and no attempt to reduce noise can end in
-     * earthquake alerts being switched off. Sharing one topic would make "mute the
-     * news" and "mute the warnings" the same button
+     * be unsubscribed one at a time without losing earthquake alerts
      * (server/internal/dispatch/broadcast.go).
      */
-    private suspend fun subscribeToUpdatesTopic() {
-        runCatching { FirebaseMessaging.getInstance().subscribeToTopic(UPDATES_TOPIC).await() }
-            .onFailure { Log.w(TAG, "could not subscribe to $UPDATES_TOPIC", it) }
+    private suspend fun subscribeToUpdatesLanguageTopic(lang: DisplayLanguage) {
+        val target = updatesTopicFor(lang)
+        val other = if (lang == DisplayLanguage.ID) UPDATES_TOPIC_EN else UPDATES_TOPIC_ID
+        val messaging = FirebaseMessaging.getInstance()
+        runCatching { messaging.subscribeToTopic(target).await() }
+            .onFailure { Log.w(TAG, "could not subscribe to $target", it) }
+        runCatching { messaging.unsubscribeFromTopic(other).await() }
+            .onFailure { Log.w(TAG, "could not unsubscribe from $other", it) }
+        runCatching { messaging.unsubscribeFromTopic(UPDATES_TOPIC_LEGACY).await() }
+            .onFailure { Log.w(TAG, "could not unsubscribe from $UPDATES_TOPIC_LEGACY", it) }
     }
 
     /**
@@ -138,8 +171,17 @@ class PushRegistrar(
         /** `dispatch.GeoTopic` in server/internal/dispatch/dispatcher.go. */
         const val GEO_TOPIC = "geo_alert_all"
 
-        /** `dispatch.UpdatesTopic` in server/internal/dispatch/broadcast.go. */
-        const val UPDATES_TOPIC = "updates_all"
+        /** Legacy topic kept server-side for beta.14 and earlier; unsubscribed on beta.15+. */
+        const val UPDATES_TOPIC_LEGACY = "updates_all"
+
+        /** `dispatch.UpdatesTopicID` / `UpdatesTopicEN` in server/internal/dispatch/broadcast.go. */
+        const val UPDATES_TOPIC_ID = "updates_id"
+        const val UPDATES_TOPIC_EN = "updates_en"
+
+        fun updatesTopicFor(lang: DisplayLanguage): String = when (lang) {
+            DisplayLanguage.ID -> UPDATES_TOPIC_ID
+            DisplayLanguage.EN -> UPDATES_TOPIC_EN
+        }
 
         /** `dispatch.TestAlertsTopic` in server/internal/dispatch/testalert.go. */
         const val TEST_ALERTS_TOPIC = "test_alerts"

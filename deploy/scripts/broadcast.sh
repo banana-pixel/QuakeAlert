@@ -25,15 +25,19 @@ API_BASE="${API_BASE:-https://api.quakealert.web.id}"
 
 title=""
 body=""
+title_en=""
+body_en=""
 region=""
 
 usage() {
     cat >&2 <<'USAGE'
-Pemakaian: broadcast.sh --title <judul> --body <isi> [--region <ISO2>-<slug>]
+Pemakaian: broadcast.sh --title <judul> --body <isi> [--title-en <judul_en>] [--body-en <isi_en>] [--region <ISO2>-<slug>]
 
-  --title    wajib, maksimal 120 karakter
-  --body     wajib, maksimal 500 karakter
-  --region   opsional; tanpa ini pengumuman nasional
+  --title     wajib, maksimal 120 karakter (bahasa Indonesia / default)
+  --body      wajib, maksimal 500 karakter (bahasa Indonesia / default)
+  --title-en  opsional, maksimal 120 karakter (terjemahan bahasa Inggris)
+  --body-en   opsional, maksimal 500 karakter (terjemahan bahasa Inggris)
+  --region    opsional; tanpa ini pengumuman nasional/global
 
 Environment:
   ADMIN_API_KEY  wajib, kunci operator (header X-Admin-Key)
@@ -44,10 +48,12 @@ USAGE
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --title)  title="${2:-}"; shift 2 ;;
-        --body)   body="${2:-}"; shift 2 ;;
-        --region) region="${2:-}"; shift 2 ;;
-        -h|--help) usage ;;
+        --title)    title="${2:-}"; shift 2 ;;
+        --body)     body="${2:-}"; shift 2 ;;
+        --title-en) title_en="${2:-}"; shift 2 ;;
+        --body-en)  body_en="${2:-}"; shift 2 ;;
+        --region)   region="${2:-}"; shift 2 ;;
+        -h|--help)  usage ;;
         *) echo "argumen tidak dikenal: $1" >&2; usage ;;
     esac
 done
@@ -64,8 +70,13 @@ command -v jq >/dev/null || { echo "jq dibutuhkan untuk menyusun JSON dengan ama
 payload="$(jq -nc \
     --arg title "$title" \
     --arg body "$body" \
+    --arg title_en "$title_en" \
+    --arg body_en "$body_en" \
     --arg region "$region" \
-    '{title: $title, body: $body} + (if $region == "" then {} else {region_code: $region} end)')"
+    '{title: $title, body: $body}
+     + (if $title_en == "" then {} else {title_en: $title_en} end)
+     + (if $body_en == "" then {} else {body_en: $body_en} end)
+     + (if $region == "" then {} else {region_code: $region} end)')"
 
 # Konfirmasi sebelum mengirim: pengumuman ini muncul di shade setiap perangkat
 # yang menjadi sasarannya dan tidak bisa ditarik kembali.
