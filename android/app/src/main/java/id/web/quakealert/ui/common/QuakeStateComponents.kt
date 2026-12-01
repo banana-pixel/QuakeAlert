@@ -43,7 +43,6 @@ import id.web.quakealert.ui.theme.QuakeAlertTheme
 import id.web.quakealert.ui.theme.SectionTitle
 import id.web.quakealert.ui.theme.StateCardActionBorder
 import id.web.quakealert.ui.theme.StateCardActionFill
-import id.web.quakealert.ui.theme.StateCardFill
 import id.web.quakealert.ui.theme.StateCardMessageGlow
 import id.web.quakealert.ui.theme.StateMessage
 import id.web.quakealert.ui.theme.TextPrimary

@@ -53,7 +53,6 @@ import id.web.quakealert.data.network.ServerHealth
 import id.web.quakealert.device.LOCATION_PERMISSIONS
 import id.web.quakealert.device.hasLocationPermission
 import id.web.quakealert.device.openFullscreenIntentSettings
-import id.web.quakealert.domain.SafetyPolicy
 import id.web.quakealert.ui.common.LocalQuakeToast
 import id.web.quakealert.ui.common.MapMarker
 import id.web.quakealert.ui.common.MapMarkerKind
