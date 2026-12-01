@@ -450,8 +450,7 @@ void checkMqttConnection() {
     // connect(id, user, pass, willTopic, willQos, willRetain, willMessage).
     // willMessage harus null-terminated (serializeJson ke char* sudah menjamin).
     if (mqtt_use_tls) {
-        espClient.setTimeout(5);
-        espClient.setHandshakeTimeout(5);
+        espClient.setHandshakeTimeout(10);
     }
     if (mqttClient.connect(clientId, mqtt_user, mqtt_password,
                            statusTopic, /*willQos=*/1, /*willRetain=*/false,
