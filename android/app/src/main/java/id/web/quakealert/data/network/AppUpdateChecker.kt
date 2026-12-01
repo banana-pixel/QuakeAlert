@@ -40,6 +40,7 @@ data class AppUpdateState(
 /** Narrow persistence port for [AppUpdateChecker] so JVM unit tests need no Android Context. */
 interface AppUpdateStorage {
     val dismissedUpdateVersionCode: Flow<Int?>
+    val dismissedUpdateAtMs: Flow<Long?>
 
     suspend fun readLastAppUpdateCheckMs(): Long?
 
@@ -50,6 +51,8 @@ interface AppUpdateStorage {
     fun setCachedAppVersionJson(payload: String?)
 
     fun setDismissedUpdateVersionCode(versionCode: Int)
+
+    fun setDismissedUpdateAtMs(epochMs: Long)
 }
 
 /**
@@ -101,9 +104,13 @@ class AppUpdateChecker(
      * `latestVersionCode`. Emergency alert delivery remains unblocked.
      */
     val bannerUpdate: StateFlow<AppUpdateInfo?> =
-        combine(_state, settings.dismissedUpdateVersionCode) { updateState, dismissedCode ->
+        combine(_state, settings.dismissedUpdateVersionCode, settings.dismissedUpdateAtMs) { updateState, dismissedCode, dismissedAt ->
             val info = updateState.availableUpdate ?: return@combine null
-            if (info.isRequired || info.latestVersionCode > (dismissedCode ?: 0)) info else null
+            if (info.isRequired || info.latestVersionCode > (dismissedCode ?: 0)) {
+                return@combine info
+            }
+            val snoozeExpired = dismissedAt == null || (nowMs() - dismissedAt) >= SNOOZE_DURATION_MS
+            if (snoozeExpired) info else null
         }.stateIn(
             scope = scope,
             started = SharingStarted.WhileSubscribed(5_000),
@@ -149,6 +156,7 @@ class AppUpdateChecker(
 
     fun dismissOptionalUpdate(versionCode: Int) {
         settings.setDismissedUpdateVersionCode(versionCode)
+        settings.setDismissedUpdateAtMs(nowMs())
     }
 
     private suspend fun hydrateFromCacheIfUnloaded() {
@@ -204,6 +212,7 @@ class AppUpdateChecker(
     }
 
     companion object {
-        const val CHECK_TTL_MS: Long = 12L * 60L * 60L * 1000L
+        const val CHECK_TTL_MS: Long = 15L * 60L * 1000L
+        const val SNOOZE_DURATION_MS: Long = 24L * 60L * 60L * 1000L
     }
 }

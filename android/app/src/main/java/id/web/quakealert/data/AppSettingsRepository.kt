@@ -233,8 +233,15 @@ class AppSettingsRepository(
     /** Latest `versionCode` whose MainScreen optional update banner was dismissed by the user. */
     override val dismissedUpdateVersionCode: Flow<Int?> = read { it[KEY_DISMISSED_UPDATE_VERSION_CODE] }
 
+    /** Epoch ms when the user last dismissed the optional update banner (24h snooze). */
+    override val dismissedUpdateAtMs: Flow<Long?> = read { it[KEY_DISMISSED_UPDATE_AT_MS] }
+
     override fun setDismissedUpdateVersionCode(versionCode: Int) = write {
         it[KEY_DISMISSED_UPDATE_VERSION_CODE] = versionCode
+    }
+
+    override fun setDismissedUpdateAtMs(epochMs: Long) = write {
+        it[KEY_DISMISSED_UPDATE_AT_MS] = epochMs
     }
 
     private fun <T> read(transform: (Preferences) -> T): Flow<T> = dataStore.data.map(transform).distinctUntilChanged()
@@ -263,6 +270,7 @@ class AppSettingsRepository(
         private val KEY_LAST_APP_UPDATE_CHECK_MS = longPreferencesKey("last_app_update_check_ms")
         private val KEY_CACHED_APP_VERSION_JSON = stringPreferencesKey("cached_app_version_json")
         private val KEY_DISMISSED_UPDATE_VERSION_CODE = intPreferencesKey("dismissed_update_version_code")
+        private val KEY_DISMISSED_UPDATE_AT_MS = longPreferencesKey("dismissed_update_at_ms")
     }
 }
 

@@ -33,12 +33,15 @@ class AppUpdateCheckerTest {
         initialLastCheckMs: Long? = null,
         initialCachedJson: String? = null,
         initialDismissedCode: Int? = null,
+        initialDismissedAtMs: Long? = null,
     ) : AppUpdateStorage {
         private var lastCheckMs: Long? = initialLastCheckMs
         private var cachedJson: String? = initialCachedJson
         private val dismissed = MutableStateFlow(initialDismissedCode)
+        private val dismissedAt = MutableStateFlow(initialDismissedAtMs)
 
         override val dismissedUpdateVersionCode: Flow<Int?> = dismissed
+        override val dismissedUpdateAtMs: Flow<Long?> = dismissedAt
 
         override suspend fun readLastAppUpdateCheckMs(): Long? = lastCheckMs
 
@@ -54,6 +57,10 @@ class AppUpdateCheckerTest {
 
         override fun setDismissedUpdateVersionCode(versionCode: Int) {
             dismissed.value = versionCode
+        }
+
+        override fun setDismissedUpdateAtMs(epochMs: Long) {
+            dismissedAt.value = epochMs
         }
     }
 
