@@ -72,7 +72,7 @@ jobs:
           fi
           echo "Verified versionName=$gradle_version matches tag $RELEASE_TAG"
 
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
