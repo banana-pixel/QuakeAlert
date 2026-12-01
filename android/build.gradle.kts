@@ -16,6 +16,7 @@ spotless {
             mapOf(
                 "ktlint_function_naming_ignore_when_annotated_with" to "Composable",
                 "ktlint_standard_kdoc" to "disabled",
+                "ktlint_standard_no-unused-imports" to "enabled",
             )
         )
         ratchetFrom("origin/main")
