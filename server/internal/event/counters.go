@@ -213,6 +213,7 @@ func (t *Tracker) ReonsetSplits() int64 {
 func (t *Tracker) DiameterRejections() int64 {
 	return t.readCounter(func(c *counters) int64 { return c.diameterRejections })
 }
+
 // StaleEvidenceAbsorbed is read by tests and the §22 requirement; no production caller.
 func (t *Tracker) StaleEvidenceAbsorbed() int64 {
 	return t.readCounter(func(c *counters) int64 { return c.staleAbsorbed })
