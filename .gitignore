@@ -95,6 +95,8 @@ firmware/src/*this-session-is-being*.txt
 codex-session-*.txt
 *.deb
 mosq-root/
+AGENTS.md
+PROJECT_CONTEXT.txt
 
 # Firebase config files (root-level staging copies; the app/ one is already ignored)
 google-services*.json
