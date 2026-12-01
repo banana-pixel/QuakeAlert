@@ -414,28 +414,6 @@ func (s *Server) HandleProvision(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "UNAUTHENTICATED", "user tidak terautentikasi")
 		return
 	}
-	allowed, err := s.limiter.Allow(r.Context(), "provision:user:"+userID, provisionUserWindow)
-	if err != nil {
-		s.log.Error("rate limiter error (provision user)", "err", err)
-		writeError(w, http.StatusInternalServerError, "INTERNAL", "gagal memeriksa rate limit")
-		return
-	}
-	if !allowed {
-		writeError(w, http.StatusTooManyRequests, "RATE_LIMITED",
-			"provisioning dibatasi 5x per jam per akun")
-		return
-	}
-	allowed, err = s.limiter.Allow(r.Context(), "provision:ip:"+clientIP(r), provisionIPWindow)
-	if err != nil {
-		s.log.Error("rate limiter error (provision ip)", "err", err)
-		writeError(w, http.StatusInternalServerError, "INTERNAL", "gagal memeriksa rate limit")
-		return
-	}
-	if !allowed {
-		writeError(w, http.StatusTooManyRequests, "RATE_LIMITED",
-			"terlalu banyak provisioning dari jaringan ini, coba lagi nanti")
-		return
-	}
 
 	var req provisionRequest
 	if !s.decodeBody(w, r, &req) {
@@ -471,6 +449,29 @@ func (s *Server) HandleProvision(w http.ResponseWriter, r *http.Request) {
 		}
 	} else if !stationIDPattern.MatchString(stationID) {
 		writeError(w, http.StatusBadRequest, "INVALID_ARGUMENT", "station_id harus berpola NODE-XXXXXXXX (hex kapital)")
+		return
+	}
+
+	allowed, err := s.limiter.Allow(r.Context(), "provision:user:"+userID, provisionUserWindow)
+	if err != nil {
+		s.log.Error("rate limiter error (provision user)", "err", err)
+		writeError(w, http.StatusInternalServerError, "INTERNAL", "gagal memeriksa rate limit")
+		return
+	}
+	if !allowed {
+		writeError(w, http.StatusTooManyRequests, "RATE_LIMITED",
+			"provisioning dibatasi 5x per jam per akun")
+		return
+	}
+	allowed, err = s.limiter.Allow(r.Context(), "provision:ip:"+clientIP(r), provisionIPWindow)
+	if err != nil {
+		s.log.Error("rate limiter error (provision ip)", "err", err)
+		writeError(w, http.StatusInternalServerError, "INTERNAL", "gagal memeriksa rate limit")
+		return
+	}
+	if !allowed {
+		writeError(w, http.StatusTooManyRequests, "RATE_LIMITED",
+			"terlalu banyak provisioning dari jaringan ini, coba lagi nanti")
 		return
 	}
 
@@ -642,6 +643,10 @@ func (s *Server) HandleRevokeNode(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "NODE_VERIFIED",
 			"node sudah diverifikasi operator dan tidak dapat dibatalkan pengguna")
 		return
+	}
+
+	if err := s.limiter.Reset(r.Context(), "provision:user:"+userID); err != nil {
+		s.log.Warn("gagal reset cooldown provision user", "err", err)
 	}
 
 	s.log.Info("node pending dibatalkan", "station_id", stationID)

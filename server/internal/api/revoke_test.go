@@ -209,6 +209,47 @@ func TestRevoke_DecryptFailureIsInternal(t *testing.T) {
 	}
 }
 
+func TestRevoke_RefundsProvisionUserCooldown(t *testing.T) {
+	limiter := NewMemoryRateLimiter()
+	repo := pendingNodeRepo()
+	h := newRevokeTestServer(repo, fakeDecryptCipher{}, limiter)
+
+	// Simulasikan cooldown provision:user:user-1 aktif.
+	ok, err := limiter.Allow(t.Context(), "provision:user:user-1", provisionUserWindow)
+	if err != nil || !ok {
+		t.Fatalf("Allow awal gagal: ok=%v err=%v", ok, err)
+	}
+
+	body := `{"station_id":"` + revokeStation + `","provisioning_secret":"` + revokeSecret + `"}`
+	code, resp := postRevoke(h, body)
+	if code != http.StatusOK || !strings.Contains(resp, `"deleted":true`) {
+		t.Fatalf("revoke gagal: code=%d resp=%s", code, resp)
+	}
+
+	// Setelah revoke sukses, cooldown provision:user:user-1 harus ter-reset.
+	okAfter, err := limiter.Allow(t.Context(), "provision:user:user-1", provisionUserWindow)
+	if err != nil || !okAfter {
+		t.Fatalf("cooldown provision:user seharusnya sudah di-reset setelah revoke: ok=%v err=%v", okAfter, err)
+	}
+}
+
+func TestProvision_InvalidBodyDoesNotConsumeCooldown(t *testing.T) {
+	limiter := NewMemoryRateLimiter()
+	repo := pendingNodeRepo()
+	h := newRevokeTestServer(repo, fakeDecryptCipher{}, limiter)
+
+	badReq := authedRequest(http.MethodPost, "/api/v1/nodes/provision", `{"sensor_model":"","location_name":"Jakarta","latitude":-6.2,"longitude":106.8}`, testSecret, "user-1")
+	if rec := do(h, badReq); rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, mau 400", rec.Code)
+	}
+
+	// Cooldown tidak boleh terpakai oleh request 400.
+	ok, err := limiter.Allow(t.Context(), "provision:user:user-1", provisionUserWindow)
+	if err != nil || !ok {
+		t.Fatalf("request 400 tidak boleh menghabiskan cooldown: ok=%v err=%v", ok, err)
+	}
+}
+
 // Body rusak → 400 dari decodeBody, tanpa menyentuh repo.
 func TestRevoke_MalformedBody(t *testing.T) {
 	repo := pendingNodeRepo()

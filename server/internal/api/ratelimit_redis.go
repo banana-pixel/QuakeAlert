@@ -43,3 +43,11 @@ func (r *RedisRateLimiter) Allow(ctx context.Context, key string, window time.Du
 	}
 	return ok, nil
 }
+
+// Reset menghapus cooldown key di Redis.
+func (r *RedisRateLimiter) Reset(ctx context.Context, key string) error {
+	if err := r.client.Del(ctx, "ratelimit:"+key).Err(); err != nil {
+		return fmt.Errorf("redis del: %w", err)
+	}
+	return nil
+}

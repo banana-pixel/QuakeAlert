@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import id.web.quakealert.data.network.ServerHealth
@@ -80,6 +81,10 @@ fun SensorsRoute(
     val filter by filterViewModel.filter.collectAsStateWithLifecycle()
     val isSheetOpen by filterViewModel.isSheetOpen.collectAsStateWithLifecycle()
     LaunchedEffect(filter) { viewModel.applyFilter(filter) }
+    LifecycleResumeEffect(Unit) {
+        viewModel.refreshIfStale()
+        onPauseOrDispose { }
+    }
 
     DisposableEffect(viewModel) {
         onDispose { viewModel.clearSelection() }

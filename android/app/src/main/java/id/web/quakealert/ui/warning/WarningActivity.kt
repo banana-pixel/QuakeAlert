@@ -16,6 +16,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -63,7 +64,7 @@ class WarningActivity : ComponentActivity() {
 
     private val siren: AlertSiren by lazy { QuakeNetwork.from(applicationContext).alertSiren }
 
-    private val vibrator: AlertVibrator by lazy { AlertVibrator(applicationContext) }
+    private val vibrator: AlertVibrator by lazy { QuakeNetwork.from(applicationContext).alertVibrator }
 
     private val torch by lazy { TorchController(this) }
 
@@ -231,6 +232,7 @@ class WarningActivity : ComponentActivity() {
                     modifier = Modifier
                         .fillMaxSize()
                         .background(OnboardingBackgroundBrush)
+                        .systemBarsPadding()
                         .padding(Dimens.ScreenHorizontalPadding),
                 ) {
                     ActiveAlertCard(

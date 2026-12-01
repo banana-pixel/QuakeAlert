@@ -43,7 +43,7 @@ object Dimens {
      * How far the list body follows the finger during a pull-to-refresh, at full
      * pull. Small on purpose: enough to feel elastic, not enough to hide a row.
      */
-    val PullElasticDistance = 40.dp
+    val PullElasticDistance = 52.dp
 
     // --- History list -------------------------------------------------------
     /** Vertical spacing between history cards (Figma gap 20). */

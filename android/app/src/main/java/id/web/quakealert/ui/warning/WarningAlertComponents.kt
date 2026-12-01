@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -84,7 +85,7 @@ fun ActiveAlertCard(
     onSosLightClick: () -> Unit,
     modifier: Modifier = Modifier,
     lang: DisplayLanguage = DisplayLanguage.EN,
-    onEndTestClick: (() -> Unit)? = null
+    onEndTestClick: (() -> Unit)? = null,
 ) {
     val strings = remember(lang) { warningStrings(lang) }
     Column(
@@ -94,11 +95,11 @@ fun ActiveAlertCard(
             .border(
                 width = Dimens.BorderThin,
                 color = CardBorder,
-                shape = RoundedCornerShape(Dimens.EmergencyCardRadius)
+                shape = RoundedCornerShape(Dimens.EmergencyCardRadius),
             )
             .padding(Dimens.EmergencyCardPadding),
         verticalArrangement = Arrangement.SpaceBetween,
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         AlertHeadline(
             isTest = state.isTest,
@@ -106,13 +107,13 @@ fun ActiveAlertCard(
             isLocalWarning = state.isLocalWarning,
             localWarningBadge = strings.localWarningBadge,
             localWarningSource = strings.localWarningSource,
-            title = if (state.isLocalWarning) strings.localWarningTitle else strings.alertTitle
+            title = if (state.isLocalWarning) strings.localWarningTitle else strings.alertTitle,
         )
 
         IntensityReadout(
             intensityValue = state.intensityValue,
             proximityLabel = state.proximityLabel(lang),
-            estimatedLabel = strings.estimatedIntensity
+            estimatedLabel = strings.estimatedIntensity,
         )
 
         // Coexistence count (D-020, U-011): other live events persist silently
@@ -122,32 +123,37 @@ fun ActiveAlertCard(
             Text(
                 text = strings.moreActive(state.extraActiveCount),
                 style = ChipLabel,
-                color = TextPrimary
+                color = TextPrimary,
             )
         }
 
         SuggestedActionsBox(strings)
 
-        EmergencyControls(
-            isMuted = state.isMuted,
-            isSosLightOn = state.isSosLightOn,
-            isSosLightUnavailable = state.isSosLightUnavailable,
-            soundOnLabel = strings.soundOn,
-            muteLabel = strings.muteAlert,
-            sosOnLabel = strings.sosOn,
-            sosLightLabel = strings.sosLight,
-            noLightLabel = strings.noLight,
-            onMuteClick = onMuteClick,
-            onSosLightClick = onSosLightClick
-        )
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            EmergencyControls(
+                isMuted = state.isMuted,
+                isSosLightOn = state.isSosLightOn,
+                isSosLightUnavailable = state.isSosLightUnavailable,
+                soundOnLabel = strings.soundOn,
+                muteLabel = strings.muteAlert,
+                sosOnLabel = strings.sosOn,
+                sosLightLabel = strings.sosLight,
+                noLightLabel = strings.noLight,
+                onMuteClick = onMuteClick,
+                onSosLightClick = onSosLightClick,
+            )
 
-        // Test-only exit, below the hardware controls. A server resolve will
-        // never arrive for a synthetic event, so without this the test card
-        // could never be stood down by the user. Gated on both the flag and a
-        // non-null handler: real alerts never render it, and the in-app drill
-        // card (which passes no handler) is untouched.
-        if (state.isTest && onEndTestClick != null) {
-            EndTestControl(label = strings.endTest, onClick = onEndTestClick)
+            // Test-only exit, below the hardware controls. A server resolve will
+            // never arrive for a synthetic event, so without this the test card
+            // could never be stood down by the user. Gated on both the flag and a
+            // non-null handler: real alerts never render it, and the in-app drill
+            // card (which passes no handler) is untouched.
+            if (state.isTest && onEndTestClick != null) {
+                EndTestControl(label = strings.endTest, onClick = onEndTestClick)
+            }
         }
     }
 }
@@ -163,7 +169,7 @@ fun ActiveAlertCard(
 private fun EndTestControl(
     label: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Row(
         modifier = modifier
@@ -171,20 +177,20 @@ private fun EndTestControl(
             .minimumInteractiveComponentSize()
             .background(
                 color = EmergencyControlFillIdle,
-                shape = RoundedCornerShape(Dimens.EmergencyControlRadius)
+                shape = RoundedCornerShape(Dimens.EmergencyControlRadius),
             )
             .border(
                 width = Dimens.EmergencyControlBorderWidth,
                 color = EmergencyControlBorder,
-                shape = RoundedCornerShape(Dimens.EmergencyControlRadius)
+                shape = RoundedCornerShape(Dimens.EmergencyControlRadius),
             )
             .clickable(role = Role.Button, onClickLabel = label, onClick = onClick)
             .padding(
                 horizontal = Dimens.EmergencyMutePaddingHorizontal,
-                vertical = Dimens.EmergencyMutePaddingVertical
+                vertical = Dimens.EmergencyMutePaddingVertical,
             ),
         horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text = label, style = EmergencyControlLabel)
     }
@@ -216,12 +222,12 @@ private fun AlertHeadline(
     localWarningBadge: String = "LOCAL WARNING - SINGLE STATION REPORT",
     localWarningSource: String = "Admin Node",
     title: String = "Earthquake Alert",
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(Dimens.EmergencyBadgeTitleGap),
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (isTest) {
             Text(
@@ -230,17 +236,17 @@ private fun AlertHeadline(
                 modifier = Modifier
                     .background(
                         SuggestedActionsFill,
-                        RoundedCornerShape(Dimens.EmergencyControlRadius)
+                        RoundedCornerShape(Dimens.EmergencyControlRadius),
                     )
                     .border(
                         width = Dimens.EmergencyControlBorderWidth,
                         color = EmergencyControlBorder,
-                        shape = RoundedCornerShape(Dimens.EmergencyControlRadius)
+                        shape = RoundedCornerShape(Dimens.EmergencyControlRadius),
                     )
                     .padding(
                         horizontal = Dimens.PillPaddingHorizontal,
-                        vertical = Dimens.PillPaddingVertical
-                    )
+                        vertical = Dimens.PillPaddingVertical,
+                    ),
             )
         }
         if (isLocalWarning) {
@@ -250,24 +256,24 @@ private fun AlertHeadline(
                 modifier = Modifier
                     .background(
                         SuggestedActionsFill,
-                        RoundedCornerShape(Dimens.EmergencyControlRadius)
+                        RoundedCornerShape(Dimens.EmergencyControlRadius),
                     )
                     .border(
                         width = Dimens.EmergencyControlBorderWidth,
                         color = EmergencyControlBorder,
-                        shape = RoundedCornerShape(Dimens.EmergencyControlRadius)
+                        shape = RoundedCornerShape(Dimens.EmergencyControlRadius),
                     )
                     .padding(
                         horizontal = Dimens.PillPaddingHorizontal,
-                        vertical = Dimens.PillPaddingVertical
-                    )
+                        vertical = Dimens.PillPaddingVertical,
+                    ),
             )
             // Source label (D-036): whose authority this is. A bare proper noun
             // needs no translated prefix — "Admin Node" reads the same in both
             // languages — and it sits directly under the badge it qualifies.
             Text(
                 text = localWarningSource,
-                style = EmergencyControlLabel
+                style = EmergencyControlLabel,
             )
         }
 
@@ -276,7 +282,7 @@ private fun AlertHeadline(
                 .size(Dimens.EmergencyIconBadgeSize)
                 .background(EmergencyAlertIconBadgeFill, CircleShape),
             verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Icon(
                 // The 63dp-viewport twin of ic_alert_triangle: the 24dp icon scaled
@@ -284,7 +290,7 @@ private fun AlertHeadline(
                 painter = painterResource(id = R.drawable.ic_alert_triangle_lg),
                 contentDescription = null,
                 tint = TextPrimary,
-                modifier = Modifier.size(Dimens.EmergencyIconGlyphSize)
+                modifier = Modifier.size(Dimens.EmergencyIconGlyphSize),
             )
         }
 
@@ -304,34 +310,34 @@ private fun IntensityReadout(
     intensityValue: String,
     proximityLabel: String,
     estimatedLabel: String = "Estimated Intensity :",
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(Dimens.EmergencyReadoutGap),
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(Dimens.EmergencyIntensityGap),
-            horizontalAlignment = Alignment.CenterHorizontally
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
                 text = estimatedLabel,
                 style = EmergencyIntensityLabel,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             )
             Text(
                 text = intensityValue,
                 style = EmergencyIntensityValue,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             )
         }
 
         Text(
             text = proximityLabel,
             style = EmergencyProximity,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }
@@ -353,38 +359,38 @@ private fun SuggestedActionsBox(strings: WarningStrings, modifier: Modifier = Mo
             .fillMaxWidth()
             .background(
                 SuggestedActionsFill,
-                RoundedCornerShape(Dimens.SuggestedActionsRadius)
+                RoundedCornerShape(Dimens.SuggestedActionsRadius),
             )
             .border(
                 width = Dimens.BorderThin,
                 color = CardBorder,
-                shape = RoundedCornerShape(Dimens.SuggestedActionsRadius)
+                shape = RoundedCornerShape(Dimens.SuggestedActionsRadius),
             )
             .padding(
                 top = Dimens.SuggestedActionsPaddingTop,
                 bottom = Dimens.SuggestedActionsPaddingBottom,
                 start = Dimens.SuggestedActionsPaddingHorizontal,
-                end = Dimens.SuggestedActionsPaddingHorizontal
+                end = Dimens.SuggestedActionsPaddingHorizontal,
             ),
         verticalArrangement = Arrangement.spacedBy(Dimens.SuggestedActionsHeaderGap),
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
             text = strings.suggestedActions,
             style = SuggestedActionsHeader,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         )
 
         Row(
             modifier = Modifier
                 .widthIn(max = Dimens.SuggestedActionsRowMaxWidth)
                 .fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(Dimens.SuggestedActionCardGap)
+            horizontalArrangement = Arrangement.spacedBy(Dimens.SuggestedActionCardGap),
         ) {
             suggestedActions(strings.lang).forEach { action ->
                 SuggestedActionCard(
                     action = action,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 )
             }
         }
@@ -395,7 +401,7 @@ private fun SuggestedActionsBox(strings: WarningStrings, modifier: Modifier = Mo
 @Composable
 private fun SuggestedActionCard(
     action: SuggestedAction,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Image(
         painter = painterResource(id = action.pictogram),
@@ -407,7 +413,7 @@ private fun SuggestedActionCard(
         contentScale = ContentScale.Fit,
         modifier = modifier
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(Dimens.SuggestedActionCardRadius))
+            .clip(RoundedCornerShape(Dimens.SuggestedActionCardRadius)),
     )
 }
 
@@ -432,19 +438,19 @@ private fun EmergencyControls(
     muteLabel: String = "MUTE ALERT",
     sosOnLabel: String = "SOS ON",
     sosLightLabel: String = "SOS LIGHT",
-    noLightLabel: String = "NO LIGHT"
+    noLightLabel: String = "NO LIGHT",
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(Dimens.EmergencyControlsGap),
-        verticalAlignment = Alignment.Bottom
+        verticalAlignment = Alignment.Bottom,
     ) {
         MuteControl(
             isMuted = isMuted,
             soundOnLabel = soundOnLabel,
             muteLabel = muteLabel,
             onClick = onMuteClick,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f),
         )
 
         SosLightControl(
@@ -453,7 +459,7 @@ private fun EmergencyControls(
             sosOnLabel = sosOnLabel,
             sosLightLabel = sosLightLabel,
             noLightLabel = noLightLabel,
-            onClick = onSosLightClick
+            onClick = onSosLightClick,
         )
     }
 }
@@ -472,7 +478,7 @@ private fun MuteControl(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     soundOnLabel: String = "SOUND ON",
-    muteLabel: String = "MUTE ALERT"
+    muteLabel: String = "MUTE ALERT",
 ) {
     val label = if (isMuted) soundOnLabel else muteLabel
     Row(
@@ -480,33 +486,33 @@ private fun MuteControl(
             .minimumInteractiveComponentSize()
             .background(
                 color = if (isMuted) EmergencyControlFillEngaged else EmergencyControlFillIdle,
-                shape = RoundedCornerShape(Dimens.EmergencyControlRadius)
+                shape = RoundedCornerShape(Dimens.EmergencyControlRadius),
             )
             .border(
                 width = Dimens.EmergencyControlBorderWidth,
                 color = EmergencyControlBorder,
-                shape = RoundedCornerShape(Dimens.EmergencyControlRadius)
+                shape = RoundedCornerShape(Dimens.EmergencyControlRadius),
             )
             .clickable(role = Role.Button, onClickLabel = label, onClick = onClick)
             .padding(
                 horizontal = Dimens.EmergencyMutePaddingHorizontal,
-                vertical = Dimens.EmergencyMutePaddingVertical
+                vertical = Dimens.EmergencyMutePaddingVertical,
             ),
         horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             painter = painterResource(
-                id = if (isMuted) R.drawable.ic_volume_max else R.drawable.ic_volume_x
+                id = if (isMuted) R.drawable.ic_volume_max else R.drawable.ic_volume_x,
             ),
             contentDescription = null,
             tint = TextPrimary,
-            modifier = Modifier.size(Dimens.EmergencyMuteIconSize)
+            modifier = Modifier.size(Dimens.EmergencyMuteIconSize),
         )
         Text(
             text = label,
             style = EmergencyControlLabel,
-            modifier = Modifier.padding(start = Dimens.EmergencyControlIconGap)
+            modifier = Modifier.padding(start = Dimens.EmergencyControlIconGap),
         )
     }
 }
@@ -527,7 +533,7 @@ private fun SosLightControl(
     modifier: Modifier = Modifier,
     sosOnLabel: String = "SOS ON",
     sosLightLabel: String = "SOS LIGHT",
-    noLightLabel: String = "NO LIGHT"
+    noLightLabel: String = "NO LIGHT",
 ) {
     val label = when {
         isUnavailable -> noLightLabel
@@ -539,28 +545,28 @@ private fun SosLightControl(
             .size(Dimens.EmergencySosSize)
             .background(
                 color = if (isOn) EmergencyControlFillEngaged else EmergencySosFillIdle,
-                shape = RoundedCornerShape(Dimens.EmergencyControlRadius)
+                shape = RoundedCornerShape(Dimens.EmergencyControlRadius),
             )
             .border(
                 width = Dimens.EmergencyControlBorderWidth,
                 color = EmergencyControlBorder,
-                shape = RoundedCornerShape(Dimens.EmergencyControlRadius)
+                shape = RoundedCornerShape(Dimens.EmergencyControlRadius),
             )
             .clickable(role = Role.Button, onClickLabel = label, onClick = onClick)
             .padding(Dimens.EmergencySosPadding),
         verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(
             painter = painterResource(id = R.drawable.ic_flashlight_on),
             contentDescription = null,
             tint = TextPrimary,
-            modifier = Modifier.size(Dimens.EmergencySosIconSize)
+            modifier = Modifier.size(Dimens.EmergencySosIconSize),
         )
         Text(
             text = label,
             style = EmergencySosLabel,
-            modifier = Modifier.padding(top = Dimens.EmergencyControlIconGap)
+            modifier = Modifier.padding(top = Dimens.EmergencyControlIconGap),
         )
     }
 }
@@ -572,7 +578,7 @@ private fun ActiveAlertCardPreview() {
         ActiveAlertCard(
             state = previewActiveAlert,
             onMuteClick = {},
-            onSosLightClick = {}
+            onSosLightClick = {},
         )
     }
 }
@@ -584,7 +590,7 @@ private fun ActiveAlertCardEngagedPreview() {
         ActiveAlertCard(
             state = previewActiveAlert.copy(isMuted = true, isSosLightOn = true),
             onMuteClick = {},
-            onSosLightClick = {}
+            onSosLightClick = {},
         )
     }
 }
@@ -597,10 +603,10 @@ private fun ActiveAlertCardUnknownDistancePreview() {
             state = previewActiveAlert.copy(
                 distanceKm = null,
                 locationName = "",
-                isSosLightUnavailable = true
+                isSosLightUnavailable = true,
             ),
             onMuteClick = {},
-            onSosLightClick = {}
+            onSosLightClick = {},
         )
     }
 }
@@ -612,7 +618,7 @@ private fun ActiveAlertCardDrillPreview() {
         ActiveAlertCard(
             state = previewActiveAlert.copy(isTest = true),
             onMuteClick = {},
-            onSosLightClick = {}
+            onSosLightClick = {},
         )
     }
 }
@@ -622,5 +628,5 @@ internal val previewActiveAlert = WarningUiState.ActiveAlert(
     eventId = "evt_preview",
     intensityValue = "IV (moderate)",
     distanceKm = 3,
-    locationName = "Bandung, West Java, ID"
+    locationName = "Bandung, West Java, ID",
 )

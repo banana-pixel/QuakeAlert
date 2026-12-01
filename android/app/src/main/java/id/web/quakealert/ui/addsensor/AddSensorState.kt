@@ -31,7 +31,7 @@ enum class AddSensorWizardStep {
     FINISHING,
 
     /** Provisioning rate limit hit, shown right after Welcome. */
-    RATE_LIMIT
+    RATE_LIMIT,
 }
 
 /**
@@ -48,7 +48,7 @@ enum class ConfirmState {
     PENDING,
 
     /** The station reports Online, end to end, including trust. */
-    ONLINE
+    ONLINE,
 }
 
 /** Why the LOCATION step refuses to continue. Mirrors the server's own rules. */
@@ -57,13 +57,13 @@ enum class DetailsError {
     NAME_TOO_LONG,
     NAME_HAS_NODE_ID,
     NAME_NOT_PLACE_LIKE,
-    POSITION_MISSING
+    POSITION_MISSING,
 }
 
 /** Why the WLAN step refuses to configure. */
 enum class LinkError {
     SSID_REQUIRED,
-    PASSWORD_TOO_LONG
+    PASSWORD_TOO_LONG,
 }
 
 /**
@@ -104,7 +104,7 @@ enum class WizardFailure {
     PLACE_NAME_MISSING,
 
     /** The sensor never checked in within the confirm budget. */
-    SENSOR_NEVER_CHECKED_IN
+    SENSOR_NEVER_CHECKED_IN,
 }
 
 /** Server-side limits the client mirrors so feedback is instant, not a 400. */
@@ -124,8 +124,7 @@ object SensorNameRules {
      * trim ends, collapse every whitespace run to one space. Applied before
      * validation and again on submit, so what the user previews is what is sent.
      */
-    fun normalize(raw: String): String =
-        raw.trim().split(Regex("\\s+")).joinToString(" ")
+    fun normalize(raw: String): String = raw.trim().split(Regex("\\s+")).joinToString(" ")
 
     private fun hasCharRun(normalized: String): Boolean {
         var run = 1
@@ -188,6 +187,9 @@ data class AddSensorState(
     val detailsError: DetailsError? = null,
     // --- CREDENTIALS ---
     val provisioned: ProvisionedNode? = null,
+    val provisionedLat: Double? = null,
+    val provisionedLon: Double? = null,
+    val provisionedName: String? = null,
     val secretRevealed: Boolean = false,
     // --- WLAN ---
     val scannedSsids: List<String> = emptyList(),
@@ -202,7 +204,8 @@ data class AddSensorState(
     // --- shared ---
     val showingExitConfirm: Boolean = false,
     val isBusy: Boolean = false,
-    val failure: WizardFailure? = null
+    val isSendingConfig: Boolean = false,
+    val failure: WizardFailure? = null,
 ) {
 
     val detailsValid: Boolean
@@ -229,6 +232,12 @@ data class AddSensorState(
     val previousStep: AddSensorWizardStep?
         get() = when (currentStep) {
             AddSensorWizardStep.LOCATION -> AddSensorWizardStep.WELCOME
+
+            AddSensorWizardStep.CREDENTIALS ->
+                if (effectiveStationId == null) AddSensorWizardStep.LOCATION else null
+
+            AddSensorWizardStep.WLAN -> AddSensorWizardStep.CREDENTIALS
+
             else -> null
         }
 
@@ -240,8 +249,11 @@ data class AddSensorState(
     val exitLosesProgress: Boolean
         get() = when (currentStep) {
             AddSensorWizardStep.WELCOME,
-            AddSensorWizardStep.RATE_LIMIT -> false
+            AddSensorWizardStep.RATE_LIMIT,
+            -> false
+
             AddSensorWizardStep.FINISHING -> confirmState == ConfirmState.WAITING
+
             else -> true
         }
 
@@ -294,18 +306,24 @@ fun AddSensorState.advanceIfDetailsValid(): AddSensorState {
 }
 
 /** Stores the minted identity and moves to CREDENTIALS. */
-fun AddSensorState.onProvisioned(node: ProvisionedNode): AddSensorState = copy(
+fun AddSensorState.onProvisioned(
+    node: ProvisionedNode,
+    resolvedName: String = SensorNameRules.normalize(locationName),
+): AddSensorState = copy(
     provisioned = node,
+    provisionedLat = latitude,
+    provisionedLon = longitude,
+    provisionedName = resolvedName.ifEmpty { null },
     secretRevealed = false,
     currentStep = AddSensorWizardStep.CREDENTIALS,
-    failure = null
+    failure = null,
 )
 
 /** Applies the Wi-Fi selection, clearing stale link errors when it changes. */
 fun AddSensorState.onSsidSelected(ssid: String): AddSensorState = copy(
     selectedSsid = ssid,
     wifiPassword = "",
-    linkError = null
+    linkError = null,
 )
 
 /** Gate for configuring the node. Same contract as [advanceIfDetailsValid]. */
@@ -323,7 +341,7 @@ fun AddSensorState.advanceIfLinkValid(): AddSensorState {
 fun AddSensorState.onNodeConfigured(effectiveStationId: String?): AddSensorState = copy(
     nodeConfigured = true,
     effectiveStationId = effectiveStationId ?: provisioned?.stationId,
-    currentStep = AddSensorWizardStep.FINISHING
+    currentStep = AddSensorWizardStep.FINISHING,
 )
 
 /**
@@ -332,17 +350,22 @@ fun AddSensorState.onNodeConfigured(effectiveStationId: String?): AddSensorState
  * the node is still rebooting.
  */
 fun AddSensorState.onConfirmPoll(
-    stationsById: Map<String, String>
+    stationsById: Map<String, String>,
 ): AddSensorState {
     val target = effectiveStationId ?: provisioned?.stationId
     val status = target?.let { stationsById[it] }
     return when (status) {
         "Online" -> copy(confirmState = ConfirmState.ONLINE, failure = null)
+
         "Pending" -> copy(confirmState = ConfirmState.PENDING, failure = null)
+
         else -> {
             val left = attemptsLeft - 1
-            if (left <= 0) copy(attemptsLeft = 0, failure = WizardFailure.SENSOR_NEVER_CHECKED_IN)
-            else copy(attemptsLeft = left)
+            if (left <= 0) {
+                copy(attemptsLeft = 0, failure = WizardFailure.SENSOR_NEVER_CHECKED_IN)
+            } else {
+                copy(attemptsLeft = left)
+            }
         }
     }
 }

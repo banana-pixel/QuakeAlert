@@ -73,16 +73,17 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
      * [id.web.quakealert.ui.common.MIN_REFRESH_VISIBLE_MS].
      */
     private var refreshShownAtMs: Long = 0L
+    private var lastSuccessfulLoadAtMs: Long = 0L
 
     val uiState: StateFlow<HistoryUiState> = combine(
         repository.unitSystem,
-        _uiState
+        _uiState,
     ) { unit, state ->
         state.copy(unitSystem = unit)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = HistoryUiState(isLoading = true)
+        initialValue = HistoryUiState(isLoading = true),
     )
 
     init {
@@ -168,16 +169,26 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
      *   instead of [HistoryUiState.isLoading], and keeps the current rows while the
      *   request runs.
      */
-    private fun load(isRefresh: Boolean = false) {
+    fun refreshIfStale() {
+        val state = _uiState.value
+        if (state.isLoading || state.isRefreshing || state.isLoadingMore) return
+        if (lastSuccessfulLoadAtMs <= 0L) return
+        if (SystemClock.elapsedRealtime() - lastSuccessfulLoadAtMs < 5 * 60 * 1_000L) return
+        load(isRefresh = true, silent = true)
+    }
+
+    private fun load(isRefresh: Boolean = false, silent: Boolean = false) {
         viewModelScope.launch {
-            _uiState.update {
-                it.copy(
-                    isLoading = !isRefresh,
-                    isRefreshing = isRefresh,
-                    isError = false,
-                    errorCopy = null,
-                    needsPosition = false
-                )
+            if (!silent) {
+                _uiState.update {
+                    it.copy(
+                        isLoading = !isRefresh,
+                        isRefreshing = isRefresh,
+                        isError = false,
+                        errorCopy = null,
+                        needsPosition = false,
+                    )
+                }
             }
             try {
                 // Asked before anything is requested: "Near" with no fix has no query
@@ -193,7 +204,7 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
                         it.copy(
                             items = emptyList(),
                             hasMore = false,
-                            needsPosition = true
+                            needsPosition = true,
                         )
                     }
                     return@launch
@@ -202,7 +213,7 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
                 _uiState.update {
                     it.copy(
                         items = items,
-                        hasMore = items.size >= PAGE_SIZE
+                        hasMore = items.size >= PAGE_SIZE,
                     )
                 }
             } catch (cancellation: CancellationException) {
@@ -225,7 +236,7 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
                             null
                         } else {
                             errorCopy(throwable, isNarrowed = narrowed, lang = displayLang.value)
-                        }
+                        },
                     )
                 }
             } finally {
@@ -241,6 +252,9 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
                 // teardown. See MIN_REFRESH_VISIBLE_MS for the mechanics.
                 if (_uiState.value.isRefreshing && isActive) {
                     delay(remainingRefreshHoldMs(SystemClock.elapsedRealtime() - refreshShownAtMs))
+                }
+                if (!_uiState.value.isError) {
+                    lastSuccessfulLoadAtMs = SystemClock.elapsedRealtime()
                 }
                 _uiState.update { it.copy(isLoading = false, isRefreshing = false) }
             }
@@ -270,7 +284,7 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
                         // server's window while the user scrolls, which would
                         // otherwise re-append the row that moved onto this page.
                         items = (current.items + page).distinctBy { item -> item.id },
-                        hasMore = page.size >= PAGE_SIZE
+                        hasMore = page.size >= PAGE_SIZE,
                     )
                 }
             } catch (cancellation: CancellationException) {
@@ -308,6 +322,7 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
      * either complete or absent. It is never half-sent, which is what the server
      * answers 400 to.
      */
+
     /**
      * Whether the current filter asks a question the device cannot answer: "Near"
      * measured from a position that has never been synced.
@@ -317,10 +332,9 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
      * cached "no" would keep the sync-prompt up after the user did exactly what it
      * asked.
      */
-    private suspend fun needsPosition(): Boolean =
-        _uiState.value.filter.needsPosition(
-            hasPosition = apiClient.currentUserLocation() != null
-        )
+    private suspend fun needsPosition(): Boolean = _uiState.value.filter.needsPosition(
+        hasPosition = apiClient.currentUserLocation() != null,
+    )
 
     private suspend fun fetchPage(offset: Int): List<QuakeHistoryItem> {
         val userLocation = apiClient.currentUserLocation()
@@ -333,7 +347,7 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
             rangeKm = filter.eventsRadiusKm,
             center = userLocation.takeIf { near },
             minPgaGal = filter.minPgaGal,
-            since = filter.since()
+            since = filter.since(),
         ).getOrThrow().toHistoryItems(userLocation, locale = lang.locale())
     }
 

@@ -77,6 +77,8 @@ class AddSensorViewModel(application: Application) : AndroidViewModel(applicatio
      */
     private var confirmJob: Job? = null
     private var reverseGeocodeJob: Job? = null
+    private var linkJob: Job? = null
+    private var provisionJob: Job? = null
 
     /**
      * Monotonic session generation. Captured when a provisioning request starts
@@ -118,12 +120,7 @@ class AddSensorViewModel(application: Application) : AndroidViewModel(applicatio
     fun onStartClicked() {
         val current = _state.value
         if (current.isBusy) return
-        val resolvedName = resolvedPlaceName()
-        if (!current.locationStepValid || resolvedName == null) {
-            _state.update { it.copy(currentStep = AddSensorWizardStep.LOCATION, failure = null) }
-            return
-        }
-        provisionNode(resolvedName)
+        _state.update { it.copy(currentStep = AddSensorWizardStep.LOCATION, failure = null) }
     }
 
     // --- LOCATION ---
@@ -135,7 +132,7 @@ class AddSensorViewModel(application: Application) : AndroidViewModel(applicatio
                 latitude = latitude,
                 longitude = longitude,
                 detailsError = null,
-                failure = null
+                failure = null,
             )
         }
         reverseGeocodeJob?.cancel()
@@ -153,7 +150,7 @@ class AddSensorViewModel(application: Application) : AndroidViewModel(applicatio
                 _state.update {
                     it.copy(
                         isSyncingLocation = false,
-                        failure = WizardFailure.LOCATION_UNAVAILABLE
+                        failure = WizardFailure.LOCATION_UNAVAILABLE,
                     )
                 }
                 return@launch
@@ -189,6 +186,36 @@ class AddSensorViewModel(application: Application) : AndroidViewModel(applicatio
             return
         }
         _state.update { it.copy(failure = null, detailsError = null) }
+        val existing = current.provisioned
+        if (existing != null && current.effectiveStationId == null) {
+            val samePlacement = current.latitude == current.provisionedLat &&
+                current.longitude == current.provisionedLon &&
+                resolvedName == current.provisionedName
+            if (samePlacement) {
+                _state.update { it.copy(currentStep = AddSensorWizardStep.CREDENTIALS) }
+                return
+            }
+            provisionJob?.cancel()
+            provisionJob = viewModelScope.launch {
+                _state.update { it.copy(isBusy = true, failure = null, locationName = resolvedName) }
+                val generation = sessionGeneration
+                apiClient.revokeNode(existing.stationId, existing.provisioningSecret)
+                    .onFailure { throwable ->
+                        Log.w(TAG, "revoke before re-provision failed for ${existing.stationId}", throwable)
+                    }
+                if (generation != sessionGeneration) return@launch
+                _state.update {
+                    it.copy(
+                        provisioned = null,
+                        provisionedLat = null,
+                        provisionedLon = null,
+                        provisionedName = null,
+                    )
+                }
+                executeProvision(resolvedName, generation)
+            }
+            return
+        }
         provisionNode(resolvedName)
     }
 
@@ -230,11 +257,14 @@ class AddSensorViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     private fun bindAndScan() {
-        viewModelScope.launch {
+        linkJob?.cancel()
+        val generation = sessionGeneration
+        linkJob = viewModelScope.launch {
             // Always rebind: a previous dialog dismissal or timeout leaves no
             // network to talk through, and the specifier join is what shows the
             // system dialog again.
             val bound = nodeLink.bindToNode()
+            if (generation != sessionGeneration) return@launch
             if (bound == null) {
                 _state.update {
                     it.copy(isBusy = false, failure = WizardFailure.SENSOR_NOT_JOINED)
@@ -244,11 +274,13 @@ class AddSensorViewModel(application: Application) : AndroidViewModel(applicatio
 
             nodeLink.scanNetworks().fold(
                 onSuccess = { ssids ->
+                    if (generation != sessionGeneration) return@fold
                     _state.update { current ->
                         current.copy(scannedSsids = ssids, isBusy = false, failure = null)
                     }
                 },
                 onFailure = { throwable ->
+                    if (generation != sessionGeneration) return@fold
                     // Classified, not printed: the portal's transport errors name
                     // sockets and hosts, which is our diagnosis, not user copy.
                     Log.w(TAG, "scan failed", throwable)
@@ -256,10 +288,10 @@ class AddSensorViewModel(application: Application) : AndroidViewModel(applicatio
                         current.copy(
                             isBusy = false,
                             scannedSsids = emptyList(),
-                            failure = WizardFailure.SENSOR_NOT_ANSWERING
+                            failure = WizardFailure.SENSOR_NOT_ANSWERING,
                         )
                     }
-                }
+                },
             )
         }
     }
@@ -282,8 +314,9 @@ class AddSensorViewModel(application: Application) : AndroidViewModel(applicatio
         val lat = gated.latitude ?: return
         val lon = gated.longitude ?: return
 
+        val generation = sessionGeneration
         viewModelScope.launch {
-            _state.update { it.copy(isBusy = true, failure = null) }
+            _state.update { it.copy(isBusy = true, isSendingConfig = true, failure = null) }
             Log.i(TAG, "sending /config to node")
             val payload = NodePortalConfigDto(
                 ssid = gated.selectedSsid.trim(),
@@ -294,19 +327,21 @@ class AddSensorViewModel(application: Application) : AndroidViewModel(applicatio
                 stationId = provisioned.stationId,
                 mqttBroker = provisioned.mqttBroker,
                 mqttPort = provisioned.mqttPort,
-                mqttTls = provisioned.mqttTls
+                mqttTls = provisioned.mqttTls,
             )
             nodeLink.sendConfig(payload).fold(
                 onSuccess = { echo ->
+                    if (generation != sessionGeneration) return@fold
                     Log.i(TAG, "portal accepted config")
                     // Release SoftAP binding before calling internet APIs so Wi-Fi-only
                     // phones restore their default route first.
                     nodeLink.releaseNode()
                     ensureServerKnowsAPosition()
-                    _state.update { it.onNodeConfigured(echo).copy(isBusy = false) }
+                    _state.update { it.onNodeConfigured(echo).copy(isBusy = false, isSendingConfig = false) }
                     startConfirmLoop()
                 },
                 onFailure = { throwable ->
+                    if (generation != sessionGeneration) return@fold
                     Log.w(TAG, "portal rejected config", throwable)
                     // The portal names the Wi-Fi join failure explicitly so the
                     // wizard can ask for re-entry rather than a blind retry.
@@ -315,14 +350,15 @@ class AddSensorViewModel(application: Application) : AndroidViewModel(applicatio
                     _state.update {
                         it.copy(
                             isBusy = false,
+                            isSendingConfig = false,
                             failure = if (isWifiFailure) {
                                 WizardFailure.WIFI_CREDENTIALS_REJECTED
                             } else {
                                 WizardFailure.SETTINGS_NOT_ACCEPTED
-                            }
+                            },
                         )
                     }
-                }
+                },
             )
         }
     }
@@ -346,48 +382,47 @@ class AddSensorViewModel(application: Application) : AndroidViewModel(applicatio
      * when to come back, never a stack trace in disguise.
      */
     private fun provisionNode(resolvedName: String) {
-        viewModelScope.launch {
+        provisionJob?.cancel()
+        provisionJob = viewModelScope.launch {
             _state.update { it.copy(isBusy = true, failure = null, locationName = resolvedName) }
-            val details = _state.value
-            val generation = sessionGeneration
-            apiClient.provisionNode(
-                sensorModel = details.sensorModel,
-                locationName = resolvedName,
-                latitude = requireNotNull(details.latitude),
-                longitude = requireNotNull(details.longitude)
-            ).onSuccess { node ->
-                if (generation != sessionGeneration) {
-                    // The session was reset while this request was in flight: the
-                    // user has left, so applying [onProvisioned] would reopen a
-                    // wizard nobody is watching and strand a secret nobody read.
-                    // Withdraw the just-minted row immediately; failure here is
-                    // logged and left to the server sweep, same as any other
-                    // fire-and-forget revoke.
-                    Log.i(TAG, "provision answered after exit; revoking ${node.stationId}")
-                    network.applicationScope.launch {
-                        network.apiClient.revokeNode(node.stationId, node.provisioningSecret)
-                            .onFailure { throwable ->
-                                Log.w(TAG, "late-provision revoke failed for ${node.stationId}", throwable)
-                            }
-                    }
-                    return@onSuccess
-                }
-                _state.update { it.onProvisioned(node).copy(isBusy = false) }
-            }.onFailure { throwable ->
-                Log.w(TAG, "provisioning failed", throwable)
-                when {
-                    throwable is ApiException &&
-                        (throwable.code == CODE_RATE_LIMITED || throwable.httpCode == 429) ->
-                        _state.update {
-                            it.copy(
-                                isBusy = false,
-                                currentStep = AddSensorWizardStep.RATE_LIMIT
-                            )
-                        }
+            executeProvision(resolvedName, sessionGeneration)
+        }
+    }
 
-                    else -> _state.update {
-                        it.copy(isBusy = false, failure = provisionFailure(throwable))
+    private suspend fun executeProvision(resolvedName: String, generation: Long) {
+        val details = _state.value
+        apiClient.provisionNode(
+            sensorModel = details.sensorModel,
+            locationName = resolvedName,
+            latitude = requireNotNull(details.latitude),
+            longitude = requireNotNull(details.longitude),
+        ).onSuccess { node ->
+            if (generation != sessionGeneration) {
+                Log.i(TAG, "provision answered after exit; revoking ${node.stationId}")
+                network.applicationScope.launch {
+                    network.apiClient.revokeNode(node.stationId, node.provisioningSecret)
+                        .onFailure { throwable ->
+                            Log.w(TAG, "late-provision revoke failed for ${node.stationId}", throwable)
+                        }
+                }
+                return@onSuccess
+            }
+            _state.update { it.onProvisioned(node, resolvedName).copy(isBusy = false) }
+        }.onFailure { throwable ->
+            if (generation != sessionGeneration) return@onFailure
+            Log.w(TAG, "provisioning failed", throwable)
+            when {
+                throwable is ApiException &&
+                    (throwable.code == CODE_RATE_LIMITED || throwable.httpCode == 429) ->
+                    _state.update {
+                        it.copy(
+                            isBusy = false,
+                            currentStep = AddSensorWizardStep.RATE_LIMIT,
+                        )
                     }
+
+                else -> _state.update {
+                    it.copy(isBusy = false, failure = provisionFailure(throwable))
                 }
             }
         }
@@ -398,22 +433,20 @@ class AddSensorViewModel(application: Application) : AndroidViewModel(applicatio
      * otherwise what the geocoder resolved for the pin. Null when neither exists,
      * because an empty name would register an anonymous dot server-side.
      */
-    private fun resolvedPlaceName(): String? =
-        SensorNameRules.normalize(
-            _state.value.locationName.ifBlank { _state.value.detectedLocationName.orEmpty() }
-        ).ifEmpty { null }
+    private fun resolvedPlaceName(): String? = SensorNameRules.normalize(
+        _state.value.locationName.ifBlank { _state.value.detectedLocationName.orEmpty() },
+    ).ifEmpty { null }
 
     /**
      * Provisioning failures reduce to exactly two situations the user can act on:
      * the network was unreachable, or the request itself did not land. The real
      * cause is in the log above either way.
      */
-    private fun provisionFailure(throwable: Throwable): WizardFailure =
-        if (throwable is java.io.IOException && throwable !is ApiException) {
-            WizardFailure.OFFLINE
-        } else {
-            WizardFailure.REGISTER_REJECTED
-        }
+    private fun provisionFailure(throwable: Throwable): WizardFailure = if (throwable is java.io.IOException && throwable !is ApiException) {
+        WizardFailure.OFFLINE
+    } else {
+        WizardFailure.REGISTER_REJECTED
+    }
 
     // --- CONFIRM LOOP ---
 
@@ -430,20 +463,19 @@ class AddSensorViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     /** A failed poll is absence, not an error: the node may still be rebooting. */
-    private suspend fun fetchStationStatuses(): Map<String, String> =
-        apiClient.fetchSensors(rangeKm = MAX_CONFIRM_RANGE_KM)
-            .getOrNull()
-            ?.nodes
-            ?.associate { node ->
-                // Domain to wire vocabulary: trust is asked before health, exactly
-                // as the /sensors DTO words it.
-                node.stationId to when {
-                    !node.verified -> "Pending"
-                    node.online -> "Online"
-                    else -> "Offline"
-                }
+    private suspend fun fetchStationStatuses(): Map<String, String> = apiClient.fetchSensors(rangeKm = MAX_CONFIRM_RANGE_KM)
+        .getOrNull()
+        ?.nodes
+        ?.associate { node ->
+            // Domain to wire vocabulary: trust is asked before health, exactly
+            // as the /sensors DTO words it.
+            node.stationId to when {
+                !node.verified -> "Pending"
+                node.online -> "Online"
+                else -> "Offline"
             }
-            ?: emptyMap()
+        }
+        ?: emptyMap()
 
     /**
      * Without a stored position `/sensors` can only answer empty, so a first-time
@@ -458,7 +490,7 @@ class AddSensorViewModel(application: Application) : AndroidViewModel(applicatio
             apiClient.updateLocation(
                 latitude = lat,
                 longitude = lon,
-                locationName = SensorNameRules.normalize(state.locationName).takeIf { it.isNotEmpty() }
+                locationName = SensorNameRules.normalize(state.locationName).takeIf { it.isNotEmpty() },
             )
         }
     }
@@ -482,7 +514,37 @@ class AddSensorViewModel(application: Application) : AndroidViewModel(applicatio
      * past LOCATION the sensor identity exists on the server and cannot be un-minted.
      */
     fun onBack(onDismiss: () -> Unit) {
-        val previous = _state.value.previousStep
+        val current = _state.value
+        if (current.isSendingConfig) return
+        if (current.currentStep == AddSensorWizardStep.WLAN) {
+            linkJob?.cancel()
+            linkJob = null
+            nodeLink.releaseNode()
+            _state.update {
+                it.copy(
+                    currentStep = AddSensorWizardStep.CREDENTIALS,
+                    isBusy = false,
+                    failure = null,
+                    linkError = null,
+                )
+            }
+            return
+        }
+        if (current.currentStep == AddSensorWizardStep.LOCATION && provisionJob?.isActive == true) {
+            sessionGeneration++
+            provisionJob?.cancel()
+            provisionJob = null
+            _state.update {
+                it.copy(
+                    currentStep = AddSensorWizardStep.WELCOME,
+                    isBusy = false,
+                    failure = null,
+                    detailsError = null,
+                )
+            }
+            return
+        }
+        val previous = current.previousStep
         if (previous == null) {
             requestExit(onDismiss)
             return
@@ -499,7 +561,7 @@ class AddSensorViewModel(application: Application) : AndroidViewModel(applicatio
      */
     fun requestExit(onDismiss: () -> Unit) {
         val current = _state.value
-        if (current.isBusy) return // never strand a half-written node behind a mis-tap
+        if (current.isSendingConfig) return // never strand a half-written node behind a mis-tap
         if (current.exitLosesProgress) {
             _state.update { it.copy(showingExitConfirm = true) }
         } else {
@@ -538,6 +600,10 @@ class AddSensorViewModel(application: Application) : AndroidViewModel(applicatio
         confirmJob = null
         reverseGeocodeJob?.cancel()
         reverseGeocodeJob = null
+        linkJob?.cancel()
+        linkJob = null
+        provisionJob?.cancel()
+        provisionJob = null
         nodeLink.releaseNode()
 
         val exiting = _state.value
@@ -565,6 +631,10 @@ class AddSensorViewModel(application: Application) : AndroidViewModel(applicatio
         confirmJob?.cancel()
         reverseGeocodeJob?.cancel()
         reverseGeocodeJob = null
+        linkJob?.cancel()
+        linkJob = null
+        provisionJob?.cancel()
+        provisionJob = null
         nodeLink.releaseNode()
         super.onCleared()
     }

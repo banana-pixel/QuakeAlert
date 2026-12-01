@@ -17,6 +17,7 @@ import (
 // implementasi in-memory untuk dev/test. Semua IO membawa context (Aturan #3).
 type RateLimiter interface {
 	Allow(ctx context.Context, key string, window time.Duration) (bool, error)
+	Reset(ctx context.Context, key string) error
 }
 
 // MemoryRateLimiter adalah RateLimiter in-memory (dev/test / fallback bila Redis
@@ -52,6 +53,14 @@ func (m *MemoryRateLimiter) Allow(_ context.Context, key string, window time.Dur
 	}
 	m.expires[key] = now.Add(window)
 	return true, nil
+}
+
+// Reset menghapus cooldown untuk key tertentu (mis. saat node unverified di-revoke).
+func (m *MemoryRateLimiter) Reset(_ context.Context, key string) error {
+	m.mu.Lock()
+	delete(m.expires, key)
+	m.mu.Unlock()
+	return nil
 }
 
 // pruneLocked menghapus entri yang sudah kedaluwarsa. Harus dipanggil dengan

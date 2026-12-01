@@ -7,16 +7,17 @@ package id.web.quakealert.data.network
 import android.content.Context
 import id.web.quakealert.data.AppSettingsRepository
 import id.web.quakealert.data.auth.AuthRepository
-import id.web.quakealert.data.users.UserLocationRepository
 import id.web.quakealert.data.local.SessionStore
 import id.web.quakealert.data.local.TerminalLedgerStorage
 import id.web.quakealert.data.local.terminalLedgerDataStore
 import id.web.quakealert.data.push.PushRegistrar
+import id.web.quakealert.data.users.UserLocationRepository
 import id.web.quakealert.device.AlertSiren
+import id.web.quakealert.device.AlertVibrator
 import id.web.quakealert.device.SystemMonotonicClock
-import id.web.quakealert.domain.AlertDedup
 import id.web.quakealert.domain.ActiveAlertBoard
 import id.web.quakealert.domain.ActiveAlertStore
+import id.web.quakealert.domain.AlertDedup
 import id.web.quakealert.domain.ClockSource
 import id.web.quakealert.service.QuakeAlertLifecycleCoordinator
 import kotlinx.coroutines.CoroutineScope
@@ -105,7 +106,7 @@ class QuakeNetwork private constructor(context: Context) {
             // Provider, not the monitor itself: this lazy runs before
             // [serverHealthMonitor] exists, and the reference is only dereferenced
             // when fetchSensors actually reports.
-            serverHealthMonitor = { serverHealthMonitor }
+            serverHealthMonitor = { serverHealthMonitor },
         )
     }
 
@@ -119,7 +120,7 @@ class QuakeNetwork private constructor(context: Context) {
             context = appContext,
             apiClient = apiClient,
             sessionStore = sessionStore,
-            settings = appSettings
+            settings = appSettings,
         )
     }
 
@@ -155,7 +156,7 @@ class QuakeNetwork private constructor(context: Context) {
             networkMonitor = networkMonitor,
             webSocketClient = webSocketClient,
             probe = HealthProbe(healthHttpClient),
-            scope = networkScope
+            scope = networkScope,
         )
     }
 
@@ -207,6 +208,8 @@ class QuakeNetwork private constructor(context: Context) {
      */
     val alertSiren: AlertSiren by lazy { AlertSiren(appContext) }
 
+    val alertVibrator: AlertVibrator by lazy { AlertVibrator(appContext) }
+
     private val activeWarningActivities = AtomicInteger(0)
 
     val isWarningActivityActive: Boolean get() = activeWarningActivities.get() > 0
@@ -229,7 +232,7 @@ class QuakeNetwork private constructor(context: Context) {
             apiClient = apiClient,
             settings = appSettings,
             json = json,
-            scope = networkScope
+            scope = networkScope,
         )
     }
 
@@ -238,7 +241,7 @@ class QuakeNetwork private constructor(context: Context) {
             client = webSocketHttpClient,
             json = json,
             authRepository = authRepository,
-            scope = networkScope
+            scope = networkScope,
         )
     }
 
@@ -247,18 +250,17 @@ class QuakeNetwork private constructor(context: Context) {
         private var instance: QuakeNetwork? = null
 
         /** Returns the process-wide instance, creating it on first use. */
-        fun from(context: Context): QuakeNetwork =
-            instance ?: synchronized(this) {
-                instance ?: QuakeNetwork(context).also { instance = it }
-            }
+        fun from(context: Context): QuakeNetwork = instance ?: synchronized(this) {
+            instance ?: QuakeNetwork(context).also { instance = it }
+        }
 
-    private const val CONNECT_TIMEOUT_S = 10L
-    private const val READ_TIMEOUT_S = 20L
-    private const val WRITE_TIMEOUT_S = 10L
-    private const val WS_PING_INTERVAL_S = 20L
+        private const val CONNECT_TIMEOUT_S = 10L
+        private const val READ_TIMEOUT_S = 20L
+        private const val WRITE_TIMEOUT_S = 10L
+        private const val WS_PING_INTERVAL_S = 20L
 
-    private const val HEALTH_CONNECT_TIMEOUT_S = 3L
-    private const val HEALTH_READ_TIMEOUT_S = 3L
-    private const val HEALTH_CALL_TIMEOUT_S = 5L
+        private const val HEALTH_CONNECT_TIMEOUT_S = 3L
+        private const val HEALTH_READ_TIMEOUT_S = 3L
+        private const val HEALTH_CALL_TIMEOUT_S = 5L
     }
 }

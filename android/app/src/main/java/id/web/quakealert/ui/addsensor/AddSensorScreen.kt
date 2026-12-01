@@ -126,7 +126,7 @@ fun AddSensorWizardDialog(
     onExitCancelled: () -> Unit,
     onRequestExit: () -> Unit,
     modifier: Modifier = Modifier,
-    lang: DisplayLanguage = DisplayLanguage.EN
+    lang: DisplayLanguage = DisplayLanguage.EN,
 ) {
     val busy = state.isBusy
     val strings = remember(lang) { addSensorStrings(lang) }
@@ -140,11 +140,11 @@ fun AddSensorWizardDialog(
         Dimens.WizardCardHeightFraction
 
     QuakeModalCard(
-        onDismissRequest = onRequestExit,
-        dismissOnBackPress = !busy,
+        onDismissRequest = { if (state.previousStep != null) onBack() else onRequestExit() },
+        dismissOnBackPress = !state.isSendingConfig,
         modifier = modifier
             .padding(horizontal = Dimens.ScreenHorizontalPadding)
-            .heightIn(max = maxCardHeight)
+            .heightIn(max = maxCardHeight),
     ) {
         QuakeModalHeader(title = strings.title, onDismiss = onRequestExit)
 
@@ -153,7 +153,7 @@ fun AddSensorWizardDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(bodyScroll),
-                horizontalAlignment = Alignment.CenterHorizontally
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 StepBadge(state.currentStep, strings)
 
@@ -164,7 +164,7 @@ fun AddSensorWizardDialog(
                         style = WizardHeadline,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = Dimens.WizardSectionGap)
+                            .padding(top = Dimens.WizardSectionGap),
                     )
                 }
 
@@ -178,14 +178,14 @@ fun AddSensorWizardDialog(
                         strings = strings,
                         onSyncLocationClick = onSyncLocationClick,
                         onMapPinMoved = onMapPinMoved,
-                        onLocationNameChanged = onLocationNameChanged
+                        onLocationNameChanged = onLocationNameChanged,
                     )
 
                     AddSensorWizardStep.CREDENTIALS -> CredentialsBody(
                         state = state,
                         strings = strings,
                         onSecretRevealed = onSecretRevealed,
-                        onCopySecret = onCopySecret
+                        onCopySecret = onCopySecret,
                     )
 
                     AddSensorWizardStep.WLAN -> WlanBody(
@@ -193,13 +193,13 @@ fun AddSensorWizardDialog(
                         strings = strings,
                         onRescanNetworks = onRescanNetworks,
                         onNetworkSelected = onNetworkSelected,
-                        onPasswordChanged = onPasswordChanged
+                        onPasswordChanged = onPasswordChanged,
                     )
 
                     AddSensorWizardStep.FINISHING -> FinishingBody(
                         state = state,
                         strings = strings,
-                        onCheckNow = onCheckNow
+                        onCheckNow = onCheckNow,
                     )
 
                     AddSensorWizardStep.RATE_LIMIT -> RateLimitBody(strings)
@@ -227,7 +227,7 @@ fun AddSensorWizardDialog(
             onCredentialsContinue = onCredentialsContinue,
             onWlanContinue = onWlanContinue,
             onDismiss = onDismiss,
-            onBack = onBack
+            onBack = onBack,
         )
     }
 
@@ -248,7 +248,7 @@ fun AddSensorWizardDialog(
             confirmLabel = strings.discard,
             dismissLabel = strings.keepGoing,
             onConfirm = onDismiss,
-            onDismiss = onExitCancelled
+            onDismiss = onExitCancelled,
         )
     }
 }
@@ -271,9 +271,9 @@ private fun StepBadge(step: AddSensorWizardStep, strings: AddSensorStrings, modi
             .border(Dimens.BorderMedium, WizardPanelStroke, shape)
             .padding(
                 horizontal = Dimens.WizardBadgePaddingHorizontal,
-                vertical = Dimens.WizardFieldPaddingVertical / 2
+                vertical = Dimens.WizardFieldPaddingVertical / 2,
             ),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.Center,
     ) {
         Text(text = label, style = WizardActionLabel)
     }
@@ -285,7 +285,7 @@ private fun PageIndicatorRow(step: AddSensorWizardStep) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = Dimens.WizardSectionGap),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.Center,
     ) {
         QuakePageIndicator(pageCount = 5, currentPage = step.indicatorIndex())
     }
@@ -301,7 +301,7 @@ private fun ActionRow(
     onCredentialsContinue: () -> Unit,
     onWlanContinue: () -> Unit,
     onDismiss: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
 ) {
     val busy = state.isBusy
     when (state.currentStep) {
@@ -311,22 +311,23 @@ private fun ActionRow(
                 filled = false,
                 onClick = onStartClicked,
                 enabled = !busy,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             )
 
         AddSensorWizardStep.LOCATION,
         AddSensorWizardStep.CREDENTIALS,
-        AddSensorWizardStep.WLAN ->
+        AddSensorWizardStep.WLAN,
+        ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Dimens.WizardActionGap)
+                horizontalArrangement = Arrangement.spacedBy(Dimens.WizardActionGap),
             ) {
                 QuakeModalActionButton(
                     label = strings.back,
                     filled = false,
                     onClick = onBack,
                     enabled = !busy,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 )
                 QuakeModalActionButton(
                     label = strings.next,
@@ -340,7 +341,7 @@ private fun ActionRow(
                         AddSensorWizardStep.CREDENTIALS -> onCredentialsContinue
                         else -> onWlanContinue
                     },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 )
             }
 
@@ -350,7 +351,7 @@ private fun ActionRow(
             QuakeModalActionButton(
                 label = strings.finish,
                 onClick = onDismiss,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             )
 
         AddSensorWizardStep.RATE_LIMIT ->
@@ -358,7 +359,7 @@ private fun ActionRow(
                 label = strings.exit,
                 onClick = onDismiss,
                 container = DestructiveActionFill,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             )
     }
 }
@@ -377,7 +378,7 @@ private fun ProcessingCover(strings: AddSensorStrings, modifier: Modifier = Modi
             .border(Dimens.BorderThin, ModalCardBorder, shape)
             .padding(Dimens.WizardEmphasisPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+        verticalArrangement = Arrangement.Center,
     ) {
         GlyphDisc(R.drawable.ic_loading_spinner)
         Spacer(Modifier.height(Dimens.WizardPanelGap))
@@ -394,13 +395,13 @@ private fun GlyphDisc(iconRes: Int, tint: Color = TextPrimary) {
             .size(Dimens.WizardGlyphDisc)
             .clip(shape)
             .background(Color.Black, shape),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.Center,
     ) {
         Icon(
             painter = painterResource(id = iconRes),
             contentDescription = null,
             tint = tint,
-            modifier = Modifier.size(Dimens.WizardGlyphIcon)
+            modifier = Modifier.size(Dimens.WizardGlyphIcon),
         )
     }
 }
@@ -427,14 +428,14 @@ private fun WelcomeBody(strings: AddSensorStrings) {
             style = WizardHeadline,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = Dimens.WizardSectionGap)
+                .padding(top = Dimens.WizardSectionGap),
         )
         Text(
             text = strings.welcomeBody,
             style = WizardBodyText,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = Dimens.WizardPanelGap)
+                .padding(top = Dimens.WizardPanelGap),
         )
     }
 }
@@ -452,11 +453,11 @@ private fun LocationBody(
     strings: AddSensorStrings,
     onSyncLocationClick: () -> Unit,
     onMapPinMoved: (Double, Double) -> Unit,
-    onLocationNameChanged: (String) -> Unit
+    onLocationNameChanged: (String) -> Unit,
 ) {
     Column(
         verticalArrangement = Arrangement.spacedBy(Dimens.WizardSectionGap),
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         val latitude = state.latitude
         val longitude = state.longitude
@@ -467,13 +468,13 @@ private fun LocationBody(
                 .fillMaxWidth()
                 .height(Dimens.WizardMapHeight)
                 .clip(shape)
-                .border(Dimens.BorderThin, ModalCardBorder, shape)
+                .border(Dimens.BorderThin, ModalCardBorder, shape),
         ) {
             if (latitude != null && longitude != null) {
                 LocationPickerMap(
                     focus = MapFocus(latitude = latitude, longitude = longitude, zoom = ZOOM_PICK),
                     onCenterSettled = onMapPinMoved,
-                    modifier = Modifier.matchParentSize()
+                    modifier = Modifier.matchParentSize(),
                 )
                 // The pin is the centre of the frame, not a marker on the map: what
                 // the user reads as "here" and what the camera reports can then
@@ -485,7 +486,7 @@ private fun LocationBody(
                     modifier = Modifier
                         .matchParentSize()
                         .background(WizardProcessingFill),
-                    contentAlignment = Alignment.Center
+                    contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = if (state.isSyncingLocation) {
@@ -494,7 +495,7 @@ private fun LocationBody(
                             strings.tapSyncHint
                         },
                         style = WizardBodyText.copy(color = TextSecondary),
-                        modifier = Modifier.padding(horizontal = Dimens.WizardEmphasisPadding)
+                        modifier = Modifier.padding(horizontal = Dimens.WizardEmphasisPadding),
                     )
                 }
             }
@@ -507,7 +508,7 @@ private fun LocationBody(
                 onClick = onSyncLocationClick,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(Dimens.WizardMapChipInset)
+                    .padding(Dimens.WizardMapChipInset),
             )
         }
 
@@ -517,7 +518,7 @@ private fun LocationBody(
             latitude = latitude,
             longitude = longitude,
             strings = strings,
-            onNameChanged = onLocationNameChanged
+            onNameChanged = onLocationNameChanged,
         )
     }
 }
@@ -532,13 +533,13 @@ private fun CentrePin(modifier: Modifier = Modifier) {
             .clip(shape)
             .background(AccentBlue.copy(alpha = 0.35f), shape)
             .border(Dimens.BorderMedium, TextPrimary, shape),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.Center,
     ) {
         Box(
             modifier = Modifier
                 .size(Dimens.WizardPinCoreSize)
                 .clip(shape)
-                .background(TextPrimary, shape)
+                .background(TextPrimary, shape),
         )
     }
 }
@@ -548,7 +549,7 @@ private fun SyncChip(
     isSyncing: Boolean,
     strings: AddSensorStrings,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(Dimens.SegmentPillRadius)
     Box(
@@ -558,7 +559,7 @@ private fun SyncChip(
             .clip(shape)
             .background(WizardSyncChipFill, shape)
             .border(Dimens.BorderMedium, WizardPanelStroke, shape),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.Center,
     ) {
         // The button owns the tap; the chip is only its container, so there is one
         // clickable here and not two competing for the same pixels.
@@ -566,7 +567,7 @@ private fun SyncChip(
             onClick = onClick,
             isSyncing = isSyncing,
             syncingLabel = strings.syncingLocation,
-            idleLabel = strings.syncLocationNow
+            idleLabel = strings.syncLocationNow,
         )
     }
 }
@@ -591,7 +592,7 @@ private fun PlaceAndCoordinatesPanel(
     latitude: Double?,
     longitude: Double?,
     strings: AddSensorStrings,
-    onNameChanged: (String) -> Unit
+    onNameChanged: (String) -> Unit,
 ) {
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -608,22 +609,22 @@ private fun PlaceAndCoordinatesPanel(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(Dimens.RadiusSmall))
-                .clickable(role = Role.Button, onClick = beginEditing)
+                .clickable(role = Role.Button, onClick = beginEditing),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = strings.detectedCity,
                     style = MetricLabel,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 )
                 Icon(
                     painter = painterResource(R.drawable.ic_edit),
                     contentDescription = null,
                     tint = TextSecondary,
-                    modifier = Modifier.size(Dimens.WizardEditGlyphSize)
+                    modifier = Modifier.size(Dimens.WizardEditGlyphSize),
                 )
             }
             BasicTextField(
@@ -643,11 +644,11 @@ private fun PlaceAndCoordinatesPanel(
                             text = detectedName ?: strings.tapToEnter,
                             style = MetricValue,
                             color = TextSecondary,
-                            maxLines = 1
+                            maxLines = 1,
                         )
                     }
                     field()
-                }
+                },
             )
         }
 
@@ -659,7 +660,7 @@ private fun PlaceAndCoordinatesPanel(
                 text = latitude?.let { lat ->
                     longitude?.let { lon -> "%.5f, %.5f".format(lat, lon) }
                 } ?: strings.notAvailable,
-                style = MetricValue.copy(fontWeight = FontWeight.Black)
+                style = MetricValue.copy(fontWeight = FontWeight.Black),
             )
         }
     }
@@ -677,7 +678,7 @@ private fun CredentialsBody(
     state: AddSensorState,
     strings: AddSensorStrings,
     onSecretRevealed: () -> Unit,
-    onCopySecret: () -> Boolean
+    onCopySecret: () -> Boolean,
 ) {
     val node = state.provisioned ?: return
     var copied by remember { mutableStateOf(false) }
@@ -698,7 +699,7 @@ private fun CredentialsBody(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(text = strings.secretsTitle, style = MetricLabel)
@@ -709,14 +710,14 @@ private fun CredentialsBody(
                     Text(
                         text = strings.showSecret,
                         style = MetricValue.copy(textDecoration = TextDecoration.Underline),
-                        modifier = Modifier.clickable(role = Role.Button, onClick = onSecretRevealed)
+                        modifier = Modifier.clickable(role = Role.Button, onClick = onSecretRevealed),
                     )
                 }
             }
             if (state.secretRevealed) {
                 ChipButton(
                     label = if (copied) strings.copied else strings.copy,
-                    onClick = { copied = onCopySecret() }
+                    onClick = { copied = onCopySecret() },
                 )
             }
         }
@@ -740,15 +741,15 @@ private fun ChipButton(label: String, onClick: () -> Unit, selected: Boolean = f
             .border(
                 Dimens.BorderMedium,
                 if (selected) SuccessGreen else WizardPanelStroke,
-                shape
+                shape,
             )
             .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
             style = MetricValue,
-            color = if (selected) TextPrimary else TextSecondary
+            color = if (selected) TextPrimary else TextSecondary,
         )
     }
 }
@@ -763,7 +764,7 @@ private fun WlanBody(
     strings: AddSensorStrings,
     onRescanNetworks: () -> Unit,
     onNetworkSelected: (String) -> Unit,
-    onPasswordChanged: (String) -> Unit
+    onPasswordChanged: (String) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Dimens.WizardSectionGap)) {
         QuakeModalPanel {
@@ -772,7 +773,7 @@ private fun WlanBody(
             if (state.scannedSsids.isEmpty()) {
                 Text(
                     text = strings.noneFound,
-                    style = WizardBodyText.copy(color = TextSecondary)
+                    style = WizardBodyText.copy(color = TextSecondary),
                 )
             } else {
                 state.scannedSsids.forEachIndexed { index, ssid ->
@@ -780,7 +781,7 @@ private fun WlanBody(
                         ssid = ssid,
                         strings = strings,
                         selected = ssid == state.selectedSsid,
-                        onSelected = { onNetworkSelected(ssid) }
+                        onSelected = { onNetworkSelected(ssid) },
                     )
                     if (index < state.scannedSsids.lastIndex) QuakeModalHairline()
                 }
@@ -791,7 +792,7 @@ private fun WlanBody(
                 container = WizardConfirmActionFill,
                 onClick = onRescanNetworks,
                 enabled = !state.isBusy,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             )
         }
 
@@ -812,13 +813,13 @@ private fun SsidRow(ssid: String, strings: AddSensorStrings, selected: Boolean, 
             // the label for what a tap will do.
             .clickable(role = Role.Button, onClick = onSelected),
         horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = ssid,
             style = MetricValue.copy(fontWeight = FontWeight.Black),
             maxLines = 1,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f),
         )
         ChipButton(label = if (selected) strings.chosen else strings.choose, onClick = onSelected, selected = selected)
     }
@@ -835,7 +836,7 @@ private fun PasswordField(password: String, strings: AddSensorStrings, onPasswor
         cursorBrush = SolidColor(TextPrimary),
         keyboardOptions = KeyboardOptions(
             keyboardType = KeyboardType.Password,
-            imeAction = ImeAction.Done
+            imeAction = ImeAction.Done,
         ),
         decorationBox = { inner ->
             Box(
@@ -846,19 +847,19 @@ private fun PasswordField(password: String, strings: AddSensorStrings, onPasswor
                     .border(Dimens.BorderMedium, WizardPanelStroke, shape)
                     .padding(
                         horizontal = Dimens.WizardFieldPaddingHorizontal,
-                        vertical = Dimens.WizardFieldPaddingVertical
-                    )
+                        vertical = Dimens.WizardFieldPaddingVertical,
+                    ),
             ) {
                 if (password.isEmpty()) {
                     Text(
                         text = strings.enterPassword,
-                        style = MetricValue.copy(color = TextSecondary)
+                        style = MetricValue.copy(color = TextSecondary),
                     )
                 }
                 inner()
             }
         },
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth(),
     )
 }
 
@@ -870,7 +871,7 @@ private fun PasswordField(password: String, strings: AddSensorStrings, onPasswor
 private fun FinishingBody(
     state: AddSensorState,
     strings: AddSensorStrings,
-    onCheckNow: () -> Unit
+    onCheckNow: () -> Unit,
 ) {
     val stationId = state.effectiveStationId ?: state.provisioned?.stationId ?: ""
     val shape = RoundedCornerShape(Dimens.RadiusCard)
@@ -884,12 +885,14 @@ private fun FinishingBody(
                 .border(Dimens.BorderThin, ModalCardBorder, shape)
                 .padding(Dimens.WizardEmphasisPadding),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(Dimens.WizardGlyphGap)
+            verticalArrangement = Arrangement.spacedBy(Dimens.WizardGlyphGap),
         ) {
             when (state.confirmState) {
                 ConfirmState.WAITING -> GlyphPair(R.drawable.ic_loading_spinner)
+
                 ConfirmState.PENDING,
-                ConfirmState.ONLINE ->
+                ConfirmState.ONLINE,
+                ->
                     GlyphPair(R.drawable.ic_check_circle, secondTint = SuccessGreen)
             }
             Text(
@@ -898,7 +901,7 @@ private fun FinishingBody(
                     ConfirmState.PENDING -> strings.configuredPending
                     ConfirmState.ONLINE -> strings.online
                 },
-                style = WizardStatusText
+                style = WizardStatusText,
             )
         }
 
@@ -912,7 +915,7 @@ private fun FinishingBody(
                 label = strings.checkNow,
                 container = WizardConfirmActionFill,
                 onClick = onCheckNow,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             )
         }
     }
@@ -933,12 +936,12 @@ private fun RateLimitBody(strings: AddSensorStrings) {
             .border(Dimens.BorderThin, ModalCardBorder, shape)
             .padding(Dimens.WizardEmphasisPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(Dimens.WizardGlyphGap)
+        verticalArrangement = Arrangement.spacedBy(Dimens.WizardGlyphGap),
     ) {
         GlyphPair(R.drawable.ic_alert_hexagon)
         Text(
             text = strings.rateLimitedBody,
-            style = WizardStatusText
+            style = WizardStatusText,
         )
     }
 }
@@ -956,7 +959,7 @@ private fun HelperText(text: String) {
         style = WizardBodyText.copy(color = TextSecondary),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = Dimens.WizardSectionGap)
+            .padding(top = Dimens.WizardSectionGap),
     )
 }
 
@@ -969,7 +972,7 @@ private fun InlineNote(message: String?) {
         style = WizardBodyText,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = Dimens.WizardPanelGap)
+            .padding(top = Dimens.WizardPanelGap),
     )
 }
 
@@ -990,9 +993,9 @@ private fun FailurePanel(copy: ErrorCopy) {
             .border(Dimens.BorderMedium, WizardPanelStroke, shape)
             .padding(
                 horizontal = Dimens.WizardPanelPaddingHorizontal,
-                vertical = Dimens.WizardPanelPaddingVertical
+                vertical = Dimens.WizardPanelPaddingVertical,
             ),
-        verticalArrangement = Arrangement.spacedBy(Dimens.WizardFieldPaddingVertical / 2)
+        verticalArrangement = Arrangement.spacedBy(Dimens.WizardFieldPaddingVertical / 2),
     ) {
         Text(text = copy.title, style = WizardActionLabel)
         Text(text = copy.message, style = WizardBodyText)
@@ -1026,7 +1029,7 @@ private fun AddSensorWizardWelcomePreview() {
             onCheckNow = {},
             onBack = {},
             onExitCancelled = {},
-            onRequestExit = {}
+            onRequestExit = {},
         )
     }
 }

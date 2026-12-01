@@ -8,10 +8,10 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
+import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
-import android.net.LinkProperties
 import android.os.Build
 import android.provider.Settings
 import android.util.Log
@@ -78,7 +78,7 @@ class NodeLink(context: Context) {
     suspend fun bindToNode(
         apSsid: String = NODE_AP_SSID,
         apPassphrase: String? = NODE_AP_PASSPHRASE,
-        openSettingsFallback: () -> Unit = ::openWifiSettings
+        openSettingsFallback: () -> Unit = ::openWifiSettings,
     ): Network? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             openSettingsFallback()
@@ -116,11 +116,12 @@ class NodeLink(context: Context) {
                     // is actually reachable through this network.
                     override fun onLinkPropertiesChanged(
                         network: Network,
-                        linkProperties: LinkProperties
+                        linkProperties: LinkProperties,
                     ) {
                         val hasV4 = linkProperties.getLinkAddresses().any { addr -> addr.address is java.net.Inet4Address }
                         Log.i(TAG, "link properties changed, ipv4=$hasV4")
                         if (hasV4 && continuation.isActive) {
+                            boundNetwork = network
                             continuation.resume(network)
                         }
                     }
@@ -147,8 +148,12 @@ class NodeLink(context: Context) {
             }
         }
 
-        boundNetwork = network
-        if (network == null) boundCallback = null else Log.i(TAG, "bound: $network")
+        if (network == null) {
+            releaseNode()
+        } else {
+            boundNetwork = network
+            Log.i(TAG, "bound: $network")
+        }
         return network
     }
 
@@ -170,7 +175,7 @@ class NodeLink(context: Context) {
     suspend fun scanNetworks(): Result<List<String>> = withContext(Dispatchers.IO) {
         runPortalCall {
             clientFor(boundNetwork).newCall(
-                Request.Builder().url("http://$NODE_ADDRESS/scan").build()
+                Request.Builder().url("http://$NODE_ADDRESS/scan").build(),
             ).execute().use { response ->
                 parseScanResponse(response.body?.string())
             }
@@ -196,17 +201,16 @@ class NodeLink(context: Context) {
         }
     }
 
-    private inline fun <T> runPortalCall(block: () -> T): Result<T> =
-        if (boundNetwork == null) {
-            Result.failure(IllegalStateException(NOT_LINKED_MESSAGE))
-        } else {
-            try {
-                Result.success(block())
-            } catch (throwable: Exception) {
-                Log.w(TAG, "portal call failed", throwable)
-                Result.failure(throwable)
-            }
+    private inline fun <T> runPortalCall(block: () -> T): Result<T> = if (boundNetwork == null) {
+        Result.failure(IllegalStateException(NOT_LINKED_MESSAGE))
+    } else {
+        try {
+            Result.success(block())
+        } catch (throwable: Exception) {
+            Log.w(TAG, "portal call failed", throwable)
+            Result.failure(throwable)
         }
+    }
 
     private fun clientFor(network: Network?): OkHttpClient {
         if (network == null) return baseClient
@@ -216,9 +220,8 @@ class NodeLink(context: Context) {
             .socketFactory(network.socketFactory)
             .dns(
                 object : okhttp3.Dns {
-                    override fun lookup(hostname: String): List<java.net.InetAddress> =
-                        network.getAllByName(hostname).toList()
-                }
+                    override fun lookup(hostname: String): List<java.net.InetAddress> = network.getAllByName(hostname).toList()
+                },
             )
             .build()
     }
@@ -244,6 +247,7 @@ class NodeLink(context: Context) {
         const val NODE_ADDRESS = "192.168.4.1"
 
         private const val PORTAL_CONNECT_TIMEOUT_S = 10L
+
         // Must exceed ESP32 WIFI_PROVISION_CONNECT_TIMEOUT_MS (15 s) so 400 wifi_connect_failed
         // arrives before OkHttp times out.
         private const val PORTAL_READ_TIMEOUT_S = 25L
@@ -265,8 +269,7 @@ class NodeLink(context: Context) {
 internal fun parseScanResponse(body: String?): List<String> {
     if (body.isNullOrBlank()) return emptyList()
     return try {
-        val parser = Json { ignoreUnknownKeys = true }
-        parser.decodeFromString<List<String>>(body)
+        nodePortalJson.decodeFromString<List<String>>(body)
     } catch (_: Exception) {
         emptyList()
     }

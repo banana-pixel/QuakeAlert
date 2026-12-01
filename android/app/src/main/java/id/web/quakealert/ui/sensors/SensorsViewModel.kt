@@ -44,9 +44,8 @@ import kotlinx.coroutines.launch
  * this is only where it meets the list.
  */
 private fun QuakeFilterState.narrow(
-    roll: List<SensorStationItem>
-): List<SensorStationItem> =
-    roll.filter { acceptsStation(it.status == SensorStatus.ONLINE) }
+    roll: List<SensorStationItem>,
+): List<SensorStationItem> = roll.filter { acceptsStation(it.status == SensorStatus.ONLINE) }
 
 /**
  * Hosts the [SensorsUiState] for the Sensors screen and exposes it as a
@@ -78,6 +77,7 @@ class SensorsViewModel(application: Application) : AndroidViewModel(application)
      * [id.web.quakealert.ui.common.MIN_REFRESH_VISIBLE_MS].
      */
     private var refreshShownAtMs: Long = 0L
+    private var lastSuccessfulLoadAtMs: Long = 0L
 
     /**
      * The roll exactly as `/sensors` returned it, before the station-status
@@ -92,13 +92,13 @@ class SensorsViewModel(application: Application) : AndroidViewModel(application)
 
     val uiState: StateFlow<SensorsUiState> = combine(
         repository.unitSystem,
-        _uiState
+        _uiState,
     ) { unit, state ->
         state.copy(unitSystem = unit)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = SensorsUiState(isLoading = true)
+        initialValue = SensorsUiState(isLoading = true),
     )
 
     init {
@@ -172,16 +172,26 @@ class SensorsViewModel(application: Application) : AndroidViewModel(application)
      *   instead of [SensorsUiState.isLoading], and keeps the current stations while
      *   the request runs.
      */
-    private fun load(isRefresh: Boolean = false) {
+    fun refreshIfStale() {
+        val state = _uiState.value
+        if (state.isLoading || state.isRefreshing) return
+        if (lastSuccessfulLoadAtMs <= 0L) return
+        if (SystemClock.elapsedRealtime() - lastSuccessfulLoadAtMs < 5 * 60 * 1_000L) return
+        load(isRefresh = true, silent = true)
+    }
+
+    private fun load(isRefresh: Boolean = false, silent: Boolean = false) {
         viewModelScope.launch {
-            _uiState.update {
-                it.copy(
-                    isLoading = !isRefresh,
-                    isRefreshing = isRefresh,
-                    isError = false,
-                    errorCopy = null,
-                    needsPosition = false
-                )
+            if (!silent) {
+                _uiState.update {
+                    it.copy(
+                        isLoading = !isRefresh,
+                        isRefreshing = isRefresh,
+                        isError = false,
+                        errorCopy = null,
+                        needsPosition = false,
+                    )
+                }
             }
             try {
                 val userLocation = apiClient.currentUserLocation()
@@ -195,7 +205,7 @@ class SensorsViewModel(application: Application) : AndroidViewModel(application)
                         it.copy(
                             needsPosition = true,
                             sensors = emptyList(),
-                            overview = it.overview.copy(sensorCount = 0)
+                            overview = it.overview.copy(sensorCount = 0),
                         )
                     }
                     return@launch
@@ -230,8 +240,8 @@ class SensorsViewModel(application: Application) : AndroidViewModel(application)
                             // unknown, so a transient null does not blank a basemap
                             // that was already centred correctly.
                             latitude = userLocation?.latitude ?: state.overview.latitude,
-                            longitude = userLocation?.longitude ?: state.overview.longitude
-                        )
+                            longitude = userLocation?.longitude ?: state.overview.longitude,
+                        ),
                     )
                 }
             } catch (cancellation: CancellationException) {
@@ -254,7 +264,7 @@ class SensorsViewModel(application: Application) : AndroidViewModel(application)
                             null
                         } else {
                             errorCopy(throwable, isNarrowed = narrowed, lang = displayLang.value)
-                        }
+                        },
                     )
                 }
             } finally {
@@ -271,6 +281,9 @@ class SensorsViewModel(application: Application) : AndroidViewModel(application)
                 if (_uiState.value.isRefreshing && isActive) {
                     delay(remainingRefreshHoldMs(SystemClock.elapsedRealtime() - refreshShownAtMs))
                 }
+                if (!_uiState.value.isError) {
+                    lastSuccessfulLoadAtMs = SystemClock.elapsedRealtime()
+                }
                 _uiState.update { it.copy(isLoading = false, isRefreshing = false) }
             }
         }
@@ -285,7 +298,6 @@ class SensorsViewModel(application: Application) : AndroidViewModel(application)
      * here as the same error state.
      */
 
-
     /**
      * The radius sent as `range_km`.
      *
@@ -296,8 +308,7 @@ class SensorsViewModel(application: Application) : AndroidViewModel(application)
      * is clamped, and the sheet says so rather than letting the tab quietly answer a
      * narrower question than the one on screen.
      */
-    private fun effectiveRangeKm(): Int =
-        _uiState.value.filter.sensorsRadiusKm ?: QuakeApiClient.MAX_SENSOR_RANGE_KM
+    private fun effectiveRangeKm(): Int = _uiState.value.filter.sensorsRadiusKm ?: QuakeApiClient.MAX_SENSOR_RANGE_KM
 
     /** Coverage circle radius as a fraction of the map card, matching Settings. */
     private fun geofenceFraction(rangeKm: Int): Float {
@@ -336,7 +347,7 @@ class SensorsViewModel(application: Application) : AndroidViewModel(application)
                 // Same reason as in [load]: a status filter that hides the selected
                 // station must not leave the map pointed at it.
                 selectedStationId = state.selectedStationId
-                    ?.takeIf { id -> narrowed.any { it.id == id } }
+                    ?.takeIf { id -> narrowed.any { it.id == id } },
             )
         }
         // Only the radius is answered by the server. A station-status change is a
@@ -364,7 +375,7 @@ class SensorsViewModel(application: Application) : AndroidViewModel(application)
                     !item.hasPosition -> null
                     state.selectedStationId == item.id -> null
                     else -> item.id
-                }
+                },
             )
         }
     }

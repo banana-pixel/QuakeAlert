@@ -163,7 +163,7 @@ class WarningViewModel(
 
     private val torch = TorchController(application)
 
-    private val vibrator = AlertVibrator(application)
+    private val vibrator: AlertVibrator get() = network.alertVibrator
 
     private val _uiState =
         MutableStateFlow<WarningUiState>(
@@ -1050,8 +1050,8 @@ class WarningViewModel(
     override fun onCleared() {
         if (!network.isWarningActivityActive) {
             siren.release()
+            vibrator.stop()
         }
-        vibrator.stop()
         torch.stop()
         super.onCleared()
     }

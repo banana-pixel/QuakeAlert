@@ -342,12 +342,27 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             val lang = _uiState.value.language.toDisplay()
             val message = network.apiClient.rerollPseudonym().fold(
-                onSuccess = { pseudonym -> "You are now $pseudonym" },
+                onSuccess = { pseudonym ->
+                    if (lang == DisplayLanguage.ID) {
+                        "Nama samaran Anda sekarang $pseudonym"
+                    } else {
+                        "You are now $pseudonym"
+                    }
+                },
                 onFailure = { error ->
                     if ((error as? ApiException)?.httpCode == HTTP_TOO_MANY_REQUESTS) {
-                        "You can change your pseudonym once a minute. Try again shortly."
+                        if (lang == DisplayLanguage.ID) {
+                            "Nama samaran hanya bisa diganti sekali per menit. Coba lagi sebentar lagi."
+                        } else {
+                            "You can change your pseudonym once a minute. Try again shortly."
+                        }
                     } else {
-                        failureMessage("Could not change your pseudonym", error, lang)
+                        val action = if (lang == DisplayLanguage.ID) {
+                            "Tidak bisa mengganti nama samaran"
+                        } else {
+                            "Could not change your pseudonym"
+                        }
+                        failureMessage(action, error, lang)
                     }
                 }
             )
@@ -385,10 +400,21 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 network.userLocationRepository.sync(force = true)
                 network.pushRegistrar.register()
             }.fold(
-                onSuccess = { "New anonymous profile created" },
+                onSuccess = {
+                    if (lang == DisplayLanguage.ID) {
+                        "Profil anonim baru berhasil dibuat"
+                    } else {
+                        "New anonymous profile created"
+                    }
+                },
                 onFailure = { error ->
                     Log.w(TAG, "profile reset failed", error)
-                    failureMessage("Could not create a new profile", error, lang)
+                    val action = if (lang == DisplayLanguage.ID) {
+                        "Tidak bisa membuat profil baru"
+                    } else {
+                        "Could not create a new profile"
+                    }
+                    failureMessage(action, error, lang)
                 }
             )
             _uiState.update { it.copy(isResetting = false, statusMessage = message) }

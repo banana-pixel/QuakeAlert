@@ -78,7 +78,7 @@ class AddSensorStateTest {
         val state = AddSensorState(
             locationName = "Bandung AAAAAAAA",
             latitude = -6.87,
-            longitude = 107.54
+            longitude = 107.54,
         ).advanceIfDetailsValid()
         assertEquals(DetailsError.NAME_NOT_PLACE_LIKE, state.detailsError)
         assertFalse(state.detailsValid)
@@ -113,15 +113,15 @@ class AddSensorStateTest {
     private fun provisionedState() = AddSensorState(
         locationName = "Cimahi",
         latitude = -6.87,
-        longitude = 107.54
+        longitude = 107.54,
     ).onProvisioned(
         id.web.quakealert.domain.ProvisionedNode(
             stationId = "NODE-163A149F",
             provisioningSecret = "sec_test",
             mqttBroker = "broker.quakealert.id",
             mqttPort = 8883,
-            mqttTls = true
-        )
+            mqttTls = true,
+        ),
     )
 
     @Test
@@ -165,12 +165,22 @@ class AddSensorStateTest {
     fun `only the location step can be stepped back out of`() {
         assertEquals(
             AddSensorWizardStep.WELCOME,
-            AddSensorState(currentStep = AddSensorWizardStep.LOCATION).previousStep
+            AddSensorState(currentStep = AddSensorWizardStep.LOCATION).previousStep,
         )
-        // Past LOCATION the identity exists on the server and cannot be un-minted,
-        // so there is nowhere safe to step back to; null asks for the exit question.
-        assertNull(AddSensorState(currentStep = AddSensorWizardStep.CREDENTIALS).previousStep)
-        assertNull(AddSensorState(currentStep = AddSensorWizardStep.WLAN).previousStep)
+        assertEquals(
+            AddSensorWizardStep.LOCATION,
+            AddSensorState(currentStep = AddSensorWizardStep.CREDENTIALS).previousStep,
+        )
+        assertNull(
+            AddSensorState(
+                currentStep = AddSensorWizardStep.CREDENTIALS,
+                effectiveStationId = "NODE-1234ABCD",
+            ).previousStep,
+        )
+        assertEquals(
+            AddSensorWizardStep.CREDENTIALS,
+            AddSensorState(currentStep = AddSensorWizardStep.WLAN).previousStep,
+        )
         assertNull(AddSensorState().previousStep)
     }
 
@@ -183,13 +193,13 @@ class AddSensorStateTest {
 
         // A finished flow is already saved; a still-waiting one is not.
         assertTrue(
-            AddSensorState(currentStep = AddSensorWizardStep.FINISHING).exitLosesProgress
+            AddSensorState(currentStep = AddSensorWizardStep.FINISHING).exitLosesProgress,
         )
         assertFalse(
             AddSensorState(
                 currentStep = AddSensorWizardStep.FINISHING,
-                confirmState = ConfirmState.ONLINE
-            ).exitLosesProgress
+                confirmState = ConfirmState.ONLINE,
+            ).exitLosesProgress,
         )
     }
 
@@ -199,7 +209,7 @@ class AddSensorStateTest {
     fun `no wizard copy leaks transport detail`() {
         val banned = listOf(
             "Exception", "IOException", "HTTP", "http", "socket", "Socket",
-            "SoftAP", "portal", "null", "MQTT", "/config", "/sensors", "429"
+            "SoftAP", "portal", "null", "MQTT", "/config", "/sensors", "429",
         )
         val sentences = WizardFailure.entries.flatMap { failure ->
             val copy = failureCopy(failure)
@@ -225,7 +235,7 @@ class AddSensorStateTest {
         provisioningSecret = "secret",
         mqttBroker = "b",
         mqttPort = 8883,
-        mqttTls = true
+        mqttTls = true,
     )
 
     @Test
@@ -241,7 +251,7 @@ class AddSensorStateTest {
     fun `cancel after provisioning but before configuration revokes`() {
         val credentials = AddSensorState(
             currentStep = AddSensorWizardStep.CREDENTIALS,
-            provisioned = provisionedNode()
+            provisioned = provisionedNode(),
         )
         assertTrue(credentials.shouldRevokeOnExit)
 
@@ -250,8 +260,8 @@ class AddSensorStateTest {
         assertTrue(
             AddSensorState(
                 currentStep = AddSensorWizardStep.WLAN,
-                provisioned = provisionedNode()
-            ).shouldRevokeOnExit
+                provisioned = provisionedNode(),
+            ).shouldRevokeOnExit,
         )
 
         // A portal rejection keeps the session on WLAN with no echo: still
@@ -260,8 +270,8 @@ class AddSensorStateTest {
             AddSensorState(
                 currentStep = AddSensorWizardStep.WLAN,
                 provisioned = provisionedNode(),
-                failure = WizardFailure.SETTINGS_NOT_ACCEPTED
-            ).shouldRevokeOnExit
+                failure = WizardFailure.SETTINGS_NOT_ACCEPTED,
+            ).shouldRevokeOnExit,
         )
     }
 
@@ -274,7 +284,7 @@ class AddSensorStateTest {
             currentStep = AddSensorWizardStep.FINISHING,
             provisioned = provisionedNode(),
             effectiveStationId = "NODE-163A149F",
-            confirmState = ConfirmState.ONLINE
+            confirmState = ConfirmState.ONLINE,
         )
         assertFalse(finishing.shouldRevokeOnExit)
 
@@ -282,7 +292,7 @@ class AddSensorStateTest {
         val justConfigured = AddSensorState(
             currentStep = AddSensorWizardStep.FINISHING,
             provisioned = provisionedNode(),
-            effectiveStationId = "NODE-163A149F"
+            effectiveStationId = "NODE-163A149F",
         )
         assertFalse(justConfigured.shouldRevokeOnExit)
     }
@@ -296,7 +306,7 @@ class AddSensorStateTest {
             provisioned = provisionedNode(),
             effectiveStationId = "NODE-163A149F",
             attemptsLeft = 0,
-            failure = WizardFailure.SENSOR_NEVER_CHECKED_IN
+            failure = WizardFailure.SENSOR_NEVER_CHECKED_IN,
         )
         assertFalse(timedOut.shouldRevokeOnExit)
     }

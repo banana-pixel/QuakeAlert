@@ -32,6 +32,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import id.web.quakealert.data.network.ServerHealth
@@ -91,6 +92,10 @@ fun HistoryRoute(
     val filter by filterViewModel.filter.collectAsStateWithLifecycle()
     val isSheetOpen by filterViewModel.isSheetOpen.collectAsStateWithLifecycle()
     LaunchedEffect(filter) { viewModel.applyFilter(filter) }
+    LifecycleResumeEffect(Unit) {
+        viewModel.refreshIfStale()
+        onPauseOrDispose { }
+    }
 
     val context = LocalContext.current
     val shareEvent: (QuakeHistoryItem) -> Unit = remember(context, lang) {
