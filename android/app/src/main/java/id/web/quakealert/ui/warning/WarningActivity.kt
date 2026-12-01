@@ -303,7 +303,6 @@ class WarningActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         val network = QuakeNetwork.from(applicationContext)
-        network.onWarningActivityCreated()
         val coordinator = network.lifecycleCoordinator
         val next = intent.toActiveAlert()
         val rev = intent.getIntExtra(EXTRA_EVENT_REVISION, 0)
@@ -371,6 +370,9 @@ class WarningActivity : ComponentActivity() {
                 return@launch
             }
             if (!state.isMuted) {
+                if (!sameEvent) {
+                    siren.release()
+                }
                 siren.start()
                 vibrator.start()
             }

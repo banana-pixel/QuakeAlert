@@ -29,7 +29,7 @@
 
 // Increased from 8192 to 12288 to handle 2KB JSON allocations inside MQTT network code
 #define NETWORK_MAINTENANCE_TASK_STACK_SIZE 12288
-#define NETWORK_MAINTENANCE_TASK_PRIORITY 0
+#define NETWORK_MAINTENANCE_TASK_PRIORITY 1
 #define NETWORK_MAINTENANCE_TASK_CORE 1
 
 #define NETWORK_MAINTENANCE_INTERVAL_MS 250
@@ -111,7 +111,11 @@
 #define MAX_EVENT_DURATION_MS    60000             // Maximum event duration cap (ms)
 #define EVENT_COOLDOWN_PERIOD_MS 60000             // Minimum gap between reported events (ms)
 #define LTA_WARMUP_TIME_MS       45000             // Boot time before detection activates (ms)
-#define DATA_RATIO               (980.665f / 8192.0f) // 1g = 980.665 gal; ±4g -> 8192 LSB/g
+// C-3 note: ElectronicCats MPU6050::dmpGetLinearAccel() subtracts gravity*8192
+// assuming ±2g DMP FIFO scaling, while initMPU() sets FS_4 (±4g). Verify actual
+// DMP FIFO 1g rest magnitude in serial boot logs and adjust if needed.
+#define DMP_FIFO_LSB_PER_G       8192.0f
+#define DATA_RATIO               (980.665f / DMP_FIFO_LSB_PER_G) // 1g = 980.665 gal
 
 // ========================================
 // 5. TIMING & STABILITY
@@ -119,6 +123,7 @@
 #define HTTP_TIMEOUT_MS 3000
 #define WIFI_PROVISION_CONNECT_TIMEOUT_MS 15000  // /config: batas uji kredensial sebelum ditolak
 #define MPU_ERROR_THRESHOLD_NOTIF 25
+#define MPU_INT_SILENCE_TIMEOUT_COUNT 5          // 5 x 1s semaphore timeouts -> mark DMPReady=false & reinit
 #define MPU_REINIT_INTERVAL_MS 30000             // FW-001: jeda retry initMPU saat sensor gagal
 #define WIFI_RECONNECT_INTERVAL_MS 30000
 #define MQTT_RECONNECT_INTERVAL_MS 5000

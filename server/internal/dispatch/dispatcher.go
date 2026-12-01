@@ -520,12 +520,18 @@ func (d *Dispatcher) nearbyTokens(ctx context.Context, msg *AlertMessage) []stri
 // emisi lokal 20 km tidak pernah tercatat seolah beradius normal.
 func (d *Dispatcher) sendToTokens(ctx context.Context, tokens []string, data map[string]string, msg *AlertMessage, radiusKm int) (attempted, succeeded int) {
 	sem := make(chan struct{}, maxFCMConcurrency)
+	cleanupSem := make(chan struct{}, 4)
 	var wg sync.WaitGroup
+	var attemptedCount atomic.Int64
 	var failed atomic.Int64
 
 	for _, token := range tokens {
+		if ctx.Err() != nil {
+			break
+		}
 		wg.Add(1)
 		sem <- struct{}{}
+		attemptedCount.Add(1)
 		go func(token string) {
 			defer wg.Done()
 			defer func() { <-sem }()
@@ -542,15 +548,20 @@ func (d *Dispatcher) sendToTokens(ctx context.Context, tokens []string, data map
 				d.log.Warn("gagal kirim FCM ke token", "err", err, "event_id", msg.EventID)
 				if IsFCMTokenUnregistered(err) {
 					if cleaner, ok := d.saver.(tokenCleaner); ok {
-						go func(tok string) {
-							cctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-							defer cancel()
-							if cerr := cleaner.ClearFCMToken(cctx, tok); cerr != nil {
-								d.log.Warn("gagal hapus token FCM unregistered", "err", cerr)
-							} else {
-								d.log.Info("token FCM unregistered dibersihkan", "event_id", msg.EventID)
-							}
-						}(token)
+						select {
+						case cleanupSem <- struct{}{}:
+							go func(tok string) {
+								defer func() { <-cleanupSem }()
+								cctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+								defer cancel()
+								if cerr := cleaner.ClearFCMToken(cctx, tok); cerr != nil {
+									d.log.Warn("gagal hapus token FCM unregistered", "err", cerr)
+								} else {
+									d.log.Info("token FCM unregistered dibersihkan", "event_id", msg.EventID)
+								}
+							}(token)
+						default:
+						}
 					}
 				}
 			}
@@ -558,11 +569,12 @@ func (d *Dispatcher) sendToTokens(ctx context.Context, tokens []string, data map
 	}
 	wg.Wait()
 
+	att := int(attemptedCount.Load())
 	d.log.Info("FCM bertarget terkirim",
 		"event_id", msg.EventID, "type", msg.Type,
-		"tokens", len(tokens), "gagal", failed.Load(), "radius_km", radiusKm)
+		"tokens", len(tokens), "attempted", att, "gagal", failed.Load(), "radius_km", radiusKm)
 
-	return len(tokens), len(tokens) - int(failed.Load())
+	return att, att - int(failed.Load())
 }
 
 // trackResolution memulai state machine resolusi untuk event CONFIRMED yang baru

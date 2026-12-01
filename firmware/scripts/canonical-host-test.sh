@@ -52,3 +52,9 @@ g++ -std=c++17 -Wall -Wextra -Werror -O1 \
     test/portal_validation_host_test.cpp src/portal_validation.cpp
 
 "$out/portal_validation_host_test"
+
+g++ -std=c++17 -Wall -Wextra -Werror -O1 \
+    -o "$out/detector_host_test" \
+    test/detector_host_test.cpp src/detector.cpp
+
+"$out/detector_host_test"

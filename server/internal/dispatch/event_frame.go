@@ -28,6 +28,9 @@ func (d *Dispatcher) DispatchEventFrame(ctx context.Context, msg *AlertMessage, 
 	if msg == nil {
 		return
 	}
+	if msg.Type == TypeAdvisory {
+		push = false
+	}
 
 	// Masa berlaku yang dinyatakan pengirim (D-018): frame Fase 3 dibangun
 	// Tracker tanpa mengetahui resolve-after dispatcher, jadi transport

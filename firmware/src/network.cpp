@@ -299,6 +299,7 @@ void initWifi() {
                 wl_status_t status = WiFi.status();
                 while ((status = WiFi.status()) != WL_CONNECTED &&
                        millis() - startMs < WIFI_PROVISION_CONNECT_TIMEOUT_MS) {
+                    esp_task_wdt_reset();
                     delay(250);
                 }
                 if (status != WL_CONNECTED) {
@@ -488,25 +489,18 @@ bool maintainWifiConnection() {
 // ============================================================
 void checkNtpSync() {
     if (WiFi.status() != WL_CONNECTED) {
-        setNtpSyncStatus(false);
+        if (getEpochMillis() <= 0) {
+            setNtpSyncStatus(false);
+        }
         return;
     }
 
     const unsigned long now = millis();
-
-    // Epoch menurut jam LAMA, dibaca sebelum status sinkron dilepas: inilah satu-
-    // satunya pembanding yang membuat clock_offset_ms dapat diukur. 0 berarti node
-    // belum pernah sinkron, dan sinkronisasi pertama memang tidak punya koreksi
-    // untuk dilaporkan — heartbeat menghilangkan field-nya, bukan mengirim 0.
     const int64_t beforeEpoch = getEpochMillis();
     const unsigned long beforeMillis = millis();
 
-    if (isNtpSynced) {
-        if (now - lastNtpSync > NTP_SYNC_INTERVAL_MS) {
-            setNtpSyncStatus(false);
-        } else {
-            return;
-        }
+    if (isNtpSynced && (now - lastNtpSync <= NTP_SYNC_INTERVAL_MS)) {
+        return;
     }
 
     if (lastNtpAttempt != 0 && (now - lastNtpAttempt < NTP_RETRY_INTERVAL_MS)) {
@@ -516,7 +510,7 @@ void checkNtpSync() {
     lastNtpAttempt = now;
     Serial.println("Performing NTP Sync...");
 
-    configTime(gmtOffset_sec, daylightOffset_sec, ntpServer);
+    configTime(gmtOffset_sec, daylightOffset_sec, ntpServer, "pool.ntp.org", "time.google.com");
 
     struct tm timeinfo;
     if (getLocalTime(&timeinfo, 2000)) {
@@ -524,16 +518,14 @@ void checkNtpSync() {
         lastNtpSync = now;
         if (beforeEpoch > 0) {
             const int64_t afterEpoch = getEpochMillis();
-            // Yang diukur adalah selisih terhadap ke mana jam LAMA akan menunjuk
-            // sekarang, bukan terhadap nilainya saat dibaca — waktu berjalan selama
-            // konfigurasi NTP, dan mengabaikannya akan melaporkan durasi sinkronisasi
-            // sebagai drift jam.
             const int64_t expected = beforeEpoch + static_cast<int64_t>(millis() - beforeMillis);
             setClockOffsetMs(afterEpoch - expected);
         }
         Serial.println("NTP Synced Successfully");
     } else {
-        setNtpSyncStatus(false);
+        if (getEpochMillis() <= 0) {
+            setNtpSyncStatus(false);
+        }
         Serial.println("NTP Sync Failed - Retrying later");
     }
 }
@@ -606,7 +598,7 @@ bool refreshLocation() {
     float lon = prefs.getFloat("lon", 0.0f);
 
     // Use cached NVS coordinates to avoid spamming remote APIs
-    if (lat != 0.0f && lon != 0.0f) {
+    if (!(lat == 0.0f && lon == 0.0f)) {
         setLocationTextAndCoordinates("Community Node", lat, lon);
         Serial.printf("Location loaded from NVS cache: %.6f, %.6f\n", lat, lon);
         prefs.end();
@@ -667,7 +659,7 @@ bool refreshLocation() {
                 lat = resp["location"]["lat"];
                 lon = resp["location"]["lng"];
 
-                if (lat != 0.0f && lon != 0.0f) {
+                if (!(lat == 0.0f && lon == 0.0f)) {
                     prefs.putFloat("lat", lat);
                     prefs.putFloat("lon", lon);
                     setLocationTextAndCoordinates("Community Node", lat, lon);

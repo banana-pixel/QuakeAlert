@@ -66,6 +66,7 @@ struct EventReport {
     bool ready;
     float maxPga;
     float duration;
+    uint32_t durationMs;
     unsigned long timestamp;
     bool processed;
     uint8_t publishAttempts;   // jumlah percobaan publish trigger yang sudah dilakukan
@@ -93,7 +94,7 @@ extern volatile bool rebootRequestReceived;
 // ========================================
 // SENSOR STATE
 // ========================================
-extern bool DMPReady;
+extern volatile bool DMPReady;
 extern uint8_t devStatus;
 extern uint16_t packetSize;
 extern uint8_t FIFOBuffer[64];

@@ -92,6 +92,15 @@ func independentCount(pts []geoPoint, minSepKm float64) int {
 			reps = append(reps, p)
 		}
 	}
+	if len(reps) == 1 && len(ordered) >= 2 {
+		for i := 0; i < len(ordered); i++ {
+			for j := i + 1; j < len(ordered); j++ {
+				if consensus.HaversineKm(ordered[i].lat, ordered[i].lon, ordered[j].lat, ordered[j].lon) >= minSepKm {
+					return 2
+				}
+			}
+		}
+	}
 	return len(reps)
 }
 

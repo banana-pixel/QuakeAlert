@@ -238,7 +238,9 @@ func run(log *slog.Logger) error {
 			// kembali sebagai masih hidup.
 			resolveStaleEventsAtStartup(st, cfg, log)
 		}
-		tracker.CheckFleetIndependence(recCtx) // §7.3 pemeriksaan-diri saat boot
+		fleetCtx, fleetCancel := context.WithTimeout(context.Background(), cfg.IOTimeout*3)
+		tracker.CheckFleetIndependence(fleetCtx) // §7.3 pemeriksaan-diri saat boot
+		fleetCancel()
 		recCancel()
 
 		// Handler trigger yang lolos verifikasi -> masukkan ke tracker event.
@@ -306,7 +308,10 @@ func run(log *slog.Logger) error {
 		if rerr != nil {
 			return rerr
 		}
-		if perr := rl.Ping(bootCtx); perr != nil {
+		pingCtx, pingCancel := context.WithTimeout(context.Background(), cfg.IOTimeout*3)
+		perr := rl.Ping(pingCtx)
+		pingCancel()
+		if perr != nil {
 			log.Warn("Redis tidak tersedia — fallback rate limiter in-memory", "err", perr)
 			_ = rl.Close()
 			limiter = api.NewMemoryRateLimiter()

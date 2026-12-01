@@ -558,23 +558,40 @@ func (t *Tracker) selectTargetLocked(in Input) (target *Event, split bool) {
 	// dari event yang justru masih dapat mengambil keputusan. §4.3 menyebut
 	// "beberapa event TERBUKA" dan urutan ini yang membuatnya benar.
 	for _, cand := range [][]*Event{open, tombstones} {
-		e := bestMatch(cand, in.OnsetTS)
-		if e == nil {
+		if len(cand) == 0 {
 			continue
 		}
-		if e.isTerminal() {
+		ordered := make([]*Event, len(cand))
+		copy(ordered, cand)
+		sort.Slice(ordered, func(i, j int) bool {
+			di := in.OnsetTS - ordered[i].OriginTS
+			if di < 0 {
+				di = -di
+			}
+			dj := in.OnsetTS - ordered[j].OriginTS
+			if dj < 0 {
+				dj = -dj
+			}
+			if di != dj {
+				return di < dj
+			}
+			return ordered[i].ID < ordered[j].ID
+		})
+		for _, e := range ordered {
+			if e.isTerminal() {
+				return e, false
+			}
+			if t.isSecondEpisodeLocked(e, in) {
+				// Episode kedua di node yang sudah menyumbang: diskriminator terkuat
+				// yang dapat dihasilkan fleet ini (§6.6). Jangan menempel.
+				return nil, true
+			}
+			if t.wouldExceedDiameterLocked(e, in) {
+				t.counters.diameterRejections++
+				continue
+			}
 			return e, false
 		}
-		if t.isSecondEpisodeLocked(e, in) {
-			// Episode kedua di node yang sudah menyumbang: diskriminator terkuat
-			// yang dapat dihasilkan fleet ini (§6.6). Jangan menempel.
-			return nil, true
-		}
-		if t.wouldExceedDiameterLocked(e, in) {
-			t.counters.diameterRejections++
-			return nil, false
-		}
-		return e, false
 	}
 	return nil, false
 }
@@ -704,6 +721,10 @@ func (t *Tracker) isSecondEpisodeLocked(e *Event, in Input) bool {
 // menarik batas efektif bersamanya, jadi radius menempel saja tidak cukup.
 func (t *Tracker) wouldExceedDiameterLocked(e *Event, in Input) bool {
 	if t.opt.MaxEventDiameterKm <= 0 {
+		return false
+	}
+	// An existing contributor's escalating FINAL phase must never split its own episode.
+	if _, exists := e.Contributors[in.NodeID]; exists {
 		return false
 	}
 	limit := t.opt.MaxEventDiameterKm / 2

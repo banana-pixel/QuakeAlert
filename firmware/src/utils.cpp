@@ -311,24 +311,13 @@ bool getUptimeString(char* destination, size_t destinationSize) {
 }
 
 int64_t getEpochMillis() {
-    bool ntpReady = isNtpSynced;
-    if (stateMutex != nullptr) {
-        xSemaphoreTake(stateMutex, portMAX_DELAY);
-        ntpReady = isNtpSynced;
-        xSemaphoreGive(stateMutex);
-    }
-
-    if (!ntpReady) {
-        return 0;
-    }
-
     struct timeval tv;
     if (gettimeofday(&tv, nullptr) != 0) {
         return 0;
     }
 
-    // Guard terhadap clock yang belum benar-benar disetel (masih ~1970).
-    if (tv.tv_sec < 1000000000L) {  // sebelum 2001-09-09
+    // Guard terhadap clock yang belum benar-benar disetel (masih ~1970 / pre-2023).
+    if (tv.tv_sec < 1700000000LL) {
         return 0;
     }
 

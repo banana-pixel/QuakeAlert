@@ -110,9 +110,10 @@ func (t *Tracker) InvalidateContributor(ctx context.Context, nodeID, reason stri
 			continue
 		}
 		delete(e.Contributors, nodeID)
-
-		// Tanpa satu pun kontributor tersisa, seluruh bukti event ini telah ditarik.
-		if len(e.Contributors) == 0 {
+		if len(e.Contributors) > 0 {
+			t.reindexLocked(e)
+		} else {
+			// Tanpa satu pun kontributor tersisa, seluruh bukti event ini telah ditarik.
 			e.Invalidated = true
 		}
 

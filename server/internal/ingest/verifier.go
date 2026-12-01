@@ -245,6 +245,9 @@ func (v *Verifier) verify(ctx context.Context, t *Trigger, nowMs int64) error {
 	// 7. Penegakan anti-replay final & atomik di DB (menang atas race antar-goroutine).
 	ok, err := v.store.UpdateLastSeen(ctx, t.NodeID, t.TS)
 	if err != nil {
+		if t.IsV2() {
+			v.seq.forget(seqKey{nodeID: t.NodeID, obsSeq: *t.ObsSeq, phase: t.Phase})
+		}
 		return err
 	}
 	if !ok {

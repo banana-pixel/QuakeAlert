@@ -40,7 +40,7 @@ trap 'rm -rf "$STAGE"' EXIT
 
 # Path penyimpanan Caddy. Direktori acme-* diglob karena namanya memuat
 # direktori ACME yang dipakai (produksi vs staging Let's Encrypt).
-REMOTE="/data/caddy/certificates/acme-*/${MQTT_DOMAIN}"
+REMOTE="/data/caddy/certificates/acme-v02.api.letsencrypt.org-directory/${MQTT_DOMAIN}"
 
 echo "[certsync] menarik sertifikat untuk ${MQTT_DOMAIN} dari volume caddy"
 # `cat` di dalam container Caddy: file-nya milik root di sana, dan container ini

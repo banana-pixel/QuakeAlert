@@ -20,6 +20,7 @@
 #include "config.h"
 #include "state.h"
 #include "utils.h"
+#include "onset.h"
 #include "network.h"
 #include "sensor.h"
 #include "mqtt.h"
@@ -71,7 +72,7 @@ volatile EventReport pendingReport = {false, 0.0f, 0.0f, 0UL, false, 0, 0UL, 0, 
 volatile bool eventTriggered = false;
 volatile bool rebootRequestReceived = false;
 
-bool DMPReady = false;
+volatile bool DMPReady = false;
 uint8_t devStatus = 0;
 uint16_t packetSize = 0;
 uint8_t FIFOBuffer[64] = {0};
@@ -264,6 +265,7 @@ void servePendingSlot(volatile EventReport& slot, bool isFinal) {
     bool shouldSend = false;
     float reportPga = 0.0f;
     float reportDuration = 0.0f;
+    uint32_t reportDurationMs = 0;
     int64_t obsSeq = 0;
     unsigned long onsetMillis = 0UL;
     unsigned long detriggerMillis = 0UL;
@@ -273,7 +275,8 @@ void servePendingSlot(volatile EventReport& slot, bool isFinal) {
     if (slot.ready && !slot.processed) {
         shouldSend = true;
         reportPga = slot.maxPga;
-        reportDuration = slot.duration;
+        reportDurationMs = slot.durationMs;
+        reportDuration = (reportDurationMs > 0) ? (reportDurationMs / 1000.0f) : slot.duration;
         obsSeq = slot.obsSeq;
         onsetMillis = slot.onsetMillis;
         detriggerMillis = slot.detriggerMillis;
@@ -306,19 +309,28 @@ void servePendingSlot(volatile EventReport& slot, bool isFinal) {
         // server memberlakukan batas ATAS koherensi onset (§14.4).
         obs.attemptNo = (attemptsSoFar < 255) ? static_cast<uint8_t>(attemptsSoFar + 1) : 255;
         obs.pgaGal = reportPga;
-        obs.durMs = static_cast<uint32_t>(reportDuration * 1000.0f);
-        obs.onsetTsMs = epochAtMillis(onsetMillis);
-        obs.detriggerTsMs = isFinal ? epochAtMillis(detriggerMillis) : 0;
+        obs.durMs = (reportDurationMs > 0) ? reportDurationMs : static_cast<uint32_t>(reportDuration * 1000.0f);
+        // Snapshot wall clock and monotonic clock together inside publishTrigger,
+        // or derive both from a single snapshot here.
+        int64_t snapEpoch = 0;
+        uint32_t snapMono = 0;
+        const int64_t nowEpoch = getEpochMillis();
+        snapEpoch = nowEpoch;
+        snapMono = static_cast<uint32_t>(millis());
+        obs.onsetTsMs = epochFromMonotonic(snapEpoch, snapMono, static_cast<uint32_t>(onsetMillis));
+        obs.detriggerTsMs = isFinal ? epochFromMonotonic(snapEpoch, snapMono, static_cast<uint32_t>(detriggerMillis)) : 0;
 
         if (publishTrigger(obs)) {
             if (isFinal) {
                 totalEventsDetected++;
             }
             portENTER_CRITICAL(&reportMux);
-            slot.ready = false;
-            slot.processed = false;
-            slot.publishAttempts = 0;
-            slot.lastAttemptMs = 0;
+            if (slot.obsSeq == obsSeq) {
+                slot.ready = false;
+                slot.processed = false;
+                slot.publishAttempts = 0;
+                slot.lastAttemptMs = 0;
+            }
             portEXIT_CRITICAL(&reportMux);
         } else {
             // Publish gagal (MQTT putus / NTP belum sinkron). JANGAN buang
@@ -326,8 +338,10 @@ void servePendingSlot(volatile EventReport& slot, bool isFinal) {
             // dengan backoff. Laporan dinyatakan hilang hanya jika batas
             // percobaan ATAU batas usia terlampaui — dan selalu dengan log.
             portENTER_CRITICAL(&reportMux);
-            slot.publishAttempts++;
-            slot.lastAttemptMs = millis();
+            if (slot.obsSeq == obsSeq) {
+                slot.publishAttempts++;
+                slot.lastAttemptMs = millis();
+            }
             const uint8_t attempts = slot.publishAttempts;
             portEXIT_CRITICAL(&reportMux);
 
@@ -337,9 +351,11 @@ void servePendingSlot(volatile EventReport& slot, bool isFinal) {
                 Serial.printf("ERROR: %s publish gave up after max attempts — OBSERVATION LOST\n",
                               obs.phase);
                 portENTER_CRITICAL(&reportMux);
-                slot.ready = false;
-                slot.processed = false;
-                slot.publishAttempts = 0;
+                if (slot.obsSeq == obsSeq) {
+                    slot.ready = false;
+                    slot.processed = false;
+                    slot.publishAttempts = 0;
+                }
                 portEXIT_CRITICAL(&reportMux);
             }
         }

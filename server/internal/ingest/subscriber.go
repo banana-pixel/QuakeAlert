@@ -76,8 +76,15 @@ func (s *Subscriber) subscribe(topic string, cb MessageHandler) error {
 	return s.client.Subscribe(topic, 1, cb)
 }
 
+const maxMQTTPayloadBytes = 16 * 1024
+
 // onMessage adalah callback hot-path. Minimalkan alokasi; verifikasi lalu delegasikan.
 func (s *Subscriber) onMessage(_ Client, msg Message) {
+	if len(msg.Payload()) > maxMQTTPayloadBytes {
+		s.log.Warn("trigger ditolak: payload terlalu besar", "topic", msg.Topic(), "bytes", len(msg.Payload()))
+		return
+	}
+
 	// Context per-pesan dengan timeout IO (Aturan Server #3: <= 2s).
 	ctx, cancel := context.WithTimeout(context.Background(), s.ioTimeout)
 	defer cancel()
@@ -109,7 +116,9 @@ func (s *Subscriber) onMessage(_ Client, msg Message) {
 	}
 
 	s.log.Info("trigger diterima", "node_id", t.NodeID, "pga", t.PGA, "ts", t.TS)
-	s.handler(ctx, t)
+	hctx, hcancel := context.WithTimeout(context.Background(), s.ioTimeout)
+	defer hcancel()
+	s.handler(hctx, t)
 }
 
 // onHeartbeat memvalidasi heartbeat lalu mendelegasikan pemutakhiran status.
@@ -117,6 +126,10 @@ func (s *Subscriber) onMessage(_ Client, msg Message) {
 // wajib cocok dengan segmen topik agar satu node tidak bisa memutakhirkan
 // baris node lain.
 func (s *Subscriber) onHeartbeat(_ Client, msg Message) {
+	if len(msg.Payload()) > maxMQTTPayloadBytes {
+		s.log.Warn("heartbeat ditolak: payload terlalu besar", "topic", msg.Topic(), "bytes", len(msg.Payload()))
+		return
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), s.ioTimeout)
 	defer cancel()
 

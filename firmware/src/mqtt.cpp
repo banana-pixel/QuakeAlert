@@ -147,8 +147,10 @@ bool publishTrigger(const TriggerPublish& obs) {
     }
 
     char signature[HMAC_HEX_LENGTH + 1];
-    if (!computeHmacHex(reinterpret_cast<const uint8_t*>(hmacKey), keyLen,
-                        canonical, canonLen, signature, sizeof(signature))) {
+    const bool hmacOk = computeHmacHex(reinterpret_cast<const uint8_t*>(hmacKey), keyLen,
+                                       canonical, canonLen, signature, sizeof(signature));
+    memset(hmacKey, 0, sizeof(hmacKey));
+    if (!hmacOk) {
         Serial.println("publishTrigger aborted: HMAC computation failed");
         return false;
     }
@@ -422,15 +424,13 @@ void checkMqttConnection() {
         return;
     }
 
-    char clientId[40];
-    snprintf(clientId, sizeof(clientId), "%s%04X", MQTT_CLIENT_ID_PREFIX,
-             static_cast<unsigned int>(random(0x10000)));
-
-    // --- Last Will & Testament (sensor/<id>/status, QoS 1) ---
-    // Broker mempublikasikan LWT bila sensor putus tak terduga sehingga server
-    // menandai node offline.
     char nodeId[STATION_ID_BUFFER_SIZE];
     getStationIdCopy(nodeId, sizeof(nodeId));
+
+    char clientId[40];
+    snprintf(clientId, sizeof(clientId), "%s%s", MQTT_CLIENT_ID_PREFIX, nodeId);
+
+    // --- Last Will & Testament (sensor/<id>/status, QoS 1) ---
 
     char statusTopic[MQTT_TOPIC_BUFFER_SIZE];
     buildTopic(statusTopic, sizeof(statusTopic), MQTT_TOPIC_SUFFIX_STATUS);
@@ -449,6 +449,10 @@ void checkMqttConnection() {
     // langsung sebagai parameter connect():
     // connect(id, user, pass, willTopic, willQos, willRetain, willMessage).
     // willMessage harus null-terminated (serializeJson ke char* sudah menjamin).
+    if (mqtt_use_tls) {
+        espClient.setTimeout(5);
+        espClient.setHandshakeTimeout(5);
+    }
     if (mqttClient.connect(clientId, mqtt_user, mqtt_password,
                            statusTopic, /*willQos=*/1, /*willRetain=*/false,
                            lwtBuffer)) {

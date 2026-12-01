@@ -7,10 +7,12 @@ package config
 
 import (
 	"fmt"
+	"math"
 	"net/url"
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -299,9 +301,10 @@ func Load() (*Config, error) {
 	// saling-mengecualikan agar satu episode tidak pernah punya dua audiens.
 	cfg.PrelimEarlyWarningBroadcast = strings.TrimSpace(os.Getenv("PRELIM_EARLY_WARNING_BROADCAST")) == "enabled"
 	if raw := strings.TrimSpace(os.Getenv("PRELIM_EARLY_WARNING_VALIDITY_MS")); raw != "" {
-		validity, perr := time.ParseDuration(raw + "ms")
+		ms, perr := strconv.ParseInt(raw, 10, 64)
+		validity := time.Duration(ms) * time.Millisecond
 		switch {
-		case perr != nil || validity <= 0:
+		case perr != nil || ms <= 0 || ms > 300_000:
 			cfg.Warnings = append(cfg.Warnings,
 				"PRELIM_EARLY_WARNING_VALIDITY_MS tidak sah: jalur produksi pra-wujud MATI (fail-closed)")
 		case !cfg.PrelimEarlyWarningBroadcast:
@@ -354,8 +357,14 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("JWT_TTL_HOURS harus > 0, dapat %s", cfg.JWTTokenTTL)
 	}
 
-	if cfg.IOTimeout > 2*time.Second {
-		return nil, fmt.Errorf("IO_TIMEOUT_MS harus <= 2000 (Aturan Server #3), dapat %s", cfg.IOTimeout)
+	if cfg.IOTimeout <= 0 || cfg.IOTimeout > 2*time.Second {
+		return nil, fmt.Errorf("IO_TIMEOUT_MS harus > 0 dan <= 2000 (Aturan Server #3), dapat %s", cfg.IOTimeout)
+	}
+	if cfg.ConsensusWindow <= 0 {
+		return nil, fmt.Errorf("CONSENSUS_WINDOW_MS harus > 0, dapat %s", cfg.ConsensusWindow)
+	}
+	if (cfg.FCMProjectID == "") != (cfg.FCMCredentialsFile == "") {
+		return nil, fmt.Errorf("FCM_PROJECT_ID dan FCM_CREDENTIALS_FILE harus diisi keduanya atau dikosongkan keduanya")
 	}
 
 	if cfg.CooldownDuration <= 0 {
@@ -530,11 +539,16 @@ func decodeKey(hexStr string) ([32]byte, error) {
 // Load() dapat melaporkannya lewat Config.Warnings alih-alih memakai default
 // secara diam-diam. Di-reset di awal setiap Load; Load hanya dipanggil sekali
 // saat boot, jadi tidak ada state lintas-panggil yang perlu dijaga.
-var parseWarnings []string
+var (
+	parseWarningsMu sync.Mutex
+	parseWarnings   []string
+)
 
 func warnUnparsable(key, raw string, def any) {
+	parseWarningsMu.Lock()
 	parseWarnings = append(parseWarnings, fmt.Sprintf(
 		"%s=%q tidak terurai, memakai default %v — periksa typo di environment", key, raw, def))
+	parseWarningsMu.Unlock()
 }
 
 func getEnv(key, def string) string {
@@ -556,7 +570,7 @@ func getEnvInt(key string, def int) int {
 
 func getEnvFloat(key string, def float64) float64 {
 	if v := os.Getenv(key); v != "" {
-		if f, err := strconv.ParseFloat(v, 64); err == nil {
+		if f, err := strconv.ParseFloat(v, 64); err == nil && !math.IsNaN(f) && !math.IsInf(f, 0) {
 			return f
 		}
 		warnUnparsable(key, v, def)

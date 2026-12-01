@@ -209,7 +209,10 @@ func TrustedLocalFrameFor(state AdminNodeState, s Snapshot) (*dispatch.AlertMess
 // lokal. Deadline sendiri (bukan ctx pemanggil) agar goroutine yatim tidak
 // menumpuk saat store macet — dan orang tua yang dibatalkan tidak ikut
 // membatalkan peringatan yang sedang dievaluasi.
-const adminNodeLoadTimeout = 2 * time.Second
+const (
+	adminNodeLoadTimeout = 2 * time.Second
+	localFanoutTimeout   = 15 * time.Second
+)
 
 // emitTrustedLocal mengevaluasi kelayakan Admin Node untuk satu Snapshot dan
 // mendispatch frame lokal bila layak. Aditif penuh terhadap emisi normal di
@@ -257,7 +260,9 @@ func (b *Bridge) emitTrustedLocal(ctx context.Context, s Snapshot) {
 		// tepi-FINAL (D-037) dan transisi dapat sama-sama memancarkan untuk event
 		// yang sama.
 		b.localAlarmed.Store(s.EventID, struct{}{})
-		sink.DispatchTrustedLocalEventFrame(tctx, msg)
+		fctx, fcancel := context.WithTimeout(context.Background(), localFanoutTimeout)
+		defer fcancel()
+		sink.DispatchTrustedLocalEventFrame(fctx, msg)
 	}()
 }
 

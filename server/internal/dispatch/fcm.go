@@ -120,7 +120,9 @@ type HTTPV1Sender struct {
 // httpClient di-inject dengan oauth2.Transport sehingga setiap request otomatis
 // membawa Bearer token yang di-refresh.
 func NewHTTPV1Sender(ctx context.Context, projectID string, serviceAccountJSON []byte, log *slog.Logger) (*HTTPV1Sender, error) {
-	creds, err := google.CredentialsFromJSON(ctx, serviceAccountJSON, fcmScope)
+	tokenHTTPClient := &http.Client{Timeout: 10 * time.Second}
+	tokenCtx := context.WithValue(ctx, oauth2.HTTPClient, tokenHTTPClient)
+	creds, err := google.CredentialsFromJSON(tokenCtx, serviceAccountJSON, fcmScope)
 	if err != nil {
 		return nil, fmt.Errorf("parse service account: %w", err)
 	}
@@ -166,23 +168,41 @@ func (s *HTTPV1Sender) Send(ctx context.Context, msg *FCMMessage) error {
 		return fmt.Errorf("marshal fcm message: %w", err)
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.endpoint, bytes.NewReader(body))
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Content-Type", "application/json")
+	for attempt := 0; attempt < 2; attempt++ {
+		if attempt > 0 {
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(200 * time.Millisecond):
+			}
+		}
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.endpoint, bytes.NewReader(body))
+		if err != nil {
+			return err
+		}
+		req.Header.Set("Content-Type", "application/json")
 
-	resp, err := s.httpClient.Do(req)
-	if err != nil {
-		return fmt.Errorf("kirim fcm: %w", err)
-	}
-	defer resp.Body.Close()
+		resp, err := s.httpClient.Do(req)
+		if err != nil {
+			return fmt.Errorf("kirim fcm: %w", err)
+		}
 
-	if resp.StatusCode >= 300 {
+		if resp.StatusCode < 300 {
+			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+			resp.Body.Close()
+			return nil
+		}
+
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
+		resp.Body.Close()
 		bodyStr := string(b)
 		if resp.StatusCode == http.StatusNotFound && strings.Contains(bodyStr, "UNREGISTERED") {
 			return fmt.Errorf("%w (status %d): %s", ErrFCMTokenUnregistered, resp.StatusCode, bodyStr)
+		}
+		if attempt == 0 && (resp.StatusCode == http.StatusTooManyRequests ||
+			resp.StatusCode == http.StatusInternalServerError ||
+			resp.StatusCode == http.StatusServiceUnavailable) {
+			continue
 		}
 		return fmt.Errorf("fcm status %d: %s", resp.StatusCode, bodyStr)
 	}

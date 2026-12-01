@@ -7,6 +7,7 @@
 
 #include "sensor.h"
 #include "config.h"
+#include "detector.h"
 #include "state.h"
 #include "utils.h"
 #include "canonical.h"
@@ -16,9 +17,24 @@
 #include <esp_task_wdt.h>
 #include <math.h>
 
-static float baselineEMA = 0.0f;
-static float sta = 0.0f;
-static float lta = MIN_LTA_CLAMP;
+static DetectorConfig makeDetectorConfig() {
+    DetectorConfig cfg{};
+    cfg.baselineAlpha = BASELINE_ALPHA;
+    cfg.staAlpha = STA_ALPHA;
+    cfg.ltaAlpha = LTA_ALPHA;
+    cfg.minLtaClamp = MIN_LTA_CLAMP;
+    cfg.triggerRatio = STA_LTA_TRIGGER_RATIO;
+    cfg.detriggerRatio = STA_LTA_DETRIGGER_RATIO;
+    cfg.minStaThresholdGal = MIN_STA_THRESHOLD_GAL;
+    cfg.dataRatio = DATA_RATIO;
+    cfg.confirmationDurationMs = CONFIRMATION_DURATION_MS;
+    cfg.maxEventDurationMs = MAX_EVENT_DURATION_MS;
+    cfg.cooldownPeriodMs = EVENT_COOLDOWN_PERIOD_MS;
+    cfg.warmupTimeMs = LTA_WARMUP_TIME_MS;
+    return cfg;
+}
+
+static SeismicDetector detector(makeDetectorConfig());
 
 // Ensure Arduino LED define exists in this translation unit too
 #ifndef LED_BUILTIN
@@ -61,17 +77,19 @@ bool initializeSensorInterrupts() {
 }
 
 void initMPU() {
-    Wire.begin(SDA_PIN, SCL_PIN);
-    Wire.setClock(400000);
-    Wire.setTimeOut(3000);
-
     if (!xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(2000))) {
         Serial.println("Failed to take mutex for MPU init");
         return;
     }
 
+    Wire.begin(SDA_PIN, SCL_PIN);
+    Wire.setClock(400000);
+    Wire.setTimeOut(3000);
+
     Serial.println("Initializing MPU...");
+    esp_task_wdt_reset();
     mpu.initialize();
+    esp_task_wdt_reset();
 
     mpu.setClockSource(MPU6050_CLOCK_PLL_ZGYRO);
     mpu.setFullScaleGyroRange(MPU6050_GYRO_FS_500);
@@ -80,7 +98,9 @@ void initMPU() {
     mpu.setRate(4);  // 1 kHz / (1 + 4) = 200 Hz -> 100 Hz DMP FIFO output
 
     pinMode(INTERRUPT_PIN, INPUT);
+    esp_task_wdt_reset();
     devStatus = mpu.dmpInitialize();
+    esp_task_wdt_reset();
 
     if (devStatus == 0) {
         // Keep FS_4 (8192 LSB/g): ElectronicCats MPU6050::PID() computes
@@ -100,6 +120,7 @@ void initMPU() {
         mpu.resetFIFO();
         DMPReady = true;
         packetSize = mpu.dmpGetFIFOPacketSize();
+        detector.init(millis());
 
         int16_t ax = 0, ay = 0, az = 0;
         mpu.getAcceleration(&ax, &ay, &az);
@@ -136,9 +157,11 @@ void initMPU() {
 // PRELIM membawa guncangan terkuat dalam jendela itu, bukan sampel onset.
 // nowMs adalah millis() saat flush: dipakai untuk timestamp dan dur_ms berjalan.
 static void flushPendingPrelim(float peakPga, unsigned long nowMs) {
+    const uint32_t durMs = static_cast<uint32_t>(nowMs - eventStartTime);
     portENTER_CRITICAL(&reportMux);
     pendingPrelim.maxPga = peakPga;
-    pendingPrelim.duration = (nowMs - eventStartTime) / 1000.0f;
+    pendingPrelim.durationMs = durMs;
+    pendingPrelim.duration = durMs / 1000.0f;
     pendingPrelim.timestamp = nowMs;
     pendingPrelim.obsSeq = currentObsSeq;
     pendingPrelim.onsetMillis = eventStartTime;
@@ -175,12 +198,13 @@ void processSensorData() {
         if (mpuErrorCounter > MPU_ERROR_THRESHOLD_NOTIF) {
             Serial.println("MPU read errors exceeded threshold. Resetting FIFO...");
             mpu.resetFIFO();
-            
-            // Critical fix: reset STA/LTA variables so mathematical algorithms don't glitch 
-            sta = 0.0f;
-            lta = MIN_LTA_CLAMP;
-            baselineEMA = 0.0f;
-            
+
+            detector.resetAfterSensorFault(millis());
+            eventInProgress = false;
+            potentialEvent = false;
+            pga = 0.0f;
+            prelimPending = false;
+
             mpuErrorCounter = 0;
         }
         xSemaphoreGive(i2cMutex);
@@ -214,161 +238,86 @@ void processSensorData() {
         }
     }
 
-    // --- 1. Vector Magnitude (direct multiply — avoids slow powf()) ---
-    const float vectorMagnitude = sqrtf(
-        (aaReal.x * aaReal.x) +
-        (aaReal.y * aaReal.y) +
-        (aaReal.z * aaReal.z)
-    ) * DATA_RATIO;
-
-    // --- 2. EMA Baseline (gravity + DC-offset removal) ---
-    // BASELINE_ALPHA is intentionally very small (0.005) so this EMA tracks
-    // only the slow-moving gravity component and long-term sensor drift,
-    // NOT the rapid accelerations of a seismic event.
-    baselineEMA = (BASELINE_ALPHA * vectorMagnitude) + ((1.0f - BASELINE_ALPHA) * baselineEMA);
-
-    // correctedMagnitude is gravity-free; all downstream detection uses this.
-    const float correctedMagnitude = fabsf(vectorMagnitude - baselineEMA);
-
-    // --- 3. STA / LTA EMA filters ---
-    // STA_ALPHA (1/50 ≈ 0.02):  ~0.5 s time-constant at 100 Hz.
-    //   Increase to make the detector respond faster (but noisier).
-    //   Decrease to smooth out transient spikes (but slower onset detection).
-    //
-    // LTA_ALPHA (1/2000 = 0.0005): ~20 s time-constant at 100 Hz.
-    //   Increase to let the noise floor adapt faster after sensor re-siting.
-    //   Decrease for a more stable, robust floor in a fixed installation.
-    //
-    // LTA is frozen while eventInProgress is true so that the earthquake
-    // energy itself does not inflate the noise floor estimate, which would
-    // prematurely lower the STA/LTA ratio and detrigger the event early.
-    sta = (STA_ALPHA * correctedMagnitude) + ((1.0f - STA_ALPHA) * sta);
-    if (!eventInProgress) {
-        lta = (LTA_ALPHA * correctedMagnitude) + ((1.0f - LTA_ALPHA) * lta);
-    }
-
-    // Ignore all detection logic during the LTA warm-up period so the
-    // noise floor has time to settle before any triggers are evaluated.
-    if (millis() < LTA_WARMUP_TIME_MS) {
+    const unsigned long nowMs = millis();
+    const DetectorStepResult step = detector.step(aaReal.x, aaReal.y, aaReal.z, nowMs);
+    if (step.warmupActive) {
         return;
     }
 
-    // Clamp LTA to a minimum to prevent divide-by-zero in near-silence.
-    const float ltaClamped = max(lta, MIN_LTA_CLAMP);
-    const float ratio = sta / ltaClamped;
-
-    // --- 4. Cooldown gate (skip detection if we are between events) ---
-    if (!eventInProgress && (millis() - lastReportTime < EVENT_COOLDOWN_PERIOD_MS)) {
-        return;
+    if (step.potentialTriggered) {
+        potentialEvent = true;
+        Serial.printf(
+            "[STA/LTA] Trigger! ratio=%.2f  STA=%.2f gal  LTA=%.2f gal\n",
+            step.ratio,
+            step.sta,
+            step.lta
+        );
     }
 
-    // --- 5. Trigger: potential-event detection ---
-    if (!eventInProgress && !potentialEvent) {
-        if (ratio >= STA_LTA_TRIGGER_RATIO && sta >= MIN_STA_THRESHOLD_GAL) {
-            potentialEvent = true;
-            potentialEventTime = millis();
-            Serial.printf(
-                "[STA/LTA] Trigger! ratio=%.2f  STA=%.2f gal  LTA=%.2f gal\n",
-                ratio,
-                sta,
-                ltaClamped
-            );
-        }
+    if (step.potentialCancelled) {
+        potentialEvent = false;
+        Serial.printf("[STA/LTA] Trigger cancelled (transient). ratio=%.2f\n", step.ratio);
     }
 
-    // --- 6. Confirmation: hold above threshold for CONFIRMATION_DURATION_MS ---
-    if (potentialEvent && !eventInProgress) {
-        const bool stillAbove =
-            (ratio >= STA_LTA_TRIGGER_RATIO && sta >= MIN_STA_THRESHOLD_GAL);
+    if (step.eventConfirmed) {
+        eventInProgress = true;
+        eventStartTime = step.confirmedOnsetMillis;
+        pga = step.peakPga;
+        Serial.println("[STA/LTA] Event confirmed - PGA tracking started.");
 
-        if (stillAbove) {
-            if (millis() - potentialEventTime >= CONFIRMATION_DURATION_MS) {
-                eventInProgress = true;
-                eventStartTime = potentialEventTime;
-                // PGA tracking uses correctedMagnitude (gal) — the real physical force,
-                // not the dimensionless STA/LTA ratio, so MQTT reports are meaningful.
-                pga = correctedMagnitude;
-                Serial.println("[STA/LTA] Event confirmed - PGA tracking started.");
+        inBootSeq++;
+        currentObsSeq = composeObsSeq(bootCount, inBootSeq);
 
-                // obs_seq ditetapkan SEKALI di sini, pada onset, lalu dipakai oleh
-                // PRELIM maupun FINAL. Itulah yang membuat kedua publikasi menjadi
-                // SATU node bagi konsensus server, bukan dua.
-                inBootSeq++;
-                currentObsSeq = composeObsSeq(bootCount, inBootSeq);
+        prelimPending = true;
+        prelimWindowEndMillis = nowMs + PRELIM_WINDOW_MS;
 
-                // PRELIM (D-039): puncaknya ditelusuri selama PRELIM_WINDOW_MS
-                // sejak konfirmasi, lalu diterbitkan SEKALI dengan puncak jendela
-                // itu, bukan sampel sesaat pada onset (yang selalu lebih rendah
-                // dari puncak sebenarnya). Isi pendingPrelim ditunda sampai jendela
-                // tutup di blok event aktif di bawah; di sini jendela hanya
-                // dipersenjatai. eventTriggered TETAP ditandai pada onset karena ia
-                // hanya menggerakkan state tampilan/LED, bukan observasi PRELIM.
-                prelimPending = true;
-                prelimWindowEndMillis = millis() + PRELIM_WINDOW_MS;
+        portENTER_CRITICAL(&eventTriggerMux);
+        eventTriggered = true;
+        portEXIT_CRITICAL(&eventTriggerMux);
+    }
 
-                portENTER_CRITICAL(&eventTriggerMux);
-                eventTriggered = true;
-                portEXIT_CRITICAL(&eventTriggerMux);
-            }
-        } else {
-            potentialEvent = false;
-            Serial.printf("[STA/LTA] Trigger cancelled (transient). ratio=%.2f\n", ratio);
+    if (detector.isEventInProgress()) {
+        pga = step.peakPga;
+        if (prelimPending && static_cast<long>(nowMs - prelimWindowEndMillis) >= 0) {
+            flushPendingPrelim(pga, nowMs);
         }
     }
 
-    // --- 7. Active event: PGA tracking & de-trigger ---
-    if (eventInProgress) {
-        // Track peak correctedMagnitude (gal) throughout the event.
-        pga = max(pga, correctedMagnitude);
-
-        // PRELIM (D-039): tutup jendela puncak pada konfirmasi + PRELIM_WINDOW_MS
-        // dan terbitkan PRELIM dengan puncak sepanjang jendela itu. Selisih dicor
-        // ke signed agar aman terhadap wrap millis() (~49 hari). pga di atas sudah
-        // puncak-berjalan, jadi PRELIM membawa guncangan terkuat pada ~1 s pertama.
-        if (prelimPending && (long)(millis() - prelimWindowEndMillis) >= 0) {
-            flushPendingPrelim(pga, millis());
+    if (step.eventEnded) {
+        if (step.eventTimedOut) {
+            Serial.println("[STA/LTA] Event forced end (timeout)");
         }
 
-        const bool timeOutReached = (millis() - eventStartTime > MAX_EVENT_DURATION_MS);
-        const bool ratioDropped = (ratio < STA_LTA_DETRIGGER_RATIO);
+        const unsigned long detriggerMs = nowMs;
+        const float finalPga = step.peakPga;
+        const uint32_t durMs = static_cast<uint32_t>(detriggerMs - eventStartTime);
 
-        if (ratioDropped || timeOutReached) {
-            if (timeOutReached) {
-                Serial.println("[STA/LTA] Event forced end (timeout)");
-            }
-
-            const unsigned long detriggerMs = millis();
-
-            // Event yang ditutup sebelum jendela PRELIM habis tetap WAJIB
-            // menerbitkan PRELIM lebih dulu: kontrak dua-publikasi (obs_seq sama)
-            // tidak boleh menyusut jadi satu. Puncaknya adalah pga sampai detik ini.
-            if (prelimPending) {
-                flushPendingPrelim(pga, detriggerMs);
-            }
-
-            portENTER_CRITICAL(&reportMux);
-            // Jangan timpa laporan yang masih menunggu publish ulang: ganti
-            // isinya saja (PGA/durasi event terbaru), retry counter tetap jalan.
-            pendingReport.maxPga = pga;
-            pendingReport.duration = (detriggerMs - eventStartTime) / 1000.0f;
-            pendingReport.timestamp = detriggerMs;
-            pendingReport.obsSeq = currentObsSeq;
-            pendingReport.onsetMillis = eventStartTime;
-            pendingReport.detriggerMillis = detriggerMs;
-            pendingReport.ready = true;
-            if (!pendingReport.processed) {
-                pendingReport.publishAttempts = 0;
-                pendingReport.lastAttemptMs = 0;
-            }
-            pendingReport.processed = false;
-            portEXIT_CRITICAL(&reportMux);
-
-            lastReportTime = millis();
-            eventInProgress = false;
-            potentialEvent = false;
-            alertSent = false;
-            pga = 0.0f;
+        if (prelimPending) {
+            flushPendingPrelim(finalPga, detriggerMs);
         }
+
+        portENTER_CRITICAL(&reportMux);
+        const bool sameObs = (pendingReport.obsSeq == currentObsSeq);
+        pendingReport.maxPga = finalPga;
+        pendingReport.durationMs = durMs;
+        pendingReport.duration = durMs / 1000.0f;
+        pendingReport.timestamp = detriggerMs;
+        pendingReport.obsSeq = currentObsSeq;
+        pendingReport.onsetMillis = eventStartTime;
+        pendingReport.detriggerMillis = detriggerMs;
+        pendingReport.ready = true;
+        if (!sameObs || !pendingReport.processed) {
+            pendingReport.publishAttempts = 0;
+            pendingReport.lastAttemptMs = 0;
+        }
+        pendingReport.processed = false;
+        portEXIT_CRITICAL(&reportMux);
+
+        lastReportTime = detriggerMs;
+        eventInProgress = false;
+        potentialEvent = false;
+        alertSent = false;
+        pga = 0.0f;
     }
 }
 
@@ -396,6 +345,7 @@ void sensorTask(void* pvParameters) {
     Serial.println("Sensor Task running on Core 0");
     esp_task_wdt_add(nullptr);
     unsigned long lastReinitAttemptMs = 0UL;
+    uint8_t consecutiveTimeouts = 0;
 
     for (;;) {
         if (mpuInterruptSemaphore == nullptr) {
@@ -409,10 +359,22 @@ void sensorTask(void* pvParameters) {
         // reboot-loop tiap 30 detik yang menggerus NVS flash.
         if (xSemaphoreTake(mpuInterruptSemaphore, pdMS_TO_TICKS(1000)) == pdTRUE) {
             esp_task_wdt_reset();
+            consecutiveTimeouts = 0;
             processSensorData();
             updateSensorStatusLed();
         } else {
             esp_task_wdt_reset();
+            consecutiveTimeouts++;
+            if (DMPReady && consecutiveTimeouts >= MPU_INT_SILENCE_TIMEOUT_COUNT) {
+                Serial.println("MPU6050 interrupt silence detected — marking DMPReady=false for recovery");
+                DMPReady = false;
+                consecutiveTimeouts = 0;
+                detector.resetAfterSensorFault(millis());
+                eventInProgress = false;
+                potentialEvent = false;
+                pga = 0.0f;
+                prelimPending = false;
+            }
             updateSensorStatusLed();
             if (!DMPReady && (millis() - lastReinitAttemptMs >= MPU_REINIT_INTERVAL_MS)) {
                 lastReinitAttemptMs = millis();

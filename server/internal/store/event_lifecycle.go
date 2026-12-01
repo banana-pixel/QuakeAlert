@@ -77,7 +77,7 @@ func (s *Store) UpsertEvent(ctx context.Context, e *EarthquakeEvent) error {
 		INSERT INTO earthquake_events (
 			event_id, status, estimated_centroid, location_name,
 			mmi_scale, intensity_label, max_pga, triggered_nodes_count,
-			started_at,
+			started_at, resolved_at,
 			event_state, revision, origin_ts, origin_ts_source,
 			independent_cell_count, algo_ver
 		) VALUES (
@@ -85,6 +85,7 @@ func (s *Store) UpsertEvent(ctx context.Context, e *EarthquakeEvent) error {
 			ST_SetSRID(ST_MakePoint($3, $4), 4326)::geography,
 			$5, $6, $7, $8, $9,
 			to_timestamp($10::double precision / 1000.0),
+			CASE WHEN $2 = 'RESOLVED' THEN NOW() ELSE NULL END,
 			NULLIF($11, ''), $12, $13, NULLIF($14, ''),
 			$15, NULLIF($16, '')
 		)

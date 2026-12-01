@@ -157,6 +157,12 @@ func (v *HeartbeatValidator) WithSecretAuth(st nodeSource, c secretDecryptor) *H
 	return v
 }
 
+// WithRequireSignature mewajibkan HMAC signature pada setiap heartbeat.
+func (v *HeartbeatValidator) WithRequireSignature(req bool) *HeartbeatValidator {
+	v.requireSignature = req
+	return v
+}
+
 // VerifySignature memverifikasi HMAC heartbeat bila field signature hadir (atau
 // wajib bila requireSignature aktif). Aman dipanggil saat store/cipher belum
 // dipasang (mode unit test tanpa DB).
@@ -168,6 +174,16 @@ func (v *HeartbeatValidator) VerifySignature(ctx context.Context, h *Heartbeat) 
 		if v.requireSignature {
 			v.log.Warn("heartbeat ditolak: tanpa signature", "station_id", h.ID)
 			return ErrHeartbeatMissingSignature
+		}
+		if v.store != nil {
+			node, err := v.store.GetNodeSecret(ctx, h.ID)
+			if err != nil {
+				return err
+			}
+			if !node.IsActive {
+				v.log.Warn("heartbeat ditolak: node non-aktif", "station_id", h.ID)
+				return ErrNodeInactive
+			}
 		}
 		v.log.Debug("heartbeat tanpa signature (legacy)", "station_id", h.ID)
 		return nil

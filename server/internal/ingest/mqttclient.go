@@ -133,16 +133,15 @@ func (c *gomqttClient) dialer() *transport.Dialer {
 // terdaftar. Dipakai saat Dial awal dan setiap putus-koneksi oleh supervisor.
 func (c *gomqttClient) connectOnce() error {
 	cli := gclient.New()
-	cli.Callback = c.callback
+	cli.Callback = func(msg *packet.Message, err error) error {
+		return c.handleCallback(cli, msg, err)
+	}
 
 	gcfg := gclient.NewConfig(c.brokerURL)
 	gcfg.ClientID = c.dial.ClientID
 	gcfg.CleanSession = c.dial.CleanSession
 	gcfg.KeepAlive = c.dial.KeepAlive.String()
 	gcfg.Dialer = c.dialer()
-	// ValidateSubs=false: paho tidak pernah menggagalkan Subscribe atas
-	// penolakan suback; perilaku itu dipertahankan (broker tak pernah menolak
-	// topik kontrak kita).
 	gcfg.ValidateSubs = false
 
 	fut, err := cli.Connect(gcfg)
@@ -150,10 +149,16 @@ func (c *gomqttClient) connectOnce() error {
 		return fmt.Errorf("ingest: mqtt connect: %w", err)
 	}
 	if err := fut.Wait(c.dial.ConnectTimeout); err != nil {
+		_ = cli.Disconnect(100 * time.Millisecond)
 		return fmt.Errorf("ingest: mqtt connect menunggu connack: %w", err)
 	}
 
 	c.mu.Lock()
+	if c.closed.Load() {
+		c.mu.Unlock()
+		_ = cli.Disconnect(100 * time.Millisecond)
+		return fmt.Errorf("ingest: mqtt client closed")
+	}
 	c.cli = cli
 	subs := make(map[string]subscription, len(c.subs))
 	for k, v := range c.subs {
@@ -161,15 +166,26 @@ func (c *gomqttClient) connectOnce() error {
 	}
 	c.mu.Unlock()
 
-	// Langganan ulang semuanya: idempoten di broker; menjamin pulih penuh
-	// walau sesi broker tidak lestari (mencerminkan perilaku paho
-	// CleanSession=false + kirim-ulang langganan).
 	for topic, sub := range subs {
 		if err := c.subscribeOnce(topic, sub.qos); err != nil {
+			c.mu.Lock()
+			if c.cli == cli {
+				c.cli = nil
+			}
+			c.mu.Unlock()
+			_ = cli.Disconnect(100 * time.Millisecond)
 			return fmt.Errorf("ingest: mqtt subscribe %s: %w", topic, err)
 		}
 	}
+
+	c.mu.Lock()
+	if c.closed.Load() || c.cli != cli {
+		c.mu.Unlock()
+		_ = cli.Disconnect(100 * time.Millisecond)
+		return fmt.Errorf("ingest: mqtt client closed during connect")
+	}
 	c.connected.Store(true)
+	c.mu.Unlock()
 	return nil
 }
 
@@ -224,27 +240,34 @@ func (c *gomqttClient) IsConnected() bool {
 // antre selesai (ekuivalen paho Disconnect(250)), menutup supervisor, dan
 // menandai client agar reconnect berhenti permanen.
 func (c *gomqttClient) Disconnect(quiesceMs uint) {
+	c.mu.Lock()
 	if c.closed.Swap(true) {
+		c.mu.Unlock()
 		return
 	}
 	close(c.stopCh)
-	c.mu.Lock()
 	cli := c.cli
+	c.cli = nil
+	c.connected.Store(false)
 	c.mu.Unlock()
+
 	if cli != nil {
 		_ = cli.Disconnect(time.Duration(quiesceMs) * time.Millisecond)
 	}
-	c.connected.Store(false)
 	c.wg.Wait()
 }
 
-// callback dirutekan per filter langganan. err != nil berarti koneksi mati:
-// tandai putus, log via OnDrop, dan pastikan supervisor berjalan.
-// TIDAK PERNAH menunggu future di sini (deadlock kata dokumentasi gomqtt);
-// handler verifikasi sinkron seperti pada paho.
-func (c *gomqttClient) callback(msg *packet.Message, err error) error {
+func (c *gomqttClient) handleCallback(cli *gclient.Client, msg *packet.Message, err error) error {
 	if err != nil {
-		c.connected.Store(false)
+		c.mu.Lock()
+		isCurrent := (c.cli == cli)
+		if isCurrent {
+			c.connected.Store(false)
+		}
+		c.mu.Unlock()
+		if !isCurrent {
+			return nil
+		}
 		if c.dial.OnDrop != nil {
 			c.dial.OnDrop(err)
 		}
@@ -268,35 +291,40 @@ func (c *gomqttClient) callback(msg *packet.Message, err error) error {
 	return nil
 }
 
-// ensureSupervisor menjalankan TEPAT SATU loop reconnect (pengganti
-// SetAutoReconnect paho): backoff 1s→30s, connect + langganan-ulang,
-// berhenti hanya saat Disconnect.
 func (c *gomqttClient) ensureSupervisor() {
-	if c.closed.Load() {
-		return
-	}
-	if !c.supervising.CompareAndSwap(false, true) {
+	c.mu.Lock()
+	if c.closed.Load() || !c.supervising.CompareAndSwap(false, true) {
+		c.mu.Unlock()
 		return
 	}
 	c.wg.Add(1)
+	c.mu.Unlock()
 	go c.supervise()
 }
 
 func (c *gomqttClient) supervise() {
 	defer c.wg.Done()
-	defer c.supervising.Store(false)
 	backoff := time.Second
 	const maxBackoff = 30 * time.Second
 	for {
 		if c.closed.Load() {
+			c.mu.Lock()
+			c.supervising.Store(false)
+			c.mu.Unlock()
 			return
 		}
 		select {
 		case <-c.stopCh:
+			c.mu.Lock()
+			c.supervising.Store(false)
+			c.mu.Unlock()
 			return
 		case <-time.After(backoff):
 		}
 		if c.closed.Load() {
+			c.mu.Lock()
+			c.supervising.Store(false)
+			c.mu.Unlock()
 			return
 		}
 		if err := c.connectOnce(); err != nil {
@@ -307,8 +335,16 @@ func (c *gomqttClient) supervise() {
 			}
 			continue
 		}
-		c.log.Info("mqtt terhubung kembali")
-		return
+		c.mu.Lock()
+		if c.connected.Load() || c.closed.Load() {
+			c.supervising.Store(false)
+			c.mu.Unlock()
+			c.log.Info("mqtt terhubung kembali")
+			return
+		}
+		c.mu.Unlock()
+		// Connection dropped between connectOnce returning nil and here; keep supervising.
+		backoff = time.Second
 	}
 }
 

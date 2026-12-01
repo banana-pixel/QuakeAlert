@@ -66,10 +66,9 @@ const (
 	// peringatan pra-wujud uji. Bukan pengukuran.
 	prelimTestWarningValidityMs = 90_000
 
-	// prelimWarningSendTimeout membungkus pengiriman penadah (topik uji)
-	// dengan deadline sendiri — DAFTAR OUTCOME yang kehabisan waktu tidak
-	// pernah melumpuhkan penarik pukul.
-	prelimWarningSendTimeout = 2 * time.Second
+	// prelimWarningSendTimeout membungkus pengiriman penadah (topik uji atau
+	// fanout token 20 km produksi) dengan deadline sendiri.
+	prelimWarningSendTimeout = 15 * time.Second
 )
 
 // PrelimTestWarningSink adalah satu-satunya jalan keluar peringatan uji
@@ -115,6 +114,7 @@ type prelimWarning struct {
 
 	mu      sync.Mutex
 	pending map[string]*prelimPending // event_id -> pengangkatan yang masih menunggu outcome
+	settled map[string]struct{}       // event_id yang sudah masuk FINAL/CONFIRMED/terminal
 }
 
 // raiseValidity adalah masa berlaku efektif untuk pengangkatan berikutnya.
@@ -325,6 +325,10 @@ func (pw *prelimWarning) observePrelim(state AdminNodeState, s Snapshot) (bool, 
 		return false, ReasonAdminNodeNotPrelim
 	}
 	pw.mu.Lock()
+	if _, done := pw.settled[s.EventID]; done {
+		pw.mu.Unlock()
+		return false, "EVENT_ALREADY_SETTLED"
+	}
 	if _, exists := pw.pending[s.EventID]; exists {
 		pw.mu.Unlock()
 		return true, reason // tepat-sekali: episode ini sudah diangkat
@@ -360,7 +364,16 @@ func (pw *prelimWarning) observeFinalEval(state AdminNodeState, s Snapshot) {
 		return
 	}
 	c := adminContribution(state.StationID, s.Evidence.Contributors)
-	if c == nil || c.Phase != PhaseFinal {
+	if c == nil {
+		// Admin Node revoked/changed mid-episode: withdraw any pending PRELIM.
+		if entry, ok := pw.spend(s.EventID); ok {
+			pw.waitRaise(entry)
+			withdrawn := prelimWithdrawFrame(entry.frame, "CANCELLED")
+			pw.send(withdrawn)
+		}
+		return
+	}
+	if c.Phase != PhaseFinal {
 		return
 	}
 	entry, ok := pw.spend(s.EventID)
@@ -412,12 +425,14 @@ func (pw *prelimWarning) observeTerminal(s Snapshot) {
 	}
 	switch s.To {
 	case StateConfirmed:
+		pw.markSettled(s.EventID)
 		if entry, ok := pw.spend(s.EventID); ok {
 			pw.logger().Info(pw.kind()+": absorb CONFIRMED (BISU, tanpa frame dari kami)",
 				append(pw.warnAttrs(), "event_id", s.EventID,
 					"event_state", string(s.To), "revision", entry.revision)...)
 		}
 	case StateResolved, StateCancelled:
+		pw.markSettled(s.EventID)
 		if entry, ok := pw.spend(s.EventID); ok {
 			// Jangan menahan pipeline event: tunggu raise di goroutine episode
 			// ini, lalu kirim penarikan. Urutan tetap raise-lalu-withdraw.
@@ -441,9 +456,10 @@ func (pw *prelimWarning) expire(eventID string) {
 	if !ok {
 		return // outcome nyata sudah menang / episode tidak pernah diangkat
 	}
-	withdrawn := prelimWithdrawFrame(entry.frame, "CANCELLED")
-	// Timer goroutine milik episode ini; tunggu raise agar urutan tetap benar.
+	// Timer goroutine milik episode ini; tunggu raise agar urutan tetap benar
+	// dan entry.frame tidak diakses bersamaan dengan BroadcastProvisionalTestFrame.
 	pw.waitRaise(entry)
+	withdrawn := prelimWithdrawFrame(entry.frame, "CANCELLED")
 	pw.send(withdrawn)
 	attrs := append(pw.warnAttrs(), "event_id", eventID, "event_state", "CANCELLED",
 		"revision", entry.revision)
@@ -458,6 +474,18 @@ func (pw *prelimWarning) expire(eventID string) {
 // Ia TIDAK menunggu `entry.ready`. Pemanggil yang mengirim penarikan harus
 // menunggu channel itu dulu; pemanggil yang tidak mengirim frame dapat langsung
 // kembali sehingga event lain tidak ikut tertahan.
+func (pw *prelimWarning) markSettled(eventID string) {
+	pw.mu.Lock()
+	if pw.settled == nil {
+		pw.settled = make(map[string]struct{})
+	}
+	if len(pw.settled) >= 1024 {
+		pw.settled = make(map[string]struct{})
+	}
+	pw.settled[eventID] = struct{}{}
+	pw.mu.Unlock()
+}
+
 func (pw *prelimWarning) spend(eventID string) (*prelimPending, bool) {
 	pw.mu.Lock()
 	entry, ok := pw.pending[eventID]

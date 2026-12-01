@@ -191,6 +191,8 @@ services:
       - "max_connections=60"
       - "-c"
       - "shared_buffers=384MB"
+      - "-c"
+      - "work_mem=16MB"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:

@@ -58,16 +58,35 @@ func newSeqCache(ttl time.Duration) *seqCache {
 // Cek dan pencatatan terjadi di bawah satu lock: dua percobaan kirim dari node
 // yang sama dapat diproses oleh dua goroutine callback MQTT sekaligus, dan
 // memisahkan keduanya akan membuat keduanya lolos.
+const maxSeqCacheEntries = 50000
+
 func (c *seqCache) admit(k seqKey, nowMs int64) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
 	c.pruneLocked(nowMs)
-	if _, dup := c.seen[k]; dup {
+	if seenAt, dup := c.seen[k]; dup && nowMs-seenAt <= c.ttlMs {
 		return false
+	}
+	if len(c.seen) >= maxSeqCacheEntries {
+		// Force an immediate TTL prune; if still at cap, evict one entry to stay bounded.
+		c.lastPrune = 0
+		c.pruneLocked(nowMs)
+		if len(c.seen) >= maxSeqCacheEntries {
+			for oldestKey := range c.seen {
+				delete(c.seen, oldestKey)
+				break
+			}
+		}
 	}
 	c.seen[k] = nowMs
 	return true
+}
+
+func (c *seqCache) forget(k seqKey) {
+	c.mu.Lock()
+	delete(c.seen, k)
+	c.mu.Unlock()
 }
 
 // pruneLocked membuang entri yang lebih tua dari ttl, paling sering sekali per

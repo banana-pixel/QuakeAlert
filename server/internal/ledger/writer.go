@@ -296,13 +296,30 @@ func (w *Writer) RecordEmission(e *Emission) {
 //
 // Jumlah yang ditekan dibawa oleh baris berikutnya yang diterima, sehingga
 // pembatasan laju kehilangan BARIS tetapi tidak pernah kehilangan ANGKA.
+const (
+	maxRejectionTrackedNodes = 4096
+	rejectionMapTTL          = 10 * time.Minute
+)
+
 func (w *Writer) admitRejection(nodeID string) (suppressed int, admit bool) {
 	now := w.now()
 
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
+	if len(w.lastRejection) >= maxRejectionTrackedNodes {
+		for id, ts := range w.lastRejection {
+			if now.Sub(ts) >= rejectionMapTTL {
+				delete(w.lastRejection, id)
+				delete(w.suppressed, id)
+			}
+		}
+	}
+
 	last, seen := w.lastRejection[nodeID]
+	if !seen && len(w.lastRejection) >= maxRejectionTrackedNodes {
+		return 0, false
+	}
 	if seen && now.Sub(last) < rejectionInterval {
 		w.suppressed[nodeID]++
 		return 0, false

@@ -159,6 +159,16 @@ object AlertGate {
                 centroidLat = message.centroidLat,
                 centroidLon = message.centroidLon
             )
+        } else if (message.eventState == EventState.UNCONFIRMED) {
+            // Production PRELIM frames are unconfirmed single-station signals:
+            // never allow nationwide SEVERE_OVERRIDE before network confirmation.
+            decide(
+                userLocation = userLocation,
+                centroidLat = message.centroidLat,
+                centroidLon = message.centroidLon,
+                mmi = null,
+                pgaGal = 0.0
+            )
         } else {
             decide(
                 userLocation = userLocation,

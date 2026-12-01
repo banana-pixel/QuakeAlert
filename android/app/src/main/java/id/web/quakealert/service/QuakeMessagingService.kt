@@ -59,8 +59,23 @@ class QuakeMessagingService : FirebaseMessagingService() {
      * app start.
      */
     override fun onNewToken(token: String) {
-        network.applicationScope.launch {
-            network.pushRegistrar.uploadToken(token)
+        val powerManager = getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val wakeLock = runCatching {
+            powerManager?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, WAKE_LOCK_TAG)?.apply {
+                setReferenceCounted(false)
+                acquire(10_000L)
+            }
+        }.getOrNull()
+        try {
+            runBlocking {
+                withTimeoutOrNull(8_000L) {
+                    network.pushRegistrar.uploadToken(token)
+                }
+            }
+        } finally {
+            runCatching {
+                if (wakeLock?.isHeld == true) wakeLock.release()
+            }
         }
     }
 
@@ -115,12 +130,7 @@ class QuakeMessagingService : FirebaseMessagingService() {
         try {
             runBlocking {
                 val completed = withTimeoutOrNull(RAISE_TIMEOUT_MS) {
-                    val t0 = network.systemClock.snapshot().elapsedRealtimeMs
                     AlertRaiser.raiseAlertFrame(applicationContext, message)
-                    if (message.type == AlertType.EVENT_RESOLVED) {
-                        val elapsed = (network.systemClock.snapshot().elapsedRealtimeMs - t0).coerceAtLeast(0L)
-                        network.lifecycleCoordinator.persistTerminalLedgerBounded(elapsed)
-                    }
                     true
                 }
                 if (completed == null) {

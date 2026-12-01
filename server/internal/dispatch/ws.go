@@ -192,8 +192,18 @@ func (h *Hub) ServeWS(w http.ResponseWriter, r *http.Request) {
 	// Keanggotaan dibaca SEBELUM upgrade: sesudahnya request sudah dibajak dan
 	// context-nya (tempat userID berada) tidak lagi dapat diandalkan.
 	h.mu.RLock()
+const maxWSClients = 10000
+
+// ServeWS menangani upgrade WebSocket.
+// ...
+	h.mu.RLock()
+	tooMany := len(h.clients) >= maxWSClients
 	resolver := h.resolveChannels
 	h.mu.RUnlock()
+	if tooMany {
+		http.Error(w, "too many connections", http.StatusServiceUnavailable)
+		return
+	}
 	var channels map[string]struct{}
 	if resolver != nil {
 		if ids := resolver(r); len(ids) > 0 {
@@ -236,16 +246,19 @@ func (h *Hub) Broadcast(msg *AlertMessage) int {
 	}
 
 	sent := 0
+	dropped := 0
 	h.mu.RLock()
-	defer h.mu.RUnlock()
 	for c := range h.clients {
 		select {
 		case c.send <- payload:
 			sent++
 		default:
-			// Buffer penuh -> klien lambat; drop pesan untuk klien ini.
-			h.log.Warn("buffer klien ws penuh, pesan di-drop untuk 1 klien")
+			dropped++
 		}
+	}
+	h.mu.RUnlock()
+	if dropped > 0 {
+		h.log.Warn("buffer klien ws penuh, pesan di-drop", "dropped", dropped)
 	}
 	return sent
 }

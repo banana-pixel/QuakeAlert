@@ -16,11 +16,28 @@ func classify(e *Event) State {
 		return StateCancelled
 	case e.peakPGA() < MinPGAGal:
 		return StateDetected
-	case len(e.Contributors) >= MinNodesConfirmed && e.independentCells() >= minIndependentCells(e):
+	case qualifyingConfirmed(e):
 		return StateConfirmed
 	default:
 		return StateUnconfirmed
 	}
+}
+
+// MinContributorPGAGal filters out sub-noise observations (< 1.5 gal, matching
+// firmware MIN_STA_THRESHOLD_GAL) from inflating CONFIRMED quorum.
+const MinContributorPGAGal = 1.5
+
+func qualifyingConfirmed(e *Event) bool {
+	pts := make([]geoPoint, 0, len(e.Contributors))
+	for _, c := range e.Contributors {
+		if c.PeakPGA >= MinContributorPGAGal {
+			pts = append(pts, geoPoint{id: c.NodeID, lat: c.Lat, lon: c.Lon})
+		}
+	}
+	if len(pts) < MinNodesConfirmed {
+		return false
+	}
+	return independentCount(pts, e.minSepKm) >= minIndependentCells(e)
 }
 
 // minIndependentCells mengambil ambang independensi yang berlaku untuk event ini.
