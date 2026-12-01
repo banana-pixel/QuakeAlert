@@ -81,7 +81,7 @@ func (s *Store) UpsertEvent(ctx context.Context, e *EarthquakeEvent) error {
 			event_state, revision, origin_ts, origin_ts_source,
 			independent_cell_count, algo_ver
 		) VALUES (
-			$1::uuid, $2,
+			$1::uuid, $2::text,
 			ST_SetSRID(ST_MakePoint($3, $4), 4326)::geography,
 			$5, $6, $7, $8, $9,
 			to_timestamp($10::double precision / 1000.0),
