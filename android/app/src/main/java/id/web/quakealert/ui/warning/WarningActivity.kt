@@ -23,18 +23,19 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import id.web.quakealert.data.network.QuakeNetwork
 import id.web.quakealert.device.AlertSiren
+import id.web.quakealert.device.AlertVibrator
 import id.web.quakealert.device.TorchController
+import id.web.quakealert.domain.AlertType
+import id.web.quakealert.domain.ClockSource
 import id.web.quakealert.domain.DisplayLanguage
 import id.web.quakealert.domain.LedgerStorageState
 import id.web.quakealert.domain.RaiseOutcomeLog
-import id.web.quakealert.data.network.QuakeNetwork
-import id.web.quakealert.domain.AlertType
-import id.web.quakealert.domain.ClockSource
 import id.web.quakealert.service.WarningNotifier
 import id.web.quakealert.ui.theme.Dimens
-import id.web.quakealert.ui.theme.QuakeAlertTheme
 import id.web.quakealert.ui.theme.OnboardingBackgroundBrush
+import id.web.quakealert.ui.theme.QuakeAlertTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -62,14 +63,18 @@ class WarningActivity : ComponentActivity() {
 
     private val siren: AlertSiren by lazy { QuakeNetwork.from(applicationContext).alertSiren }
 
+    private val vibrator: AlertVibrator by lazy { AlertVibrator(applicationContext) }
+
     private val torch by lazy { TorchController(this) }
 
-    private var state by mutableStateOf(WarningUiState.ActiveAlert(
-        eventId = "",
-        intensityValue = "",
-        distanceKm = null,
-        locationName = ""
-    ))
+    private var state by mutableStateOf(
+        WarningUiState.ActiveAlert(
+            eventId = "",
+            intensityValue = "",
+            distanceKm = null,
+            locationName = "",
+        ),
+    )
 
     /**
      * Chrome language for the card (D-030). Frozen from the raising intent's
@@ -183,12 +188,12 @@ class WarningActivity : ComponentActivity() {
                     isTest = latest.isTest,
                     isLocalWarning = latest.isLocalWarning,
                     extraActiveCount = snap.extraActiveCount(),
-                    isMuted = snap.isMuted(latest.eventId)
+                    isMuted = snap.isMuted(latest.eventId),
                 )
             } else {
                 baseAlert.copy(
                     extraActiveCount = snap.extraActiveCount(),
-                    isMuted = snap.isMuted(baseAlert.eventId)
+                    isMuted = snap.isMuted(baseAlert.eventId),
                 )
             }
             lang = latest?.lang ?: intent.alertLang()
@@ -210,7 +215,10 @@ class WarningActivity : ComponentActivity() {
             // whether its siren actually began. Nothing here makes a decision the
             // gate did not already make before this Activity exists.
             android.util.Log.i(TAG, RaiseOutcomeLog.fullscreenShown(state.eventId, System.currentTimeMillis()))
-            if (!state.isMuted) siren.start()
+            if (!state.isMuted) {
+                siren.start()
+                vibrator.start()
+            }
             if (siren.isActive) {
                 android.util.Log.i(TAG, RaiseOutcomeLog.sirenStarted(state.eventId, System.currentTimeMillis()))
             }
@@ -223,7 +231,7 @@ class WarningActivity : ComponentActivity() {
                     modifier = Modifier
                         .fillMaxSize()
                         .background(OnboardingBackgroundBrush)
-                        .padding(Dimens.ScreenHorizontalPadding)
+                        .padding(Dimens.ScreenHorizontalPadding),
                 ) {
                     ActiveAlertCard(
                         state = state,
@@ -231,7 +239,7 @@ class WarningActivity : ComponentActivity() {
                         onSosLightClick = ::onSosLightClick,
                         onEndTestClick = ::onEndTestClicked.takeIf { state.isTest },
                         lang = lang,
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize(),
                     )
                 }
             }
@@ -266,12 +274,12 @@ class WarningActivity : ComponentActivity() {
                             isTest = latest.isTest,
                             isLocalWarning = latest.isLocalWarning,
                             extraActiveCount = snap.extraActiveCount(),
-                            isMuted = state.isMuted || snap.isMuted(state.eventId)
+                            isMuted = state.isMuted || snap.isMuted(state.eventId),
                         )
                     } else {
                         // Coexisting event set changed (added/evicted/stood-down)
                         state = state.copy(
-                            extraActiveCount = snap.extraActiveCount()
+                            extraActiveCount = snap.extraActiveCount(),
                         )
                     }
                 }
@@ -360,7 +368,10 @@ class WarningActivity : ComponentActivity() {
             if (!resolution.cardReplaced) {
                 return@launch
             }
-            if (!state.isMuted) siren.start()
+            if (!state.isMuted) {
+                siren.start()
+                vibrator.start()
+            }
             // Latency stamp (research-only): a coexisting event took the audible
             // channel on an already-shown screen.
             if (siren.isActive && next.eventId.isNotBlank() && !sameEvent) {
@@ -439,11 +450,10 @@ class WarningActivity : ComponentActivity() {
                     ) {
                         finish()
                     }
-                }
-                else if (message.eventId.isBlank()) {
+                } else if (message.eventId.isBlank()) {
                     android.util.Log.d(
                         TAG,
-                        "blank stand-down ignored; several events live"
+                        "blank stand-down ignored; several events live",
                     )
                 }
             }
@@ -452,7 +462,13 @@ class WarningActivity : ComponentActivity() {
 
     private fun onMuteClick() {
         val muted = !state.isMuted
-        if (muted) siren.mute() else siren.unmute()
+        if (muted) {
+            siren.mute()
+            vibrator.stop()
+        } else {
+            siren.unmute()
+            vibrator.start()
+        }
         if (state.eventId.isNotBlank()) {
             QuakeNetwork.from(applicationContext).lifecycleCoordinator.toggleMute(state.eventId)
         }
@@ -482,7 +498,8 @@ class WarningActivity : ComponentActivity() {
         testAutoEndTimer.arm(entryGen, eventId, isTest = state.isTest)
     }
 
-    private fun onSosLightClick() {        if (state.isSosLightOn) {
+    private fun onSosLightClick() {
+        if (state.isSosLightOn) {
             torch.stop()
             state = state.copy(isSosLightOn = false, isSosLightUnavailable = false)
             return
@@ -520,11 +537,12 @@ class WarningActivity : ComponentActivity() {
                     state.eventId,
                     cause = "activity-ended",
                     playedMs = played,
-                    stMs = System.currentTimeMillis()
-                )
+                    stMs = System.currentTimeMillis(),
+                ),
             )
         }
         siren.release()
+        vibrator.stop()
         QuakeNetwork.from(applicationContext).onWarningActivityDestroyed()
         torch.stop()
         super.onDestroy()
@@ -548,18 +566,18 @@ class WarningActivity : ComponentActivity() {
         isLocalWarning = getBooleanExtra(EXTRA_IS_LOCAL_WARNING, false),
         // Coexisting live events beyond the one shown (D-020); 0 preserves the
         // single-event card exactly.
-        extraActiveCount = getIntExtra(EXTRA_ACTIVE_COUNT, 0).coerceAtLeast(0)
+        extraActiveCount = getIntExtra(EXTRA_ACTIVE_COUNT, 0).coerceAtLeast(0),
     )
 
     /**
      * Chrome language frozen from the raising intent (D-030). Absent or
      * unrecognised degrades to EN — the pre-change behaviour — never to a mix.
      */
-    private fun Intent.alertLang(): DisplayLanguage =
-        DisplayLanguage.fromTagOrNull(getStringExtra(EXTRA_LANG)) ?: DisplayLanguage.EN
+    private fun Intent.alertLang(): DisplayLanguage = DisplayLanguage.fromTagOrNull(getStringExtra(EXTRA_LANG)) ?: DisplayLanguage.EN
 
     companion object {
         private const val TAG = "WarningActivity"
+
         /**
          * Safety timeout for a drill test (one minute): long enough to verify
          * the lock-screen wake, siren and controls, short enough that a
@@ -683,8 +701,11 @@ class WarningActivity : ComponentActivity() {
                 locationName = latest?.locationName ?: nextFromIntent.locationName,
                 isTest = latest?.isTest ?: nextFromIntent.isTest,
                 isLocalWarning = latest?.isLocalWarning ?: nextFromIntent.isLocalWarning,
-                isMuted = if (sameEvent) currentState.isMuted || snap.isMuted(nextFromIntent.eventId)
-                    else snap.isMuted(nextFromIntent.eventId),
+                isMuted = if (sameEvent) {
+                    currentState.isMuted || snap.isMuted(nextFromIntent.eventId)
+                } else {
+                    snap.isMuted(nextFromIntent.eventId)
+                },
                 isSosLightOn = currentState.isSosLightOn,
                 isSosLightUnavailable = currentState.isSosLightUnavailable,
                 extraActiveCount = snap.extraActiveCount(),
@@ -804,8 +825,7 @@ internal class TestAutoEndTimer(
  * that was displayed when the decision was made, captured before any suspension, so a
  * later `onNewIntent` can never be stood down by the old all-clear.
  */
-internal fun resolveStandDownTarget(messageEventId: String, displayedEventId: String): String =
-    messageEventId.ifBlank { displayedEventId }
+internal fun resolveStandDownTarget(messageEventId: String, displayedEventId: String): String = messageEventId.ifBlank { displayedEventId }
 
 /**
  * D-2: whether a resolve may close the screen after `ensureHydrated()` and
@@ -818,11 +838,10 @@ internal fun shouldFinishAfterEventResolved(
     displayedGen: Int,
     displayedEventId: String,
     targetEventId: String,
-): Boolean =
-    targetEventId.isNotBlank() &&
-        resolvedGen == currentGen &&
-        displayedGen == resolvedGen &&
-        displayedEventId == targetEventId
+): Boolean = targetEventId.isNotBlank() &&
+    resolvedGen == currentGen &&
+    displayedGen == resolvedGen &&
+    displayedEventId == targetEventId
 
 /**
  * D-2: whether a terminal publication may close the screen. It may only do so for the
@@ -834,10 +853,9 @@ internal fun shouldFinishFromTerminal(
     currentGen: Int,
     displayedEventId: String,
     terminalIds: Set<String>,
-): Boolean =
-    displayedGen == currentGen &&
-        displayedEventId.isNotBlank() &&
-        displayedEventId in terminalIds
+): Boolean = displayedGen == currentGen &&
+    displayedEventId.isNotBlank() &&
+    displayedEventId in terminalIds
 
 /**
  * D-2: whether a drill auto-end timer may still end the test. The timer may only fire
@@ -851,8 +869,7 @@ internal fun shouldAutoEndTest(
     armedEventId: String,
     displayedEventId: String,
     displayedIsTest: Boolean,
-): Boolean =
-    armedGen == currentGen &&
-        displayedGen == armedGen &&
-        displayedEventId == armedEventId &&
-        displayedIsTest
+): Boolean = armedGen == currentGen &&
+    displayedGen == armedGen &&
+    displayedEventId == armedEventId &&
+    displayedIsTest

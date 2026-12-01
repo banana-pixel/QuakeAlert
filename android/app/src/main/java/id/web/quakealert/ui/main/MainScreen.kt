@@ -58,6 +58,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import id.web.quakealert.R
@@ -179,6 +180,7 @@ fun MainScreen(
     isAlarmVolumeLow: Boolean = false,
     onEnableAlerts: () -> Unit = {},
     onAdjustVolume: () -> Unit = {},
+    onDismissLowVolume: () -> Unit = {},
     openSettingsTrigger: Int = 0,
 ) {
     var selected by rememberSaveable(stateSaver = MainDestinationSaver) {
@@ -225,7 +227,10 @@ fun MainScreen(
         containerColor = BackgroundGradientBottom,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 if (!alertsEnabled) {
                     AlertsDisabledBanner(
                         lang = lang,
@@ -241,6 +246,7 @@ fun MainScreen(
                     LowVolumeBanner(
                         lang = lang,
                         onAdjust = onAdjustVolume,
+                        onDismiss = onDismissLowVolume,
                     )
                 }
                 if (bannerUpdate != null) {
@@ -556,13 +562,14 @@ private fun ProtectionWarningBanner(
 private fun LowVolumeBanner(
     lang: DisplayLanguage,
     onAdjust: () -> Unit,
+    onDismiss: () -> Unit,
 ) {
     BottomActionBanner(
         title = if (lang == DisplayLanguage.ID) "Volume alarm rendah" else "Alarm volume is low",
         subtitle = if (lang == DisplayLanguage.ID) {
-            "Naikkan volume alarm agar suara peringatan terdengar."
+            "Naikkan volume agar sirene terdengar."
         } else {
-            "Raise alarm volume so earthquake sirens stay audible."
+            "Raise alarm volume so sirens stay audible."
         },
         actionLabel = if (lang == DisplayLanguage.ID) "Atur" else "Adjust",
         containerColor = ConnectingBadgeFill,
@@ -573,6 +580,7 @@ private fun LowVolumeBanner(
         iconTint = MmiOrange,
         actionColor = TextPrimary,
         onAction = onAdjust,
+        onDismiss = onDismiss,
     )
 }
 

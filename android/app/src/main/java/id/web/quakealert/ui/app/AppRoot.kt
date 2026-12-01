@@ -105,6 +105,7 @@ fun AppRoot(
                             isAlarmVolumeLow = state.isAlarmVolumeLow,
                             onEnableAlerts = viewModel::enableAlerts,
                             onAdjustVolume = viewModel::openAlarmVolumeSlider,
+                            onDismissLowVolume = viewModel::dismissLowVolumeBanner,
                             openSettingsTrigger = openSettingsTrigger,
                         )
                         if (showAddSensor) {

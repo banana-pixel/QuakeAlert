@@ -5,7 +5,9 @@
 package id.web.quakealert.ui.app
 
 import android.app.Application
+import android.content.Intent
 import android.media.AudioManager
+import android.provider.Settings
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import id.web.quakealert.data.AppSettingsRepository
@@ -84,6 +86,8 @@ class AppViewModel(
     private val systemState = MutableStateFlow(readSystemState(application))
 
     private val alarmVolumeLow = MutableStateFlow(readIsAlarmVolumeLow(application))
+
+    private val lowVolumeDismissed = MutableStateFlow(false)
 
     private fun readIsAlarmVolumeLow(context: Application): Boolean {
         val audioManager = context.getSystemService(AudioManager::class.java) ?: return false
@@ -164,7 +168,7 @@ class AppViewModel(
             startupPreferences,
             systemState,
             updateSnapshot,
-            alarmVolumeLow,
+            combine(alarmVolumeLow, lowVolumeDismissed) { low, dismissed -> low && !dismissed },
         ) { prefs, system, update, isVolumeLow ->
             if (!update.hydrated) {
                 AppUiState.Loading
@@ -240,16 +244,19 @@ class AppViewModel(
         }
     }
 
-    /** Opens the system alarm volume slider so the user can raise low alert volume in place. */
+    /** Opens the system Sound & Vibration settings so the user can raise alarm volume. */
     fun openAlarmVolumeSlider() {
-        val audioManager = getApplication<Application>().getSystemService(AudioManager::class.java) ?: return
+        val app = getApplication<Application>()
         runCatching {
-            audioManager.adjustStreamVolume(
-                AudioManager.STREAM_ALARM,
-                AudioManager.ADJUST_SAME,
-                AudioManager.FLAG_SHOW_UI,
+            app.startActivity(
+                Intent(Settings.ACTION_SOUND_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
         }
+    }
+
+    /** Dismisses the low-volume banner for the current session only. */
+    fun dismissLowVolumeBanner() {
+        lowVolumeDismissed.value = true
     }
 
     /** Dismisses the optional update banner for [versionCode] until a newer version ships. */

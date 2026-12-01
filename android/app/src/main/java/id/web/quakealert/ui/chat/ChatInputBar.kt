@@ -4,13 +4,24 @@
 
 package id.web.quakealert.ui.chat
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -62,12 +73,14 @@ fun ChatInputBar(
     canSend: Boolean,
     modifier: Modifier = Modifier,
     placeholder: String = "Message the mesh...",
-    sendDescription: String = "Send message"
+    sendDescription: String = "Send message",
 ) {
     Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(Dimens.ChatInputRowGap),
-        verticalAlignment = Alignment.CenterVertically
+        modifier = modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(if (canSend) Dimens.ChatInputRowGap else 0.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         val fieldShape = RoundedCornerShape(Dimens.ChatInputFieldRadius)
         BasicTextField(
@@ -75,12 +88,14 @@ fun ChatInputBar(
             onValueChange = onValueChange,
             modifier = Modifier
                 .weight(1f)
+                .heightIn(min = Dimens.ChatSendButtonSize)
+                .fillMaxHeight()
                 .clip(fieldShape)
                 .background(ChatInputFill, fieldShape)
                 .border(Dimens.BorderThin, CardBorder, fieldShape)
                 .padding(
                     horizontal = Dimens.ChatInputFieldPaddingHorizontal,
-                    vertical = Dimens.ChatInputFieldPaddingVertical
+                    vertical = Dimens.ChatInputFieldPaddingVertical,
                 ),
             textStyle = CardTitle,
             singleLine = true,
@@ -88,14 +103,29 @@ fun ChatInputBar(
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
             keyboardActions = KeyboardActions(onSend = { if (canSend) onSend() }),
             decorationBox = { innerTextField ->
-                if (value.isEmpty()) {
-                    Text(text = placeholder, style = CardTitle, color = TextSecondary)
+                Box(contentAlignment = Alignment.CenterStart) {
+                    if (value.isEmpty()) {
+                        Text(text = placeholder, style = CardTitle, color = TextSecondary)
+                    }
+                    innerTextField()
                 }
-                innerTextField()
-            }
+            },
         )
 
-        SendButton(onSend = onSend, canSend = canSend, description = sendDescription)
+        AnimatedVisibility(
+            visible = canSend,
+            enter = fadeIn(tween(220, easing = FastOutSlowInEasing)) +
+                expandHorizontally(tween(220, easing = FastOutSlowInEasing)),
+            exit = fadeOut(tween(220, easing = FastOutSlowInEasing)) +
+                shrinkHorizontally(tween(220, easing = FastOutSlowInEasing)),
+        ) {
+            SendButton(
+                onSend = onSend,
+                canSend = canSend,
+                description = sendDescription,
+                modifier = Modifier.fillMaxHeight(),
+            )
+        }
     }
 }
 
@@ -109,7 +139,7 @@ private fun SendButton(
     onSend: () -> Unit,
     canSend: Boolean,
     modifier: Modifier = Modifier,
-    description: String = "Send message"
+    description: String = "Send message",
 ) {
     val shape = RoundedCornerShape(Dimens.ChatSendButtonRadius)
 
@@ -122,15 +152,15 @@ private fun SendButton(
             .clickable(
                 enabled = canSend,
                 role = Role.Button,
-                onClick = onSend
+                onClick = onSend,
             ),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.Center,
     ) {
         Icon(
             painter = painterResource(id = R.drawable.ic_send),
             contentDescription = description,
             tint = TextPrimary,
-            modifier = Modifier.size(Dimens.ChatSendIconSize)
+            modifier = Modifier.size(Dimens.ChatSendIconSize),
         )
     }
 }
@@ -144,7 +174,7 @@ private fun ChatInputBarPreview() {
             onValueChange = {},
             onSend = {},
             canSend = false,
-            modifier = Modifier.padding(16.dp)
+            modifier = Modifier.padding(16.dp),
         )
     }
 }

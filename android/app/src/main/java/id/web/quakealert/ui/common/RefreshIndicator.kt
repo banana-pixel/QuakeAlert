@@ -11,16 +11,11 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
-import androidx.compose.material3.pulltorefresh.pullToRefreshIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -29,9 +24,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import id.web.quakealert.R
-import id.web.quakealert.ui.theme.CardBorder
-import id.web.quakealert.ui.theme.CardSurface
-import id.web.quakealert.ui.theme.Dimens
 
 /**
  * Shortest time the pull-to-refresh indicator stays on screen, in milliseconds.
@@ -71,8 +63,9 @@ internal fun remainingRefreshHoldMs(
 ): Long = (minimumMs - elapsedMs).coerceIn(0L, minimumMs)
 
 /**
- * Branded pull-to-refresh indicator showing the QuakeAlert logo: scales and
- * rotates gently with the pull distance, then pulses smoothly while refreshing.
+ * Branded pull-to-refresh indicator showing the QuakeAlert logo in the
+ * background space revealed as the user pulls down: no circle container and
+ * no spinning, just a smooth reveal and a gentle pulse while refreshing.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -99,28 +92,19 @@ fun QuakePullToRefreshIndicator(
 
     Box(
         modifier = modifier
-            .pullToRefreshIndicator(
-                state = state,
-                isRefreshing = isRefreshing,
-                containerColor = CardSurface,
-                threshold = PullToRefreshDefaults.PositionalThreshold,
-            )
-            .size(40.dp)
-            .background(CardSurface, CircleShape)
-            .border(Dimens.BorderThin, CardBorder, CircleShape)
-            .padding(8.dp),
+            .padding(top = 12.dp)
+            .size(32.dp),
         contentAlignment = Alignment.Center,
     ) {
         Image(
             painter = painterResource(id = R.drawable.ic_quake_logo),
             contentDescription = null,
             modifier = Modifier.graphicsLayer {
-                val fraction = state.distanceFraction.coerceIn(0f, 1.2f)
-                val pullScale = if (isRefreshing) 1f else (0.6f + 0.4f * fraction.coerceAtMost(1f))
+                val fraction = state.distanceFraction.coerceIn(0f, 1f)
+                val pullScale = if (isRefreshing) 1f else (0.75f + 0.25f * fraction)
                 scaleX = pullScale * pulseScale
                 scaleY = pullScale * pulseScale
-                rotationZ = if (isRefreshing) 0f else fraction * 35f
-                alpha = if (isRefreshing) 1f else fraction.coerceIn(0f, 1f)
+                alpha = if (isRefreshing) 1f else fraction
             },
         )
     }

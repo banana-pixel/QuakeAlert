@@ -4,26 +4,44 @@
 
 package id.web.quakealert.ui.chat
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import id.web.quakealert.R
@@ -35,10 +53,14 @@ import id.web.quakealert.ui.common.QuakeEmptyState
 import id.web.quakealert.ui.common.QuakeErrorState
 import id.web.quakealert.ui.common.QuakeLoadingState
 import id.web.quakealert.ui.common.fadingEdges
+import id.web.quakealert.ui.theme.CardBorder
 import id.web.quakealert.ui.theme.CardSubtitle
+import id.web.quakealert.ui.theme.CardSurface
 import id.web.quakealert.ui.theme.Dimens
 import id.web.quakealert.ui.theme.QuakeAlertTheme
+import id.web.quakealert.ui.theme.TextPrimary
 import id.web.quakealert.ui.theme.TextSecondary
+import kotlinx.coroutines.launch
 
 /**
  * Stateful entry point that connects [ChatViewModel] to the stateless
@@ -55,7 +77,7 @@ fun ChatRoute(
     showTopBar: Boolean = true,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
-    viewModel: ChatViewModel = viewModel()
+    viewModel: ChatViewModel = viewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lang by viewModel.displayLang.collectAsStateWithLifecycle()
@@ -73,7 +95,7 @@ fun ChatRoute(
         onLoadOlder = viewModel::onLoadOlder,
         showTopBar = showTopBar,
         listState = listState,
-        modifier = modifier
+        modifier = modifier,
     )
 }
 
@@ -104,14 +126,14 @@ fun ChatScreen(
     onLoadOlder: () -> Unit = {},
     showTopBar: Boolean = true,
     modifier: Modifier = Modifier,
-    listState: LazyListState = rememberLazyListState()
+    listState: LazyListState = rememberLazyListState(),
 ) {
     val strings = remember(lang) { chatStrings(lang) }
     Column(
         modifier = modifier
             .fillMaxSize()
             .imePadding()
-            .padding(horizontal = Dimens.ScreenHorizontalPadding)
+            .padding(horizontal = Dimens.ScreenHorizontalPadding),
     ) {
         // --- Static header: title + channel card -----------------------------
         if (showTopBar) {
@@ -123,7 +145,7 @@ fun ChatScreen(
             onSwitchChannel = onSwitchChannelClicked,
             switchToGlobalLabel = strings.switchGlobal,
             switchToAreaLabel = strings.switchArea,
-            modifier = Modifier.padding(top = Dimens.HeaderSectionGap)
+            modifier = Modifier.padding(top = Dimens.HeaderSectionGap),
         )
 
         // One line naming the only limitation the user can act on: no regional room
@@ -136,7 +158,7 @@ fun ChatScreen(
                 color = TextSecondary,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = Dimens.ChatListTopPadding)
+                    .padding(top = Dimens.ChatListTopPadding),
             )
         }
 
@@ -159,8 +181,18 @@ fun ChatScreen(
         // content merely appearing — not on the item count, which would drag the list
         // back down every time an older page landed above the user's reading position.
         val newestIndex = uiState.items.lastIndex
+        val scope = rememberCoroutineScope()
         LaunchedEffect(uiState.channel.channelName, newestIndex >= 0) {
             if (newestIndex >= 0) listState.scrollToItem(newestIndex)
+        }
+        val lastItem = uiState.items.lastOrNull()
+        LaunchedEffect(lastItem) {
+            if (newestIndex >= 0) {
+                val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+                if (!listState.canScrollForward || lastVisible >= newestIndex - 2) {
+                    listState.animateScrollToItem(newestIndex)
+                }
+            }
         }
 
         // --- Body: loading / error / empty / the conversation ----------------
@@ -175,7 +207,7 @@ fun ChatScreen(
             uiState.isError -> QuakeErrorState(
                 copy = uiState.errorCopy ?: GenericErrorCopy,
                 onRetry = onRetry,
-                modifier = bodyModifier
+                modifier = bodyModifier,
             )
 
             // An empty room is a valid answer, not a failure: retention is 7 days, so
@@ -184,47 +216,81 @@ fun ChatScreen(
                 icon = R.drawable.ic_nav_chat,
                 message = strings.emptyTitle,
                 subtitle = strings.emptySubtitle,
-                modifier = bodyModifier
+                modifier = bodyModifier,
             )
 
-            else -> LazyColumn(
-                state = listState,
-                modifier = bodyModifier.fadingEdges(),
-                contentPadding = PaddingValues(
-                    top = Dimens.ChatListTopPadding,
-                    bottom = Dimens.ChatListBottomPadding
-                ),
-                verticalArrangement = Arrangement.spacedBy(Dimens.ChatMessageSpacing)
-            ) {
-                // Above the oldest bubble, so the affordance sits where the content it
-                // is fetching will appear.
-                if (uiState.isLoadingOlder) {
-                    item(key = "loading-older", contentType = "loading-older") {
-                        Text(
-                            text = strings.loadingOlder,
-                            style = CardSubtitle,
-                            color = TextSecondary,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+            else -> Box(modifier = bodyModifier) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .fadingEdges(),
+                    contentPadding = PaddingValues(
+                        top = Dimens.ChatListTopPadding,
+                        bottom = Dimens.ChatListBottomPadding,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.ChatMessageSpacing),
+                ) {
+                    // Above the oldest bubble, so the affordance sits where the content it
+                    // is fetching will appear.
+                    if (uiState.isLoadingOlder) {
+                        item(key = "loading-older", contentType = "loading-older") {
+                            Text(
+                                text = strings.loadingOlder,
+                                style = CardSubtitle,
+                                color = TextSecondary,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+
+                    items(
+                        items = uiState.items,
+                        key = { it.id },
+                        contentType = { it::class },
+                    ) { item ->
+                        when (item) {
+                            is ChatListItem.Message -> ChatBubble(
+                                message = item.message,
+                                sendingLabel = strings.sending,
+                                notSentLabel = strings.notSentRetry,
+                                onRetry = { onRetrySend(item.message.id) },
+                            )
+
+                            is ChatListItem.DateSeparator ->
+                                ChatDateSeparatorRow(separator = item.separator)
+                        }
                     }
                 }
 
-                items(
-                    items = uiState.items,
-                    key = { it.id },
-                    contentType = { it::class }
-                ) { item ->
-                    when (item) {
-                        is ChatListItem.Message -> ChatBubble(
-                            message = item.message,
-                            sendingLabel = strings.sending,
-                            notSentLabel = strings.notSentRetry,
-                            onRetry = { onRetrySend(item.message.id) }
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = listState.canScrollForward && newestIndex >= 0,
+                    enter = fadeIn(tween(180, easing = FastOutSlowInEasing)),
+                    exit = fadeOut(tween(180, easing = FastOutSlowInEasing)),
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(bottom = 12.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(CardSurface, CircleShape)
+                            .border(Dimens.BorderThin, CardBorder, CircleShape)
+                            .clickable {
+                                scope.launch {
+                                    if (newestIndex >= 0) listState.animateScrollToItem(newestIndex)
+                                }
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.KeyboardArrowDown,
+                            contentDescription = "Scroll to bottom",
+                            tint = TextPrimary,
+                            modifier = Modifier.size(20.dp),
                         )
-
-                        is ChatListItem.DateSeparator ->
-                            ChatDateSeparatorRow(separator = item.separator)
                     }
                 }
             }
@@ -238,7 +304,7 @@ fun ChatScreen(
             canSend = uiState.canSend,
             placeholder = strings.inputPlaceholder,
             sendDescription = strings.sendDescription,
-            modifier = Modifier.padding(bottom = Dimens.ChatInputBottomPadding)
+            modifier = Modifier.padding(bottom = Dimens.ChatInputBottomPadding),
         )
     }
 }
@@ -252,19 +318,19 @@ private fun ChatScreenPreview() {
                 items = listOf(
                     ChatListItem.DateSeparator(ChatDateSeparator("s", "Today")),
                     ChatListItem.Message(
-                        ChatMessage("1", ChatAuthor.OTHER, "Rescue Team", "Anyone near Cimahi feeling the aftershocks?", "09:38")
+                        ChatMessage("1", ChatAuthor.OTHER, "Rescue Team", "Anyone near Cimahi feeling the aftershocks?", "09:38"),
                     ),
                     ChatListItem.Message(
-                        ChatMessage("2", ChatAuthor.ME, "You", "Yes, felt a light tremor. Everyone safe here.", "09:39")
+                        ChatMessage("2", ChatAuthor.ME, "You", "Yes, felt a light tremor. Everyone safe here.", "09:39"),
                     ),
                     ChatListItem.Message(
-                        ChatMessage("3", ChatAuthor.OTHER, "Ayu", "Stay away from the old building on Jl. Merdeka.", "09:40")
-                    )
-                )
+                        ChatMessage("3", ChatAuthor.OTHER, "Ayu", "Stay away from the old building on Jl. Merdeka.", "09:40"),
+                    ),
+                ),
             ),
             onDraftChanged = {},
             onSendClicked = {},
-            onSwitchChannelClicked = {}
+            onSwitchChannelClicked = {},
         )
     }
 }
