@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -380,11 +381,29 @@ func run(log *slog.Logger) error {
 		DownloadURL:             cfg.AppDownloadURL,
 		ReleaseNotes:            cfg.AppReleaseNotes,
 	})
+	var (
+		wsChanMu    sync.Mutex
+		wsChanCache = make(map[string]struct {
+			ids []string
+			exp time.Time
+		})
+	)
+	const wsChanCacheTTL = 15 * time.Second
+	const wsChanCacheMax = 10_000
+
 	hub.SetChannelResolver(func(r *http.Request) []string {
 		userID, ok := api.UserIDFromContext(r.Context())
 		if !ok {
 			return nil
 		}
+		now := time.Now()
+		wsChanMu.Lock()
+		if entry, hit := wsChanCache[userID]; hit && now.Before(entry.exp) {
+			wsChanMu.Unlock()
+			return entry.ids
+		}
+		wsChanMu.Unlock()
+
 		channels, err := st.ListChatChannels(r.Context(), userID)
 		if err != nil {
 			log.Warn("gagal membaca kanal chat untuk klien ws", "err", err)
@@ -396,6 +415,22 @@ func run(log *slog.Logger) error {
 		for _, c := range channels {
 			ids = append(ids, c.ChannelID)
 		}
+
+		wsChanMu.Lock()
+		if len(wsChanCache) >= wsChanCacheMax {
+			for k, v := range wsChanCache {
+				if !now.Before(v.exp) {
+					delete(wsChanCache, k)
+				}
+			}
+		}
+		if len(wsChanCache) < wsChanCacheMax {
+			wsChanCache[userID] = struct {
+				ids []string
+				exp time.Time
+			}{ids: ids, exp: now.Add(wsChanCacheTTL)}
+		}
+		wsChanMu.Unlock()
 		return ids
 	})
 	// Retensi chat: goroutine terjadwal, bukan pg_cron — ekstensi itu belum tentu

@@ -720,7 +720,7 @@ func (s *Store) FcmTokenByPseudonym(ctx context.Context, pseudonym string) (stri
 // dispatch. FCM HTTP v1 mengirim satu request per token, jadi batas ini menjaga
 // fan-out satu gempa tetap terikat; sisanya tetap terjangkau lewat topic
 // broadcast yang dipakai dispatch sebagai fallback.
-const maxFCMTokensPerEvent = 2000
+const maxFCMTokensPerEvent = 50000
 
 // fcmTokenMaxIdle membuang token instalasi mati: perangkat yang tidak pernah
 // menyentuh API selama ini hampir pasti sudah uninstall, dan token-nya hanya

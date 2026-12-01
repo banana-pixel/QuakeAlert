@@ -25,9 +25,13 @@ import (
 // rerollWindow adalah cooldown reroll pseudonym (kontrak: 1x/60s per user).
 const rerollWindow = 60 * time.Second
 
-// authWindow adalah batas pembuatan profil anonim per-IP (anti spam:
-// POST /auth/anonymous menciptakan baris user_profiles baru tanpa identitas).
-const authWindow = 30 * time.Second
+// authIPBurstMax/Window membatasi pembuatan profil anonim per-IP dengan
+// burst allowance agar pengguna di balik CGNAT/Wi-Fi bersama tidak saling
+// mengunci saat lonjakan trafik, sementara spam masif tetap tertahan.
+const (
+	authIPBurstMax    = 20
+	authIPBurstWindow = 60 * time.Second
+)
 
 // Dua cooldown provisioning. RateLimiter berkontrak cooldown (satu aksi per
 // window), bukan penghitung, jadi angka "per jam" dijabarkan sebagai window:
@@ -256,6 +260,7 @@ type Server struct {
 	prelimBench PrelimTestBenchFunc
 
 	chatIPBurst *chatBurstLimiter
+	authIPBurst *chatBurstLimiter
 
 	ioTimeout time.Duration
 
@@ -275,6 +280,7 @@ func NewServer(repo Repo, cipher SecretEncryptor, limiter RateLimiter, mqtt MQTT
 		auth:        auth,
 		log:         log,
 		chatIPBurst: newChatBurstLimiter(chatIPBurstMax, chatIPBurstWindow),
+		authIPBurst: newChatBurstLimiter(authIPBurstMax, authIPBurstWindow),
 		ioTimeout:   defaultRequestIOTimeout,
 	}
 }
@@ -819,16 +825,8 @@ type anonymousAuthResponse struct {
 // milik kolom) agar nilainya sudah tersedia sebelum INSERT dan dapat langsung
 // dipakai sebagai klaim `sub` tanpa round-trip kedua.
 func (s *Server) HandleAnonymousAuth(w http.ResponseWriter, r *http.Request) {
-	// Anti-spam: batasi pembuatan profil anonim per-IP (endpoint publik tanpa
-	// identitas, jadi IP adalah satu-satunya kunci yang tersedia). Setelah
-	// authWindow, IP dipersilakan membuat profil baru lagi.
-	allowed, err := s.limiter.Allow(r.Context(), "auth:"+clientIP(r), authWindow)
-	if err != nil {
-		s.log.Error("rate limiter error (auth)", "err", err)
-		writeError(w, http.StatusInternalServerError, "INTERNAL", "gagal memeriksa rate limit")
-		return
-	}
-	if !allowed {
+	// Anti-spam: batasi burst pembuatan profil anonim per-IP (ramah CGNAT).
+	if !s.authIPBurst.Allow(clientIP(r), time.Now()) {
 		writeError(w, http.StatusTooManyRequests, "RATE_LIMITED", "terlalu banyak pendaftaran, coba lagi nanti")
 		return
 	}

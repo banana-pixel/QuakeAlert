@@ -13,8 +13,8 @@ func TestBuildPoolConfig_DefaultsAndStatementTimeout(t *testing.T) {
 	if err != nil {
 		t.Fatalf("buildPoolConfig default error: %v", err)
 	}
-	if cfg.MaxConns != 8 || cfg.MinConns != 2 {
-		t.Fatalf("conns = (%d, %d), mau (8, 2)", cfg.MaxConns, cfg.MinConns)
+	if cfg.MaxConns != 25 || cfg.MinConns != 4 {
+		t.Fatalf("conns = (%d, %d), mau (25, 4)", cfg.MaxConns, cfg.MinConns)
 	}
 	if cfg.MaxConnIdleTime != 5*time.Minute {
 		t.Fatalf("MaxConnIdleTime = %v, mau 5m", cfg.MaxConnIdleTime)

@@ -28,7 +28,7 @@ import (
 func (s *Server) Router(wsHandler http.HandlerFunc, log *slog.Logger) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
-	r.Use(middleware.RealIP)
+	r.Use(TrustedProxyRealIP)
 	r.Use(middleware.Recoverer)
 	r.Use(RequestTimeoutMiddleware(s.ioTimeout))
 

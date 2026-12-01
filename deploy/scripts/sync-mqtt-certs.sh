@@ -24,8 +24,8 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-COMPOSE=${COMPOSE:-docker compose -f docker-compose.prod.yml}
 ENV_FILE=${ENV_FILE:-.env.prod}
+COMPOSE=${COMPOSE:-docker compose -f docker-compose.prod.yml --env-file "$ENV_FILE"}
 
 # MQTT_DOMAIN dibaca dari .env.prod agar hanya ada satu tempat yang menyebut
 # hostname broker (Caddyfile membacanya dari env yang sama).

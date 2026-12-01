@@ -31,10 +31,15 @@ const (
 // halus dapat ditambahkan kemudian).
 const GeoTopic = "geo_alert_all"
 
-// fcmTimeout membatasi durasi satu pengiriman FCM HTTP v1. Dipakai pada jalur
-// ASYNC (goroutine terpisah) agar kegagalan/lambatnya FCM tidak pernah
-// memblokir jalur konsensus life-safety.
-const fcmTimeout = 10 * time.Second
+// fcmTimeout membatasi durasi satu pengiriman FCM HTTP v1 (topic/resolve).
+// fcmFanoutTimeout memberi budget lebih panjang untuk fan-out ribuan token.
+// fcmPerReqTimeout membatasi satu panggilan token agar satu soket lambat
+// tidak menahan worker fan-out terlalu lama.
+const (
+	fcmTimeout       = 10 * time.Second
+	fcmFanoutTimeout = 45 * time.Second
+	fcmPerReqTimeout = 5 * time.Second
+)
 
 // defaultResolveAfter adalah waktu COOLDOWN_RUNNING -> RESOLVED bila tidak
 // dikonfigurasi (SYSTEM_SPEC: 90 detik).
@@ -85,7 +90,7 @@ const AlertRadiusKm = 200
 // maxFCMConcurrency membatasi request FCM paralel per event. HTTP v1 tidak
 // punya endpoint batch, jadi satu event berarti satu request per token; batas
 // ini menjaga fan-out tidak menghabiskan koneksi keluar.
-const maxFCMConcurrency = 16
+const maxFCMConcurrency = 64
 
 // emissionWriter menerima satu baris keputusan dispatch. Implementasi:
 // *ledger.Writer. Interface, dan bukan tipe konkret, dengan alasan yang sama
@@ -265,7 +270,7 @@ func (d *Dispatcher) dispatchFCM(msg *AlertMessage, wsCount int) {
 	severe := IsSevere(msg.MMI, msg.PGAGal)
 	guarded := d.guardBlocksGeoTopic(msg)
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), fcmTimeout)
+		ctx, cancel := context.WithTimeout(context.Background(), fcmFanoutTimeout)
 		defer cancel()
 
 		if severe && !guarded {
@@ -524,11 +529,13 @@ func (d *Dispatcher) sendToTokens(ctx context.Context, tokens []string, data map
 		go func(token string) {
 			defer wg.Done()
 			defer func() { <-sem }()
-			err := d.fcm.Send(ctx, &FCMMessage{
+			rctx, rcancel := context.WithTimeout(ctx, fcmPerReqTimeout)
+			err := d.fcm.Send(rctx, &FCMMessage{
 				Token:    token,
 				Data:     data,
 				Priority: "HIGH",
 			})
+			rcancel()
 			if err != nil {
 				failed.Add(1)
 				// Token tidak ikut dicatat: itu identifier perangkat.

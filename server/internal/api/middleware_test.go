@@ -120,3 +120,75 @@ func TestAuthMiddlewares(t *testing.T) {
 		})
 	}
 }
+
+func TestTrustedProxyRealIP(t *testing.T) {
+	cases := []struct {
+		name       string
+		remoteAddr string
+		cfIP       string
+		xff        string
+		want       string
+	}{
+		{
+			name:       "trusted docker proxy uses CF-Connecting-IP",
+			remoteAddr: "172.18.0.5:43210",
+			cfIP:       "180.247.241.92",
+			xff:        "10.0.0.1, 172.70.93.41",
+			want:       "180.247.241.92",
+		},
+		{
+			name:       "trusted proxy falls back to rightmost public XFF",
+			remoteAddr: "172.18.0.5:43210",
+			xff:        "1.2.3.4, 180.247.241.92, 10.0.0.2",
+			want:       "180.247.241.92",
+		},
+		{
+			name:       "untrusted public peer cannot spoof CF-Connecting-IP",
+			remoteAddr: "198.51.100.10:5555",
+			cfIP:       "1.1.1.1",
+			xff:        "2.2.2.2",
+			want:       "198.51.100.10:5555",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var got string
+			h := TrustedProxyRealIP(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+				got = r.RemoteAddr
+			}))
+			req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+			req.RemoteAddr = tc.remoteAddr
+			if tc.cfIP != "" {
+				req.Header.Set("CF-Connecting-IP", tc.cfIP)
+			}
+			if tc.xff != "" {
+				req.Header.Set("X-Forwarded-For", tc.xff)
+			}
+			h.ServeHTTP(httptest.NewRecorder(), req)
+			if got != tc.want {
+				t.Fatalf("RemoteAddr = %q, mau %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestAuthAnonymous_CGNATBurstAllowed(t *testing.T) {
+	repo := &fakeRepo{profileCreatedAt: time.Unix(1_700_000_000, 0).UTC()}
+	h := newTestServer(repo, NewMemoryRateLimiter())
+
+	for i := 0; i < authIPBurstMax; i++ {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/anonymous", nil)
+		req.RemoteAddr = "180.247.241.92:12345"
+		rec := do(h, req)
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("request %d status = %d, mau 201", i+1, rec.Code)
+		}
+	}
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/anonymous", nil)
+	req.RemoteAddr = "180.247.241.92:12345"
+	if rec := do(h, req); rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("exceeded burst status = %d, mau 429", rec.Code)
+	}
+}

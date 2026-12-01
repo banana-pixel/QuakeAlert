@@ -13,8 +13,8 @@ import (
 
 // Pool config sesuai .clinerules/10 #1 dan DB-001 (max lifetime + statement timeout).
 const (
-	maxConns              = 8
-	minConns              = 2
+	maxConns              = 25
+	minConns              = 4
 	maxConnIdleTime       = 5 * time.Minute
 	maxConnLifetime       = 30 * time.Minute
 	maxConnLifetimeJitter = 5 * time.Minute

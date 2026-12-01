@@ -7,7 +7,9 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net"
 	"net/http"
+	"net/netip"
 	"strings"
 	"time"
 )
@@ -120,4 +122,67 @@ func RequestTimeoutMiddleware(timeout time.Duration) func(http.Handler) http.Han
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
+}
+
+// TrustedProxyRealIP mengekstrak IP klien asli dari header proxy hanya ketika
+// koneksi langsung berasal dari proxy privat/loopback (mis. Caddy di jaringan
+// Docker). Koneksi langsung dari IP publik mengabaikan header proxy untuk
+// mencegah spoofing IP pada rate-limiter.
+func TrustedProxyRealIP(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if ip := extractTrustedClientIP(r); ip != "" {
+			r.RemoteAddr = ip
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func extractTrustedClientIP(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	peer, err := netip.ParseAddr(strings.TrimSpace(host))
+	if err != nil {
+		return ""
+	}
+	// Hanya percaya header forwarded bila peer langsung adalah loopback/privat.
+	if !peer.IsLoopback() && !peer.IsPrivate() {
+		return ""
+	}
+	if cf := parseSingleIP(r.Header.Get("CF-Connecting-IP")); cf != "" {
+		return cf
+	}
+	if xri := parseSingleIP(r.Header.Get("X-Real-IP")); xri != "" {
+		return xri
+	}
+	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+		parts := strings.Split(xff, ",")
+		// Ambil IP paling kanan yang bukan alamat privat/loopback (ditambahkan
+		// oleh proxy tepercaya paling dekat dengan klien).
+		for i := len(parts) - 1; i >= 0; i-- {
+			if candidate := parseSingleIP(parts[i]); candidate != "" {
+				addr, perr := netip.ParseAddr(candidate)
+				if perr == nil && !addr.IsLoopback() && !addr.IsPrivate() {
+					return candidate
+				}
+			}
+		}
+		if first := parseSingleIP(parts[0]); first != "" {
+			return first
+		}
+	}
+	return ""
+}
+
+func parseSingleIP(raw string) string {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return ""
+	}
+	addr, err := netip.ParseAddr(s)
+	if err != nil {
+		return ""
+	}
+	return addr.String()
 }

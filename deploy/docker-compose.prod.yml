@@ -29,10 +29,13 @@ x-logging: &default_logging
 services:
   # --- Reverse proxy: satu-satunya pintu HTTP(S) -----------------------------
   caddy:
-    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    build:
+      context: ./caddy
+      dockerfile: Dockerfile
+    image: quakealert-caddy:prod
     container_name: quakealert-caddy
     restart: unless-stopped
-    mem_limit: 96m
+    mem_limit: 512m
     logging: *default_logging
     ports:
       - "80:80"    # ACME HTTP-01 + redirect ke HTTPS
@@ -42,6 +45,7 @@ services:
       API_DOMAIN: ${API_DOMAIN:?API_DOMAIN wajib (mis. api.quakealert.web.id)}
       MQTT_DOMAIN: ${MQTT_DOMAIN:?MQTT_DOMAIN wajib (mis. broker.quakealert.web.id)}
       ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL wajib untuk peringatan kedaluwarsa}
+      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:?CLOUDFLARE_API_TOKEN wajib untuk ACME DNS-01}
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro,z
       # caddy_data menyimpan kunci akun ACME dan sertifikat. HARUS persisten:
@@ -68,10 +72,11 @@ services:
     image: quakealert-server:${VERSION:-prod}
     container_name: quakealert-server
     restart: unless-stopped
-    mem_limit: 256m
+    mem_limit: 1536m
     logging: *default_logging
     # Tanpa `ports:` — dijangkau caddy sebagai server:8080 di jaringan internal.
     environment:
+      GOMEMLIMIT: "1200MiB"
       HTTP_ADDR: ":8080"
       DATABASE_URL: "postgres://quakealert:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD wajib}@postgis:5432/quakealert?sslmode=disable"
       REDIS_URL: "redis://redis:6379/0"
@@ -174,7 +179,7 @@ services:
     image: imresamu/postgis@sha256:817959c176e1ceaab0da093fffb2be2152ca46bd1c3ab20d1b0cc67df57f7b5c
     container_name: quakealert-postgis
     restart: unless-stopped
-    mem_limit: 350m
+    mem_limit: 1536m
     logging: *default_logging
     environment:
       POSTGRES_USER: quakealert
@@ -183,9 +188,9 @@ services:
     command:
       - "postgres"
       - "-c"
-      - "max_connections=20"
+      - "max_connections=60"
       - "-c"
-      - "shared_buffers=96MB"
+      - "shared_buffers=384MB"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -217,14 +222,14 @@ services:
     image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     container_name: quakealert-redis
     restart: unless-stopped
-    mem_limit: 64m
+    mem_limit: 256m
     logging: *default_logging
     command:
       - "redis-server"
       - "--maxmemory"
-      - "48mb"
+      - "192mb"
       - "--maxmemory-policy"
-      - "noeviction"
+      - "allkeys-lru"
       - "--save"
       - ""
     healthcheck:
@@ -238,7 +243,7 @@ services:
     image: eclipse-mosquitto:2@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4
     container_name: quakealert-mosquitto
     restart: unless-stopped
-    mem_limit: 96m
+    mem_limit: 256m
     logging: *default_logging
     ports:
       - "8883:8883"

@@ -124,11 +124,16 @@ func NewHTTPV1Sender(ctx context.Context, projectID string, serviceAccountJSON [
 	if err != nil {
 		return nil, fmt.Errorf("parse service account: %w", err)
 	}
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.MaxIdleConns = 128
+	transport.MaxIdleConnsPerHost = 128
+	transport.IdleConnTimeout = 90 * time.Second
+
 	client := &http.Client{
 		Timeout: 10 * time.Second,
 		Transport: &oauth2.Transport{
 			Source: creds.TokenSource,
-			Base:   http.DefaultTransport,
+			Base:   transport,
 		},
 	}
 	return &HTTPV1Sender{
