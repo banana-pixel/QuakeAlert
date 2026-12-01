@@ -38,10 +38,6 @@ import id.web.quakealert.domain.WsAlertMessage
 import id.web.quakealert.domain.normalizeRecord
 import id.web.quakealert.domain.saturatingAdd
 import id.web.quakealert.ui.warning.WarningActivity
-import java.util.Collections
-import java.util.concurrent.atomic.AtomicInteger
-import kotlin.coroutines.cancellation.CancellationException
-import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -54,6 +50,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.Collections
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.roundToInt
 
 enum class BuildQuality { FULL, MINIMAL }
 
@@ -96,8 +96,7 @@ data class ImmutableBoardState(
         return (total - if (selectedId() == null) 0 else 1).coerceAtLeast(0)
     }
 
-    fun selectedId(): String? =
-        fullEntries.values.lastOrNull { it.sounded }?.eventId ?: fullEntries.keys.lastOrNull()
+    fun selectedId(): String? = fullEntries.values.lastOrNull { it.sounded }?.eventId ?: fullEntries.keys.lastOrNull()
 
     fun isMuted(eventId: String): Boolean = fullEntries[eventId]?.muted ?: false
 
@@ -152,12 +151,11 @@ data class CoordinatorSnapshot(
      * Authoritative check whether [eventId] is currently active in either the in-app presentation
      * store ([activeAlerts], including slotless B2-A alerts) or [boardState].
      */
-    fun isEventActive(eventId: String): Boolean =
-        eventId.isNotBlank() && (
-            activeAlerts.containsKey(eventId) ||
-                boardState.fullEntries.containsKey(eventId) ||
-                boardState.collapsedIds.contains(eventId)
-            )
+    fun isEventActive(eventId: String): Boolean = eventId.isNotBlank() && (
+        activeAlerts.containsKey(eventId) ||
+            boardState.fullEntries.containsKey(eventId) ||
+            boardState.collapsedIds.contains(eventId)
+        )
 
     /**
      * Total number of coexisting active events beyond the primary displayed one,
@@ -171,8 +169,7 @@ data class CoordinatorSnapshot(
     /**
      * Whether [eventId] is muted in either [boardState] or [mutedEventIds] (for slotless B2-A alerts).
      */
-    fun isMuted(eventId: String): Boolean =
-        boardState.isMuted(eventId) || mutedEventIds.contains(eventId)
+    fun isMuted(eventId: String): Boolean = boardState.isMuted(eventId) || mutedEventIds.contains(eventId)
 
     companion object {
         val EMPTY = CoordinatorSnapshot()
@@ -248,17 +245,17 @@ fun validateRawExtrasD7Strict(
 
     if (rawEventId !is String || rawEventId.isBlank() || rawEventId != expectedEventId) {
         throw IllegalArgumentException(
-            "D7 violation: ${WarningActivity.EXTRA_EVENT_ID} must be non-blank String == '$expectedEventId', got ${rawEventId?.javaClass?.name}($rawEventId)"
+            "D7 violation: ${WarningActivity.EXTRA_EVENT_ID} must be non-blank String == '$expectedEventId', got ${rawEventId?.javaClass?.name}($rawEventId)",
         )
     }
     if (rawIsTest !is Boolean || rawIsTest != expectedIsTest) {
         throw IllegalArgumentException(
-            "D7 violation: ${WarningActivity.EXTRA_IS_TEST} must be Boolean == $expectedIsTest, got ${rawIsTest?.javaClass?.name}($rawIsTest)"
+            "D7 violation: ${WarningActivity.EXTRA_IS_TEST} must be Boolean == $expectedIsTest, got ${rawIsTest?.javaClass?.name}($rawIsTest)",
         )
     }
     if (rawIsLocalWarning !is Boolean || rawIsLocalWarning != expectedIsLocalWarning) {
         throw IllegalArgumentException(
-            "D7 violation: ${WarningActivity.EXTRA_IS_LOCAL_WARNING} must be Boolean == $expectedIsLocalWarning, got ${rawIsLocalWarning?.javaClass?.name}($rawIsLocalWarning)"
+            "D7 violation: ${WarningActivity.EXTRA_IS_LOCAL_WARNING} must be Boolean == $expectedIsLocalWarning, got ${rawIsLocalWarning?.javaClass?.name}($rawIsLocalWarning)",
         )
     }
 
@@ -283,7 +280,10 @@ fun validateIntentD7ExtrasStrict(
 
     return validateRawExtrasD7Strict(
         containsKey = { bundle.containsKey(it) },
-        getExtra = { @Suppress("DEPRECATION") bundle.get(it) },
+        getExtra = {
+            @Suppress("DEPRECATION")
+            bundle.get(it)
+        },
         expectedEventId = expectedEventId,
         expectedIsTest = expectedIsTest,
         expectedIsLocalWarning = expectedIsLocalWarning,
@@ -540,10 +540,8 @@ class QuakeAlertLifecycleCoordinator(
      * Launches non-blocking startup hydration and post-hydration reconciliation on [scope] (CKPT-T04-058 C1/C4).
      * Safe to invoke from `Application.onCreate()` on Android's main thread.
      */
-    fun startStartupHydration(timeoutMs: Long = L5_HYDRATION_BUDGET_MS): Job {
-        return scope.launch(drainerDispatcher) {
-            ensureHydrated(timeoutMs)
-        }
+    fun startStartupHydration(timeoutMs: Long = L5_HYDRATION_BUDGET_MS): Job = scope.launch(drainerDispatcher) {
+        ensureHydrated(timeoutMs)
     }
 
     /**
@@ -949,6 +947,7 @@ class QuakeAlertLifecycleCoordinator(
                 when {
                     allLiveIds.isEmpty() ->
                         ActiveAlertBoard.StandDownResult(emptyList(), board.selectedId(), false)
+
                     allLiveIds.size == 1 -> {
                         val singleOnBoard = board.standDown(targetId)
                         ActiveAlertBoard.StandDownResult(
@@ -957,6 +956,7 @@ class QuakeAlertLifecycleCoordinator(
                             removedAny = true,
                         )
                     }
+
                     else -> {
                         logDebugSafe("blank stand-down ignored; several events live")
                         ActiveAlertBoard.StandDownResult(emptyList(), board.selectedId(), false)
@@ -1176,21 +1176,11 @@ class QuakeAlertLifecycleCoordinator(
         onCountingProbe: ((pendingIntentCalls: Int, notificationBuildCalls: Int, prepAttempts: Int) -> Unit)? = null,
     ): Boolean {
         if (message.eventId.isBlank() || !decision.shouldAlarm) return false
-        ensureHydratedBeforeAdmission()
-        WarningNotifier.ensureChannel(context, lang)
 
-        val canUseFullScreen = frameworkAdapter.canUseFullScreenIntent(context)
-        val canPost = frameworkAdapter.canPost(context)
-        if (!canPost) {
-            logWarnSafe("POST_NOTIFICATIONS not granted; alert cannot be shown")
-            return false
-        }
+        val admission = openAlertChannel(lang)
+        if (!admission.canPost) return false
 
-        var preparationAttempts = 0
-        val pendingIntentCallCount = AtomicInteger(0)
-        val notificationBuildCallCount = AtomicInteger(0)
-        var exceptionFallbackUsed = false
-        val prebuiltCache = LinkedHashMap<PrebuiltKey, CachedBuild>()
+        val preparation = AlertPreparationState()
 
         try {
             for (passIndex in 1..MAX_CONTENTION_PASSES) {
@@ -1198,200 +1188,21 @@ class QuakeAlertLifecycleCoordinator(
                     evaluateAuthoritativeTargetUnderLock(message, decision)
                 } ?: return false
 
-                val key = PrebuiltKey(
-                    eventId = message.eventId,
-                    notificationId = preview.notificationId,
-                    isUpdate = preview.isUpdate,
-                    isTest = message.isTest,
-                    isLocalWarning = message.trustedLocal,
+                val lookup = lookupPrebuiltBuild(preparation, message, preview)
+                val prepared = prepareCandidateForPass(
+                    message = message,
+                    decision = decision,
+                    lang = lang,
+                    preview = preview,
+                    lookup = lookup,
+                    canUseFullScreen = admission.canUseFullScreen,
+                    preparation = preparation,
+                    passIndex = passIndex,
                 )
-                val cached = prebuiltCache[key]
+                if (!prepared) break
 
-                val cacheHit = cached != null &&
-                    verifyCachedBuildMatchesEventAndD7(cached, message, preview.notificationId, preview.isUpdate) &&
-                    ((cached.quality == BuildQuality.FULL && cached.extraActiveCount == preview.extraActiveCount) ||
-                        cached.quality == BuildQuality.MINIMAL)
-
-                if (!cacheHit) {
-                    if (
-                        preparationAttempts >= MAX_PREPARATION_ATTEMPTS ||
-                        pendingIntentCallCount.get() >= MAX_PENDING_INTENT_CALLS ||
-                        notificationBuildCallCount.get() >= MAX_NOTIFICATION_BUILD_CALLS
-                    ) {
-                        break
-                    }
-
-                    if (!exceptionFallbackUsed) {
-                        preparationAttempts++
-                        var failedBeforePendingIntent = false
-                        var failedInsidePendingIntent = false
-                        try {
-                            val fullIntent = try {
-                                frameworkAdapter.createWarningIntent(
-                                    context = context,
-                                    eventId = message.eventId,
-                                    intensityValue = message.intensityValueLabel(lang.locale()),
-                                    locationName = message.locationName,
-                                    distanceKm = decision.distanceKm?.roundToInt(),
-                                    isTest = message.isTest,
-                                    isLocalWarning = message.trustedLocal,
-                                    activeCount = preview.extraActiveCount,
-                                    langTag = lang.tag,
-                                    eventRevision = message.eventRevision,
-                                    semanticRank = AlertDedup.semanticRank(message),
-                                )
-                            } catch (t: RuntimeException) {
-                                failedBeforePendingIntent = true
-                                throw t
-                            }
-
-                            val fullD7Meta = frameworkAdapter.validateIntentD7Extras(
-                                intent = fullIntent,
-                                expectedEventId = message.eventId,
-                                expectedIsTest = message.isTest,
-                                expectedIsLocalWarning = message.trustedLocal,
-                            )
-
-                            val fullPi = try {
-                                val piCount = pendingIntentCallCount.incrementAndGet()
-                                check(piCount <= MAX_PENDING_INTENT_CALLS) { "Exceeded MAX_PENDING_INTENT_CALLS: $piCount" }
-                                frameworkAdapter.createActivityPendingIntent(
-                                    context = context,
-                                    requestCode = preview.notificationId,
-                                    intent = fullIntent,
-                                    flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                                )
-                            } catch (t: RuntimeException) {
-                                failedInsidePendingIntent = true
-                                throw t
-                            }
-
-                            val fullBuilder = configureFullBuilder(message, decision, lang, preview, fullPi, canUseFullScreen)
-                            val nbCount = notificationBuildCallCount.incrementAndGet()
-                            check(nbCount <= MAX_NOTIFICATION_BUILD_CALLS) { "Exceeded MAX_NOTIFICATION_BUILD_CALLS: $nbCount" }
-                            val fullNotification = frameworkAdapter.buildNotification(fullBuilder)
-
-                            storeInPrebuiltCache(
-                                cache = prebuiltCache,
-                                candidate = CachedBuild(
-                                    key = key,
-                                    notification = fullNotification,
-                                    quality = BuildQuality.FULL,
-                                    extraActiveCount = preview.extraActiveCount,
-                                    intentMetadata = fullD7Meta,
-                                ),
-                            )
-                        } catch (fullEx: RuntimeException) {
-                            onNonFatalError?.invoke("Full notification build failed on pass $passIndex", fullEx)
-                            exceptionFallbackUsed = true
-
-                            val alreadyHasFullForKey = prebuiltCache[key]?.quality == BuildQuality.FULL
-                            if (
-                                !alreadyHasFullForKey &&
-                                preparationAttempts < MAX_PREPARATION_ATTEMPTS &&
-                                pendingIntentCallCount.get() < MAX_PENDING_INTENT_CALLS &&
-                                notificationBuildCallCount.get() < MAX_NOTIFICATION_BUILD_CALLS
-                            ) {
-                                preparationAttempts++
-                                try {
-                                    val minIntent = frameworkAdapter.createMinimalFallbackIntent(
-                                        context = context,
-                                        eventId = message.eventId,
-                                        isTest = message.isTest,
-                                        isLocalWarning = message.trustedLocal,
-                                        eventRevision = message.eventRevision,
-                                        semanticRank = AlertDedup.semanticRank(message),
-                                    )
-                                    val minD7Meta = frameworkAdapter.validateIntentD7Extras(
-                                        intent = minIntent,
-                                        expectedEventId = message.eventId,
-                                        expectedIsTest = message.isTest,
-                                        expectedIsLocalWarning = message.trustedLocal,
-                                    )
-                                    val piCount = pendingIntentCallCount.incrementAndGet()
-                                    check(piCount <= MAX_PENDING_INTENT_CALLS) { "Exceeded MAX_PENDING_INTENT_CALLS: $piCount" }
-                                    val minPi = frameworkAdapter.createActivityPendingIntent(
-                                        context = context,
-                                        requestCode = preview.notificationId,
-                                        intent = minIntent,
-                                        flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                                    )
-                                    val minBuilder = configureMinimalBuilder(message, preview, minPi, canUseFullScreen)
-                                    val nbCount = notificationBuildCallCount.incrementAndGet()
-                                    check(nbCount <= MAX_NOTIFICATION_BUILD_CALLS) { "Exceeded MAX_NOTIFICATION_BUILD_CALLS: $nbCount" }
-                                    val minNotification = frameworkAdapter.buildNotification(minBuilder)
-
-                                    storeInPrebuiltCache(
-                                        cache = prebuiltCache,
-                                        candidate = CachedBuild(
-                                            key = key,
-                                            notification = minNotification,
-                                            quality = BuildQuality.MINIMAL,
-                                            extraActiveCount = preview.extraActiveCount,
-                                            intentMetadata = minD7Meta,
-                                        ),
-                                    )
-                                } catch (minEx: RuntimeException) {
-                                    onNonFatalError?.invoke("Minimal fallback notification build failed", minEx)
-                                    break
-                                }
-                            } else if (!alreadyHasFullForKey) {
-                                break
-                            }
-                        }
-                    } else {
-                        // exceptionFallbackUsed == true
-                        if (cached == null && pendingIntentCallCount.get() < MAX_PENDING_INTENT_CALLS && notificationBuildCallCount.get() < MAX_NOTIFICATION_BUILD_CALLS) {
-                            preparationAttempts++
-                            try {
-                                val minIntent = frameworkAdapter.createMinimalFallbackIntent(
-                                    context = context,
-                                    eventId = message.eventId,
-                                    isTest = message.isTest,
-                                    isLocalWarning = message.trustedLocal,
-                                    eventRevision = message.eventRevision,
-                                    semanticRank = AlertDedup.semanticRank(message),
-                                )
-                                val minD7Meta = frameworkAdapter.validateIntentD7Extras(
-                                    intent = minIntent,
-                                    expectedEventId = message.eventId,
-                                    expectedIsTest = message.isTest,
-                                    expectedIsLocalWarning = message.trustedLocal,
-                                )
-                                val piCount = pendingIntentCallCount.incrementAndGet()
-                                check(piCount <= MAX_PENDING_INTENT_CALLS) { "Exceeded MAX_PENDING_INTENT_CALLS: $piCount" }
-                                val minPi = frameworkAdapter.createActivityPendingIntent(
-                                    context = context,
-                                    requestCode = preview.notificationId,
-                                    intent = minIntent,
-                                    flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                                )
-                                val minBuilder = configureMinimalBuilder(message, preview, minPi, canUseFullScreen)
-                                val nbCount = notificationBuildCallCount.incrementAndGet()
-                                check(nbCount <= MAX_NOTIFICATION_BUILD_CALLS) { "Exceeded MAX_NOTIFICATION_BUILD_CALLS: $nbCount" }
-                                val minNotification = frameworkAdapter.buildNotification(minBuilder)
-
-                                storeInPrebuiltCache(
-                                    cache = prebuiltCache,
-                                    candidate = CachedBuild(
-                                        key = key,
-                                        notification = minNotification,
-                                        quality = BuildQuality.MINIMAL,
-                                        extraActiveCount = preview.extraActiveCount,
-                                        intentMetadata = minD7Meta,
-                                    ),
-                                )
-                            } catch (minEx: RuntimeException) {
-                                onNonFatalError?.invoke("Minimal fallback notification build failed on pass $passIndex", minEx)
-                                break
-                            }
-                        }
-                    }
-                }
-
-                // In-loop exact commit attempt
                 val committedInLoop = synchronized(coordinatorLock) {
-                    tryCommitIfTargetMatchesUnderLock(message, decision, lang, prebuiltCache)
+                    tryCommitIfTargetMatchesUnderLock(message, decision, lang, preparation.prebuiltCache)
                 }
                 when (committedInLoop) {
                     CommitOutcome.REJECTED -> return false
@@ -1400,40 +1211,293 @@ class QuakeAlertLifecycleCoordinator(
                 }
             }
 
-            // Loop exited: final commitExhaustedUnderLock
             val commitExhaustedResult = synchronized(coordinatorLock) {
-                commitExhaustedUnderLock(message, decision, lang, prebuiltCache)
+                commitExhaustedUnderLock(message, decision, lang, preparation.prebuiltCache)
             }
 
             return when (commitExhaustedResult) {
                 CommitExhaustedOutcome.COMMITTED_POSTED -> true
+
                 CommitExhaustedOutcome.REJECTED -> false
+
                 CommitExhaustedOutcome.STAGED_B2A_FALLBACK -> {
-                    // Best-effort WarningActivity launch outside coordinatorLock
-                    val fallbackIntent = frameworkAdapter.createMinimalFallbackIntent(
-                        context = context,
-                        eventId = message.eventId,
-                        isTest = message.isTest,
-                        isLocalWarning = message.trustedLocal,
-                        eventRevision = message.eventRevision,
-                        semanticRank = AlertDedup.semanticRank(message),
-                    )
-                    try {
-                        frameworkAdapter.launchActivityDirect(context, fallbackIntent)
-                    } catch (t: RuntimeException) {
-                        onNonFatalError?.invoke("Best-effort WarningActivity fallback launch failed", t)
-                    }
+                    launchB2AFallback(message)
                     false
                 }
             }
         } finally {
             retryPendingSlotCancels()
             onCountingProbe?.invoke(
-                pendingIntentCallCount.get(),
-                notificationBuildCallCount.get(),
-                preparationAttempts,
+                preparation.pendingIntentCalls.get(),
+                preparation.notificationBuildCalls.get(),
+                preparation.attempts,
             )
         }
+    }
+
+    private fun openAlertChannel(lang: DisplayLanguage): AlertAdmission {
+        ensureHydratedBeforeAdmission()
+        WarningNotifier.ensureChannel(context, lang)
+        val canUseFullScreen = frameworkAdapter.canUseFullScreenIntent(context)
+        val canPost = frameworkAdapter.canPost(context)
+        if (!canPost) {
+            logWarnSafe("POST_NOTIFICATIONS not granted; alert cannot be shown")
+        }
+        return AlertAdmission(canUseFullScreen = canUseFullScreen, canPost = canPost)
+    }
+
+    private fun lookupPrebuiltBuild(
+        preparation: AlertPreparationState,
+        message: WsAlertMessage,
+        preview: AuthoritativeTarget,
+    ): PrebuiltLookup {
+        val key = prebuiltKeyFor(message, preview)
+        val cached = preparation.prebuiltCache[key]
+        val cacheHit = cached != null &&
+            verifyCachedBuildMatchesEventAndD7(cached, message, preview.notificationId, preview.isUpdate) &&
+            (
+                (cached.quality == BuildQuality.FULL && cached.extraActiveCount == preview.extraActiveCount) ||
+                    cached.quality == BuildQuality.MINIMAL
+                )
+        return PrebuiltLookup(key = key, cached = cached, cacheHit = cacheHit)
+    }
+
+    private fun prebuiltKeyFor(message: WsAlertMessage, preview: AuthoritativeTarget): PrebuiltKey = PrebuiltKey(
+        eventId = message.eventId,
+        notificationId = preview.notificationId,
+        isUpdate = preview.isUpdate,
+        isTest = message.isTest,
+        isLocalWarning = message.trustedLocal,
+    )
+
+    private fun prepareCandidateForPass(
+        message: WsAlertMessage,
+        decision: AlertDecision,
+        lang: DisplayLanguage,
+        preview: AuthoritativeTarget,
+        lookup: PrebuiltLookup,
+        canUseFullScreen: Boolean,
+        preparation: AlertPreparationState,
+        passIndex: Int,
+    ): Boolean {
+        if (lookup.cacheHit) return true
+
+        if (
+            preparation.attempts >= MAX_PREPARATION_ATTEMPTS ||
+            preparation.pendingIntentCalls.get() >= MAX_PENDING_INTENT_CALLS ||
+            preparation.notificationBuildCalls.get() >= MAX_NOTIFICATION_BUILD_CALLS
+        ) {
+            return false
+        }
+
+        if (!preparation.exceptionFallbackUsed) {
+            preparation.attempts++
+            try {
+                val candidate = buildFullCandidate(
+                    message = message,
+                    decision = decision,
+                    lang = lang,
+                    preview = preview,
+                    key = lookup.key,
+                    canUseFullScreen = canUseFullScreen,
+                    preparation = preparation,
+                )
+                storeInPrebuiltCache(cache = preparation.prebuiltCache, candidate = candidate)
+            } catch (fullEx: RuntimeException) {
+                onNonFatalError?.invoke("Full notification build failed on pass $passIndex", fullEx)
+                preparation.exceptionFallbackUsed = true
+
+                val alreadyHasFullForKey = preparation.prebuiltCache[lookup.key]?.quality == BuildQuality.FULL
+                if (
+                    !alreadyHasFullForKey &&
+                    preparation.attempts < MAX_PREPARATION_ATTEMPTS &&
+                    preparation.pendingIntentCalls.get() < MAX_PENDING_INTENT_CALLS &&
+                    preparation.notificationBuildCalls.get() < MAX_NOTIFICATION_BUILD_CALLS
+                ) {
+                    preparation.attempts++
+                    try {
+                        val candidate = buildMinimalCandidate(
+                            message = message,
+                            preview = preview,
+                            key = lookup.key,
+                            canUseFullScreen = canUseFullScreen,
+                            preparation = preparation,
+                        )
+                        storeInPrebuiltCache(cache = preparation.prebuiltCache, candidate = candidate)
+                    } catch (minEx: RuntimeException) {
+                        onNonFatalError?.invoke("Minimal fallback notification build failed", minEx)
+                        return false
+                    }
+                } else if (!alreadyHasFullForKey) {
+                    return false
+                }
+            }
+        } else if (
+            lookup.cached == null &&
+            preparation.pendingIntentCalls.get() < MAX_PENDING_INTENT_CALLS &&
+            preparation.notificationBuildCalls.get() < MAX_NOTIFICATION_BUILD_CALLS
+        ) {
+            preparation.attempts++
+            try {
+                val candidate = buildMinimalCandidate(
+                    message = message,
+                    preview = preview,
+                    key = lookup.key,
+                    canUseFullScreen = canUseFullScreen,
+                    preparation = preparation,
+                )
+                storeInPrebuiltCache(cache = preparation.prebuiltCache, candidate = candidate)
+            } catch (minEx: RuntimeException) {
+                onNonFatalError?.invoke("Minimal fallback notification build failed on pass $passIndex", minEx)
+                return false
+            }
+        }
+
+        return true
+    }
+
+    private fun buildFullCandidate(
+        message: WsAlertMessage,
+        decision: AlertDecision,
+        lang: DisplayLanguage,
+        preview: AuthoritativeTarget,
+        key: PrebuiltKey,
+        canUseFullScreen: Boolean,
+        preparation: AlertPreparationState,
+    ): CachedBuild {
+        var failedBeforePendingIntent = false
+        var failedInsidePendingIntent = false
+
+        val fullIntent = try {
+            frameworkAdapter.createWarningIntent(
+                context = context,
+                eventId = message.eventId,
+                intensityValue = message.intensityValueLabel(lang.locale()),
+                locationName = message.locationName,
+                distanceKm = decision.distanceKm?.roundToInt(),
+                isTest = message.isTest,
+                isLocalWarning = message.trustedLocal,
+                activeCount = preview.extraActiveCount,
+                langTag = lang.tag,
+                eventRevision = message.eventRevision,
+                semanticRank = AlertDedup.semanticRank(message),
+            )
+        } catch (t: RuntimeException) {
+            failedBeforePendingIntent = true
+            throw t
+        }
+
+        val fullD7Meta = frameworkAdapter.validateIntentD7Extras(
+            intent = fullIntent,
+            expectedEventId = message.eventId,
+            expectedIsTest = message.isTest,
+            expectedIsLocalWarning = message.trustedLocal,
+        )
+
+        val fullPi = try {
+            val piCount = preparation.pendingIntentCalls.incrementAndGet()
+            check(piCount <= MAX_PENDING_INTENT_CALLS) { "Exceeded MAX_PENDING_INTENT_CALLS: $piCount" }
+            frameworkAdapter.createActivityPendingIntent(
+                context = context,
+                requestCode = preview.notificationId,
+                intent = fullIntent,
+                flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        } catch (t: RuntimeException) {
+            failedInsidePendingIntent = true
+            throw t
+        }
+
+        val fullBuilder = configureFullBuilder(message, decision, lang, preview, fullPi, canUseFullScreen)
+        val nbCount = preparation.notificationBuildCalls.incrementAndGet()
+        check(nbCount <= MAX_NOTIFICATION_BUILD_CALLS) { "Exceeded MAX_NOTIFICATION_BUILD_CALLS: $nbCount" }
+        val fullNotification = frameworkAdapter.buildNotification(fullBuilder)
+
+        return CachedBuild(
+            key = key,
+            notification = fullNotification,
+            quality = BuildQuality.FULL,
+            extraActiveCount = preview.extraActiveCount,
+            intentMetadata = fullD7Meta,
+        )
+    }
+
+    private fun buildMinimalCandidate(
+        message: WsAlertMessage,
+        preview: AuthoritativeTarget,
+        key: PrebuiltKey,
+        canUseFullScreen: Boolean,
+        preparation: AlertPreparationState,
+    ): CachedBuild {
+        val minIntent = frameworkAdapter.createMinimalFallbackIntent(
+            context = context,
+            eventId = message.eventId,
+            isTest = message.isTest,
+            isLocalWarning = message.trustedLocal,
+            eventRevision = message.eventRevision,
+            semanticRank = AlertDedup.semanticRank(message),
+        )
+        val minD7Meta = frameworkAdapter.validateIntentD7Extras(
+            intent = minIntent,
+            expectedEventId = message.eventId,
+            expectedIsTest = message.isTest,
+            expectedIsLocalWarning = message.trustedLocal,
+        )
+        val piCount = preparation.pendingIntentCalls.incrementAndGet()
+        check(piCount <= MAX_PENDING_INTENT_CALLS) { "Exceeded MAX_PENDING_INTENT_CALLS: $piCount" }
+        val minPi = frameworkAdapter.createActivityPendingIntent(
+            context = context,
+            requestCode = preview.notificationId,
+            intent = minIntent,
+            flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val minBuilder = configureMinimalBuilder(message, preview, minPi, canUseFullScreen)
+        val nbCount = preparation.notificationBuildCalls.incrementAndGet()
+        check(nbCount <= MAX_NOTIFICATION_BUILD_CALLS) { "Exceeded MAX_NOTIFICATION_BUILD_CALLS: $nbCount" }
+        val minNotification = frameworkAdapter.buildNotification(minBuilder)
+
+        return CachedBuild(
+            key = key,
+            notification = minNotification,
+            quality = BuildQuality.MINIMAL,
+            extraActiveCount = preview.extraActiveCount,
+            intentMetadata = minD7Meta,
+        )
+    }
+
+    private fun launchB2AFallback(message: WsAlertMessage) {
+        val fallbackIntent = frameworkAdapter.createMinimalFallbackIntent(
+            context = context,
+            eventId = message.eventId,
+            isTest = message.isTest,
+            isLocalWarning = message.trustedLocal,
+            eventRevision = message.eventRevision,
+            semanticRank = AlertDedup.semanticRank(message),
+        )
+        try {
+            frameworkAdapter.launchActivityDirect(context, fallbackIntent)
+        } catch (t: RuntimeException) {
+            onNonFatalError?.invoke("Best-effort WarningActivity fallback launch failed", t)
+        }
+    }
+
+    private data class AlertAdmission(
+        val canUseFullScreen: Boolean,
+        val canPost: Boolean,
+    )
+
+    private data class PrebuiltLookup(
+        val key: PrebuiltKey,
+        val cached: CachedBuild?,
+        val cacheHit: Boolean,
+    )
+
+    private class AlertPreparationState {
+        var attempts: Int = 0
+        var exceptionFallbackUsed: Boolean = false
+        val pendingIntentCalls: AtomicInteger = AtomicInteger(0)
+        val notificationBuildCalls: AtomicInteger = AtomicInteger(0)
+        val prebuiltCache: MutableMap<PrebuiltKey, CachedBuild> = LinkedHashMap()
     }
 
     private data class AuthoritativeTarget(
@@ -1975,6 +2039,7 @@ class QuakeAlertLifecycleCoordinator(
                                     }
                                 }
                             }
+
                             is SlotCommandMeta.CancelMeta -> {
                                 DrainerWork.Cancel(cmd.notificationId, cmd.generation)
                             }
@@ -2003,115 +2068,114 @@ class QuakeAlertLifecycleCoordinator(
         }
     }
 
-    private suspend fun executeDrainerWorkItem(work: DrainerWork): Boolean {
-        return when (work) {
-            is DrainerWork.Post -> {
-                // TOCTOU acknowledged (CKPT-T04-058 D1): in-flight POST may complete across standDown race.
-                // Frozen D1 POST behavior: 1 initial attempt + 1 immediate retry on failure.
-                var postSucceeded = false
-                for (attempt in 1..2) {
+    private suspend fun executeDrainerWorkItem(work: DrainerWork): Boolean = when (work) {
+        is DrainerWork.Post -> {
+            // TOCTOU acknowledged (CKPT-T04-058 D1): in-flight POST may complete across standDown race.
+            // Frozen D1 POST behavior: 1 initial attempt + 1 immediate retry on failure.
+            var postSucceeded = false
+            for (attempt in 1..2) {
+                try {
+                    frameworkAdapter.notify(context, work.notificationId, work.notification)
+                    postSucceeded = true
+                    break
+                } catch (t: RuntimeException) {
+                    onNonFatalError?.invoke(
+                        "Notification POST IPC attempt $attempt failed for slot ${work.notificationId} gen=${work.generation}",
+                        t,
+                    )
+                }
+            }
+            if (postSucceeded) {
+                recordLastAlert(work.message, work.decision, work.lang)
+            } else {
+                onNonFatalError?.invoke(
+                    "POST_EXHAUSTED after 2 attempts for slot ${work.notificationId} gen=${work.generation}; launching WarningActivity fallback",
+                    IllegalStateException("Notification post failed after immediate retry"),
+                )
+                // Preserve committed lifecycle state and perform best-effort WarningActivity launch outside coordinatorLock
+                val isTerminalNow = synchronized(coordinatorLock) {
+                    storage.isTerminalLocked(work.eventId)
+                }
+                if (!isTerminalNow) {
                     try {
-                        frameworkAdapter.notify(context, work.notificationId, work.notification)
-                        postSucceeded = true
-                        break
+                        val fallbackIntent = frameworkAdapter.createMinimalFallbackIntent(
+                            context = context,
+                            eventId = work.message.eventId,
+                            isTest = work.message.isTest,
+                            isLocalWarning = work.message.trustedLocal,
+                            eventRevision = work.message.eventRevision,
+                            semanticRank = AlertDedup.semanticRank(work.message),
+                        )
+                        frameworkAdapter.launchActivityDirect(context, fallbackIntent)
                     } catch (t: RuntimeException) {
                         onNonFatalError?.invoke(
-                            "Notification POST IPC attempt $attempt failed for slot ${work.notificationId} gen=${work.generation}",
+                            "Best-effort WarningActivity fallback launch after POST failure failed",
                             t,
                         )
                     }
                 }
-                if (postSucceeded) {
-                    recordLastAlert(work.message, work.decision, work.lang)
-                } else {
-                    onNonFatalError?.invoke(
-                        "POST_EXHAUSTED after 2 attempts for slot ${work.notificationId} gen=${work.generation}; launching WarningActivity fallback",
-                        IllegalStateException("Notification post failed after immediate retry"),
-                    )
-                    // Preserve committed lifecycle state and perform best-effort WarningActivity launch outside coordinatorLock
-                    val isTerminalNow = synchronized(coordinatorLock) {
-                        storage.isTerminalLocked(work.eventId)
-                    }
-                    if (!isTerminalNow) {
-                        try {
-                            val fallbackIntent = frameworkAdapter.createMinimalFallbackIntent(
-                                context = context,
-                                eventId = work.message.eventId,
-                                isTest = work.message.isTest,
-                                isLocalWarning = work.message.trustedLocal,
-                                eventRevision = work.message.eventRevision,
-                                semanticRank = AlertDedup.semanticRank(work.message),
-                            )
-                            frameworkAdapter.launchActivityDirect(context, fallbackIntent)
-                        } catch (t: RuntimeException) {
-                            onNonFatalError?.invoke(
-                                "Best-effort WarningActivity fallback launch after POST failure failed",
-                                t,
-                            )
-                        }
-                    }
-                }
-                synchronized(coordinatorLock) {
-                    lastDispatchedGeneration[work.notificationId] = work.generation
-                }
-                true
             }
-            is DrainerWork.Cancel -> {
-                // 1 initial attempt + up to 3 retries with 1000 ms delay (CANCEL_RETRY_DELAY_MS = 1_000L)
-                var cancelSucceeded = false
-                var abortedByNewerGeneration = false
-                var attempts = 0
-                while (attempts <= MAX_CANCEL_RETRIES && !cancelSucceeded && currentCoroutineContext().isActive) {
-                    attempts++
-                    try {
-                        frameworkAdapter.cancel(context, work.notificationId)
-                        cancelSucceeded = true
-                    } catch (t: RuntimeException) {
-                        onNonFatalError?.invoke(
-                            "Notification CANCEL IPC attempt $attempts failed for slot ${work.notificationId} gen=${work.generation}",
-                            t
-                        )
-                        val supersededNow = synchronized(coordinatorLock) {
+            synchronized(coordinatorLock) {
+                lastDispatchedGeneration[work.notificationId] = work.generation
+            }
+            true
+        }
+
+        is DrainerWork.Cancel -> {
+            // 1 initial attempt + up to 3 retries with 1000 ms delay (CANCEL_RETRY_DELAY_MS = 1_000L)
+            var cancelSucceeded = false
+            var abortedByNewerGeneration = false
+            var attempts = 0
+            while (attempts <= MAX_CANCEL_RETRIES && !cancelSucceeded && currentCoroutineContext().isActive) {
+                attempts++
+                try {
+                    frameworkAdapter.cancel(context, work.notificationId)
+                    cancelSucceeded = true
+                } catch (t: RuntimeException) {
+                    onNonFatalError?.invoke(
+                        "Notification CANCEL IPC attempt $attempts failed for slot ${work.notificationId} gen=${work.generation}",
+                        t,
+                    )
+                    val supersededNow = synchronized(coordinatorLock) {
+                        val currentCmd = _snapshot.value.slotCommands[work.notificationId]
+                        currentCmd != null && currentCmd.generation > work.generation
+                    }
+                    if (supersededNow) {
+                        abortedByNewerGeneration = true
+                        break
+                    }
+                    if (attempts <= MAX_CANCEL_RETRIES) {
+                        delay(CANCEL_RETRY_DELAY_MS)
+                        // Slot-vacancy and generation guards:
+                        val abortRetry = synchronized(coordinatorLock) {
                             val currentCmd = _snapshot.value.slotCommands[work.notificationId]
                             currentCmd != null && currentCmd.generation > work.generation
                         }
-                        if (supersededNow) {
+                        if (abortRetry) {
                             abortedByNewerGeneration = true
                             break
                         }
-                        if (attempts <= MAX_CANCEL_RETRIES) {
-                            delay(CANCEL_RETRY_DELAY_MS)
-                            // Slot-vacancy and generation guards:
-                            val abortRetry = synchronized(coordinatorLock) {
-                                val currentCmd = _snapshot.value.slotCommands[work.notificationId]
-                                currentCmd != null && currentCmd.generation > work.generation
-                            }
-                            if (abortRetry) {
-                                abortedByNewerGeneration = true
-                                break
-                            }
-                        }
                     }
                 }
-                if (cancelSucceeded) {
-                    synchronized(coordinatorLock) {
-                        val lastGen = lastDispatchedGeneration[work.notificationId] ?: 0L
-                        if (work.generation > lastGen) {
-                            lastDispatchedGeneration[work.notificationId] = work.generation
-                        }
+            }
+            if (cancelSucceeded) {
+                synchronized(coordinatorLock) {
+                    val lastGen = lastDispatchedGeneration[work.notificationId] ?: 0L
+                    if (work.generation > lastGen) {
+                        lastDispatchedGeneration[work.notificationId] = work.generation
                     }
-                    true
-                } else if (abortedByNewerGeneration) {
-                    true
-                } else {
-                    onNonFatalError?.invoke(
-                        "CANCEL_EXHAUSTED after $attempts attempts for slot ${work.notificationId} gen=${work.generation}",
-                        IllegalStateException("Notification cancel exhausted; command retained for retry on next eligible wake")
-                    )
-                    // C3: Do NOT advance lastDispatchedGeneration[work.notificationId] to work.generation:
-                    // the CancelMeta command remains unsatisfied and retryable on a subsequent eligible wake.
-                    false
                 }
+                true
+            } else if (abortedByNewerGeneration) {
+                true
+            } else {
+                onNonFatalError?.invoke(
+                    "CANCEL_EXHAUSTED after $attempts attempts for slot ${work.notificationId} gen=${work.generation}",
+                    IllegalStateException("Notification cancel exhausted; command retained for retry on next eligible wake"),
+                )
+                // C3: Do NOT advance lastDispatchedGeneration[work.notificationId] to work.generation:
+                // the CancelMeta command remains unsatisfied and retryable on a subsequent eligible wake.
+                false
             }
         }
     }
@@ -2154,7 +2218,7 @@ class QuakeAlertLifecycleCoordinator(
                         current.classificationProvenance
                     } else {
                         Collections.unmodifiableMap(
-                            current.classificationProvenance.filterKeys { it !in staleProvenanceSet }
+                            current.classificationProvenance.filterKeys { it !in staleProvenanceSet },
                         )
                     },
                 )
@@ -2191,7 +2255,7 @@ class QuakeAlertLifecycleCoordinator(
         }
         val nextProvenance = if (current.classificationProvenance.keys.any { it in allStaleIds }) {
             Collections.unmodifiableMap(
-                current.classificationProvenance.filterKeys { it !in allStaleIds }
+                current.classificationProvenance.filterKeys { it !in allStaleIds },
             )
         } else {
             current.classificationProvenance
