@@ -7,6 +7,8 @@ package id.web.quakealert.ui.history
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -29,11 +32,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.web.quakealert.R
@@ -202,27 +207,54 @@ private fun DetailsColumn(
 
 
 /**
- * Small share icon button (Figma node 1:728).
+ * Compact share icon button (Figma node 1:728).
  *
- * Accessibility: the capsule stays at its compact Figma 28×22dp with an explicit
- * button role; the whole card behind it is clickable for the "see more" action.
+ * Keeps a compact 36×24dp visual pill so the footer row stays symmetrical with
+ * [QuakePill] and leaves enough width on small screens, while expanding the
+ * interactive hit/accessibility target to 44×44dp without inflating the card.
  */
 @Composable
 private fun ShareButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val shape = remember { RoundedCornerShape(Dimens.RadiusSmall) }
+    val interactionSource = remember { MutableInteractionSource() }
+
     Box(
         modifier = modifier
-            .size(width = Dimens.ShareButtonWidth, height = Dimens.ShareButtonHeight)
-            .clip(RoundedCornerShape(Dimens.RadiusSmall))
-            .background(ShareButtonFill, RoundedCornerShape(Dimens.RadiusSmall))
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center
+            .layout { measurable, _ ->
+                val visualW = Dimens.ShareButtonWidth.roundToPx()
+                val visualH = Dimens.ShareButtonHeight.roundToPx()
+                val touchSize = Dimens.ShareButtonTouchTarget.roundToPx()
+                val placeable = measurable.measure(Constraints.fixed(touchSize, touchSize))
+                layout(visualW, visualH) {
+                    placeable.placeRelative(
+                        x = (visualW - touchSize) / 2,
+                        y = (visualH - touchSize) / 2,
+                    )
+                }
+            }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            painter = painterResource(id = R.drawable.ic_share),
-            contentDescription = "Share earthquake details",
-            tint = TextPrimary,
-            modifier = Modifier.size(13.dp)
-        )
+        Box(
+            modifier = Modifier
+                .size(width = Dimens.ShareButtonWidth, height = Dimens.ShareButtonHeight)
+                .clip(shape)
+                .background(ShareButtonFill, shape)
+                .indication(interactionSource, ripple()),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painterResource(id = R.drawable.ic_share),
+                contentDescription = "Share earthquake details",
+                tint = TextPrimary,
+                modifier = Modifier.size(Dimens.ShareButtonIconSize),
+            )
+        }
     }
 }
 

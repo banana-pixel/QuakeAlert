@@ -12,17 +12,20 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -77,6 +80,7 @@ import id.web.quakealert.ui.theme.TextPrimary
  *   notification-text glyph beside the server-status pill). Null — the default — renders no
  *   control, so a caller that cannot host the overlay simply leaves it out.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun QuakeAppBar(
     title: String,
@@ -88,7 +92,9 @@ fun QuakeAppBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .statusBarsPadding(),
+            // IgnoringVisibility keeps the top inset stable when the system Sharesheet
+            // or another translucent overlay temporarily hides the status bar.
+            .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {

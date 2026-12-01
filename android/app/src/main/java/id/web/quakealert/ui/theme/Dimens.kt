@@ -86,15 +86,17 @@ object Dimens {
 
     // Details column
     val DetailTitleDistanceGap = 4.dp
-    val DetailFooterGap = 14.dp
+    val DetailFooterGap = 12.dp
 
     // Distance badge
     val DistanceBadgeHeight = 22.dp
     val DistanceBadgePadding = 10.dp
 
     // Share button
-    val ShareButtonWidth = 28.dp
-    val ShareButtonHeight = 22.dp
+    val ShareButtonWidth = 36.dp
+    val ShareButtonHeight = 24.dp
+    val ShareButtonIconSize = 14.dp
+    val ShareButtonTouchTarget = 44.dp
 
     // See-more vertical accent bar (right side)
     val SeeMoreBarWidth = 21.dp

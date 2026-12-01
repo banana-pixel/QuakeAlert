@@ -99,7 +99,7 @@ fun HistoryRoute(
     }
 
     val context = LocalContext.current
-    val shareEvent: (QuakeHistoryItem) -> Unit = remember(context, lang) {
+    val shareEvent: (QuakeHistoryItem) -> Unit = remember(context, lang, uiState.unitSystem) {
         { item ->
             // startActivity throws when no app on the device can receive the
             // intent. Swallow it so a missing target leaves the screen (and any
