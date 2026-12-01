@@ -1365,27 +1365,19 @@ class QuakeAlertLifecycleCoordinator(
         canUseFullScreen: Boolean,
         preparation: AlertPreparationState,
     ): CachedBuild {
-        var failedBeforePendingIntent = false
-        var failedInsidePendingIntent = false
-
-        val fullIntent = try {
-            frameworkAdapter.createWarningIntent(
-                context = context,
-                eventId = message.eventId,
-                intensityValue = message.intensityValueLabel(lang.locale()),
-                locationName = message.locationName,
-                distanceKm = decision.distanceKm?.roundToInt(),
-                isTest = message.isTest,
-                isLocalWarning = message.trustedLocal,
-                activeCount = preview.extraActiveCount,
-                langTag = lang.tag,
-                eventRevision = message.eventRevision,
-                semanticRank = AlertDedup.semanticRank(message),
-            )
-        } catch (t: RuntimeException) {
-            failedBeforePendingIntent = true
-            throw t
-        }
+        val fullIntent = frameworkAdapter.createWarningIntent(
+            context = context,
+            eventId = message.eventId,
+            intensityValue = message.intensityValueLabel(lang.locale()),
+            locationName = message.locationName,
+            distanceKm = decision.distanceKm?.roundToInt(),
+            isTest = message.isTest,
+            isLocalWarning = message.trustedLocal,
+            activeCount = preview.extraActiveCount,
+            langTag = lang.tag,
+            eventRevision = message.eventRevision,
+            semanticRank = AlertDedup.semanticRank(message),
+        )
 
         val fullD7Meta = frameworkAdapter.validateIntentD7Extras(
             intent = fullIntent,
@@ -1394,19 +1386,14 @@ class QuakeAlertLifecycleCoordinator(
             expectedIsLocalWarning = message.trustedLocal,
         )
 
-        val fullPi = try {
-            val piCount = preparation.pendingIntentCalls.incrementAndGet()
-            check(piCount <= MAX_PENDING_INTENT_CALLS) { "Exceeded MAX_PENDING_INTENT_CALLS: $piCount" }
-            frameworkAdapter.createActivityPendingIntent(
-                context = context,
-                requestCode = preview.notificationId,
-                intent = fullIntent,
-                flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-        } catch (t: RuntimeException) {
-            failedInsidePendingIntent = true
-            throw t
-        }
+        val piCount = preparation.pendingIntentCalls.incrementAndGet()
+        check(piCount <= MAX_PENDING_INTENT_CALLS) { "Exceeded MAX_PENDING_INTENT_CALLS: $piCount" }
+        val fullPi = frameworkAdapter.createActivityPendingIntent(
+            context = context,
+            requestCode = preview.notificationId,
+            intent = fullIntent,
+            flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
 
         val fullBuilder = configureFullBuilder(message, decision, lang, preview, fullPi, canUseFullScreen)
         val nbCount = preparation.notificationBuildCalls.incrementAndGet()
