@@ -36,26 +36,27 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import id.web.quakealert.data.network.ServerHealth
 import id.web.quakealert.domain.DisplayLanguage
-import id.web.quakealert.ui.common.QuakeAppBar
+import id.web.quakealert.ui.common.FilterSection
 import id.web.quakealert.ui.common.GenericErrorCopy
+import id.web.quakealert.ui.common.QuakeAppBar
 import id.web.quakealert.ui.common.QuakeErrorState
 import id.web.quakealert.ui.common.QuakeEventDetailModalDialog
 import id.web.quakealert.ui.common.QuakeFilter
-import id.web.quakealert.ui.common.FilterSection
 import id.web.quakealert.ui.common.QuakeFilterDialog
 import id.web.quakealert.ui.common.QuakeFilterRow
 import id.web.quakealert.ui.common.QuakeFilterState
 import id.web.quakealert.ui.common.QuakeFilterViewModel
 import id.web.quakealert.ui.common.QuakeNoDataState
 import id.web.quakealert.ui.common.QuakeNoPositionState
+import id.web.quakealert.ui.common.QuakePullToRefreshIndicator
 import id.web.quakealert.ui.common.QuakeSkeletonList
 import id.web.quakealert.ui.common.StateStrings
 import id.web.quakealert.ui.common.fadingEdges
 import id.web.quakealert.ui.common.filterStrings
 import id.web.quakealert.ui.common.stateStrings
 import id.web.quakealert.ui.theme.Dimens
-import id.web.quakealert.ui.theme.TextPrimary
 import id.web.quakealert.ui.theme.QuakeAlertTheme
+import id.web.quakealert.ui.theme.TextPrimary
 
 /**
  * Stateful entry point that connects [HistoryViewModel] to the stateless
@@ -75,7 +76,7 @@ fun HistoryRoute(
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     viewModel: HistoryViewModel = viewModel(),
-    filterViewModel: QuakeFilterViewModel = viewModel()
+    filterViewModel: QuakeFilterViewModel = viewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lang by viewModel.displayLang.collectAsStateWithLifecycle()
@@ -127,7 +128,7 @@ fun HistoryRoute(
         onLoadMore = viewModel::onLoadMore,
         showTopBar = showTopBar,
         listState = listState,
-        modifier = modifier
+        modifier = modifier,
     )
 
     if (isSheetOpen) {
@@ -141,7 +142,7 @@ fun HistoryRoute(
             onReset = {
                 filterViewModel.onFiltersReset()
                 filterViewModel.onSheetDismissed()
-            }
+            },
         )
     }
 }
@@ -190,12 +191,12 @@ fun HistoryScreen(
     onLoadMore: () -> Unit = {},
     showTopBar: Boolean = true,
     modifier: Modifier = Modifier,
-    listState: LazyListState = rememberLazyListState()
+    listState: LazyListState = rememberLazyListState(),
 ) {
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = Dimens.ScreenHorizontalPadding)
+            .padding(horizontal = Dimens.ScreenHorizontalPadding),
     ) {
         // --- Static header ---------------------------------------------------
         if (showTopBar) {
@@ -209,7 +210,7 @@ fun HistoryScreen(
             strings = filterStrings(lang),
             onModeSelected = onModeSelected,
             onFilterSheetClicked = onFilterSheetClicked,
-            modifier = Modifier.padding(top = Dimens.HeaderSectionGap)
+            modifier = Modifier.padding(top = Dimens.HeaderSectionGap),
         )
 
         // Paginate from the scroll position rather than from the last item's
@@ -236,13 +237,20 @@ fun HistoryScreen(
             isRefreshing = uiState.isRefreshing,
             onRefresh = onRefresh,
             state = pullState,
+            indicator = {
+                QuakePullToRefreshIndicator(
+                    state = pullState,
+                    isRefreshing = uiState.isRefreshing,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
+            },
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 // PullToRefreshBox does not clip, and the body below is translated by
                 // up to PullElasticDistance during a pull — without this the list
                 // would paint over the bottom navigation bar as the finger moves.
-                .clipToBounds()
+                .clipToBounds(),
         ) {
             // Elastic follow-through: the body tracks the finger instead of sitting
             // still under a floating indicator. Read inside graphicsLayer so the pull
@@ -258,7 +266,7 @@ fun HistoryScreen(
             when {
                 uiState.isLoading -> QuakeSkeletonList(
                     loadingLabel = strings.loading,
-                    modifier = bodyModifier.padding(top = Dimens.CardListTopPadding)
+                    modifier = bodyModifier.padding(top = Dimens.CardListTopPadding),
                 )
 
                 uiState.isError -> QuakeErrorState(
@@ -270,7 +278,7 @@ fun HistoryScreen(
                     // resolve themselves.
                     onResetFilters = onFiltersReset,
                     retryLabel = stateCopy.retry,
-                    resetFiltersLabel = stateCopy.resetFilters
+                    resetFiltersLabel = stateCopy.resetFilters,
                 )
 
                 // Checked before the empty branch: with no fix there was no query,
@@ -282,7 +290,7 @@ fun HistoryScreen(
                     noPosition = stateCopy.noPosition,
                     noPositionSub = stateCopy.noPositionSub,
                     syncLocationLabel = stateCopy.syncLocation,
-                    orAddSensorLabel = stateCopy.orAddSensor
+                    orAddSensorLabel = stateCopy.orAddSensor,
                 )
 
                 // An empty feed under a filter is a different statement from an
@@ -292,7 +300,7 @@ fun HistoryScreen(
                     filterSummary = uiState.filter.summary(
                         unitSystem = uiState.unitSystem,
                         sections = FilterSection.HISTORY,
-                        lang = lang
+                        lang = lang,
                     ),
                     onResetFilters = onFiltersReset,
                     modifier = bodyModifier,
@@ -300,7 +308,7 @@ fun HistoryScreen(
                     noHistorySub = stateCopy.noHistorySub,
                     noDataAvailable = stateCopy.noDataAvailable,
                     noDataFiltered = stateCopy.noDataFiltered,
-                    resetFiltersLabel = stateCopy.resetFilters
+                    resetFiltersLabel = stateCopy.resetFilters,
                 )
 
                 else -> LazyColumn(
@@ -308,21 +316,21 @@ fun HistoryScreen(
                     modifier = bodyModifier.fadingEdges(),
                     contentPadding = PaddingValues(
                         top = Dimens.CardListTopPadding,
-                        bottom = Dimens.CardListBottomPadding
+                        bottom = Dimens.CardListBottomPadding,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(Dimens.CardListSpacing)
+                    verticalArrangement = Arrangement.spacedBy(Dimens.CardListSpacing),
                 ) {
                     items(
                         items = uiState.items,
                         key = { it.id },
-                        contentType = { "QuakeHistoryCard" }
+                        contentType = { "QuakeHistoryCard" },
                     ) { item ->
                         QuakeHistoryCard(
                             item = item,
                             unitSystem = uiState.unitSystem,
                             onShareClicked = { onShareClicked(item) },
                             onSeeMoreClicked = { onSeeMoreClicked(item) },
-                            lang = lang
+                            lang = lang,
                         )
                     }
 
@@ -334,12 +342,12 @@ fun HistoryScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(vertical = Dimens.CardListSpacing),
-                                contentAlignment = Alignment.Center
+                                contentAlignment = Alignment.Center,
                             ) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(Dimens.SyncRefreshIconSize),
                                     color = TextPrimary,
-                                    strokeWidth = Dimens.BorderMedium
+                                    strokeWidth = Dimens.BorderMedium,
                                 )
                             }
                         }
@@ -357,7 +365,7 @@ fun HistoryScreen(
             lang = lang,
             onDismiss = onDetailDismissed,
             onShare = { onShareClicked(event) },
-            title = strings.detailTitle
+            title = strings.detailTitle,
         )
     }
 }
@@ -385,7 +393,7 @@ private fun HistoryScreenPreview() {
             onShareClicked = {},
             onSeeMoreClicked = {},
             onDetailDismissed = {},
-            onRetry = {}
+            onRetry = {},
         )
     }
 }
@@ -397,13 +405,13 @@ private fun HistoryScreenWithDetailPreview() {
         HistoryScreen(
             uiState = HistoryUiState(
                 items = previewItems,
-                selectedEvent = previewItems.last()
+                selectedEvent = previewItems.last(),
             ),
             onModeSelected = {},
             onShareClicked = {},
             onSeeMoreClicked = {},
             onDetailDismissed = {},
-            onRetry = {}
+            onRetry = {},
         )
     }
 }
@@ -418,7 +426,7 @@ private fun HistoryScreenLoadingPreview() {
             onShareClicked = {},
             onSeeMoreClicked = {},
             onDetailDismissed = {},
-            onRetry = {}
+            onRetry = {},
         )
     }
 }
@@ -433,7 +441,7 @@ private fun HistoryScreenEmptyPreview() {
             onShareClicked = {},
             onSeeMoreClicked = {},
             onDetailDismissed = {},
-            onRetry = {}
+            onRetry = {},
         )
     }
 }
@@ -445,13 +453,13 @@ private fun HistoryScreenNoPositionPreview() {
         HistoryScreen(
             uiState = HistoryUiState(
                 needsPosition = true,
-                filter = QuakeFilterState(mode = QuakeFilter.NEAR)
+                filter = QuakeFilterState(mode = QuakeFilter.NEAR),
             ),
             onModeSelected = {},
             onShareClicked = {},
             onSeeMoreClicked = {},
             onDetailDismissed = {},
-            onRetry = {}
+            onRetry = {},
         )
     }
 }
@@ -463,13 +471,13 @@ private fun HistoryScreenErrorPreview() {
         HistoryScreen(
             uiState = HistoryUiState(
                 isError = true,
-                errorCopy = GenericErrorCopy
+                errorCopy = GenericErrorCopy,
             ),
             onModeSelected = {},
             onShareClicked = {},
             onSeeMoreClicked = {},
             onDetailDismissed = {},
-            onRetry = {}
+            onRetry = {},
         )
     }
 }
@@ -489,7 +497,7 @@ private val previewItems = listOf(
         reportingNodesLabel = "3 stations",
         coordinates = "-6.91750, 107.61910",
         latitude = -6.91750,
-        longitude = 107.61910
+        longitude = 107.61910,
     ),
     QuakeHistoryItem(
         id = "2",
@@ -504,6 +512,6 @@ private val previewItems = listOf(
         reportingNodesLabel = "7 stations",
         coordinates = "-6.81180, 107.61760",
         latitude = -6.81180,
-        longitude = 107.61760
-    )
+        longitude = 107.61760,
+    ),
 )

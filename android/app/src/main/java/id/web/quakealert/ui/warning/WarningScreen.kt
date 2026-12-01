@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -30,9 +31,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import id.web.quakealert.R
 import id.web.quakealert.data.network.ServerHealth
 import id.web.quakealert.domain.DisplayLanguage
+import id.web.quakealert.ui.common.GenericErrorCopy
 import id.web.quakealert.ui.common.QuakeAppBar
 import id.web.quakealert.ui.common.QuakeEmptyState
-import id.web.quakealert.ui.common.GenericErrorCopy
 import id.web.quakealert.ui.common.QuakeErrorState
 import id.web.quakealert.ui.common.QuakeEventDetailModalDialog
 import id.web.quakealert.ui.common.QuakeLoadingState
@@ -59,7 +60,7 @@ fun WarningRoute(
     showTopBar: Boolean = true,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
-    viewModel: WarningViewModel = viewModel()
+    viewModel: WarningViewModel = viewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val protectionFacts by viewModel.protectionFacts.collectAsStateWithLifecycle()
@@ -120,7 +121,7 @@ fun WarningRoute(
         onSosLightClick = viewModel::onSosLightClick,
         showTopBar = showTopBar,
         listState = listState,
-        modifier = modifier
+        modifier = modifier,
     )
 }
 
@@ -185,13 +186,13 @@ fun WarningScreen(
     onSosLightClick: () -> Unit,
     showTopBar: Boolean = true,
     modifier: Modifier = Modifier,
-    listState: LazyListState = rememberLazyListState()
+    listState: LazyListState = rememberLazyListState(),
 ) {
     val strings = remember(lang) { warningStrings(lang) }
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = Dimens.ScreenHorizontalPadding)
+            .padding(horizontal = Dimens.ScreenHorizontalPadding),
     ) {
         // Rendered once, outside the branch: the header is the one part of the screen
         // the emergency state keeps, unchanged from the resting screen.
@@ -208,7 +209,7 @@ fun WarningScreen(
                 onEmergency = onEmergency,
                 onRetry = onRetry,
                 onProtectionStatus = onProtectionStatus,
-                listState = listState
+                listState = listState,
             )
 
             is WarningUiState.ActiveAlert -> ActiveAlertCard(
@@ -221,8 +222,8 @@ fun WarningScreen(
                     .fillMaxWidth()
                     .padding(
                         top = Dimens.EmergencyCardTopGap,
-                        bottom = Dimens.WarningListBottomPadding
-                    )
+                        bottom = 0.dp,
+                    ),
             )
         }
     }
@@ -237,7 +238,7 @@ fun WarningScreen(
             lang = lang,
             onDismiss = onDetailDismissed,
             onShare = { onShareClicked(event) },
-            title = strings.detailTitle
+            title = strings.detailTitle,
         )
     }
 
@@ -247,7 +248,7 @@ fun WarningScreen(
             activity = activity,
             unitSystem = uiState.unitSystem,
             lang = lang,
-            onDismiss = onActivityDismissed
+            onDismiss = onActivityDismissed,
         )
     }
 
@@ -261,7 +262,7 @@ fun WarningScreen(
             alertsEnabled = protectionFacts.alertsEnabled,
             notificationsPermitted = protectionFacts.notificationsPermitted,
             strings = strings,
-            onDismiss = onProtectionStatusDismissed
+            onDismiss = onProtectionStatusDismissed,
         )
     }
 
@@ -274,7 +275,7 @@ fun WarningScreen(
             info = info,
             onDial = onDial,
             onDismiss = onEmergencyInfoDismissed,
-            lang = lang
+            lang = lang,
         )
     }
 }
@@ -296,7 +297,7 @@ private fun ColumnScope.IdleBody(
     onEmergency: () -> Unit,
     onRetry: () -> Unit,
     onProtectionStatus: () -> Unit,
-    listState: LazyListState
+    listState: LazyListState,
 ) {
     // Reported at the top and nowhere else. A load that failed and a link that is
     // down are one thing to the user — "what you see below may be stale" — so they
@@ -308,8 +309,11 @@ private fun ColumnScope.IdleBody(
         // Suppressed during the first load, where the spinner is already saying
         // "we are asking" and a notice would only pre-announce a failure.
         uiState.isLoading -> null
+
         uiState.isError -> (uiState.errorCopy ?: GenericErrorCopy).message
+
         health == ServerHealth.OFFLINE -> strings.offlineMessage
+
         else -> null
     }
     if (notice != null) {
@@ -317,7 +321,7 @@ private fun ColumnScope.IdleBody(
             message = notice,
             onRetry = onRetry,
             retryLabel = strings.retryButton,
-            modifier = Modifier.padding(top = Dimens.WarningHeaderGap)
+            modifier = Modifier.padding(top = Dimens.WarningHeaderGap),
         )
     }
 
@@ -329,8 +333,8 @@ private fun ColumnScope.IdleBody(
         // The header gap belongs to whichever element is first: with the notice above
         // it, the banner only needs to clear it, not the header a second time.
         modifier = Modifier.padding(
-            top = if (notice != null) Dimens.StateTextGap else Dimens.WarningHeaderGap
-        )
+            top = if (notice != null) Dimens.StateTextGap else Dimens.WarningHeaderGap,
+        ),
     )
 
     WarningDivider()
@@ -342,7 +346,7 @@ private fun ColumnScope.IdleBody(
     when {
         uiState.isLoading -> QuakeLoadingState(
             modifier = bodyModifier,
-            message = strings.checkingNetwork
+            message = strings.checkingNetwork,
         )
 
         // Tips outrank the error card deliberately, and this is the whole point of
@@ -355,20 +359,20 @@ private fun ColumnScope.IdleBody(
             modifier = bodyModifier.fadingEdges(),
             contentPadding = PaddingValues(
                 top = Dimens.PrepSectionGap,
-                bottom = Dimens.WarningListBottomPadding
+                bottom = Dimens.WarningListBottomPadding,
             ),
-            verticalArrangement = Arrangement.spacedBy(Dimens.PrepTipSpacing)
+            verticalArrangement = Arrangement.spacedBy(Dimens.PrepTipSpacing),
         ) {
             item(key = "prep-title") {
                 Text(
                     text = uiState.sectionTitle,
                     style = SectionTitle,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
             items(
                 items = uiState.tips,
-                key = { it.id }
+                key = { it.id },
             ) { tip ->
                 PrepTipRow(tip = tip)
             }
@@ -382,21 +386,21 @@ private fun ColumnScope.IdleBody(
             onRetry = onRetry,
             modifier = bodyModifier,
             retryLabel = strings.retryButton,
-            resetFiltersLabel = strings.resetFilters
+            resetFiltersLabel = strings.resetFilters,
         )
 
         else -> QuakeEmptyState(
             icon = R.drawable.ic_nav_warning,
             message = strings.noGuidance,
             subtitle = strings.noGuidanceSub,
-            modifier = bodyModifier
+            modifier = bodyModifier,
         )
     }
 
     EmergencyCta(
         onClick = onEmergency,
         label = strings.emergencyCta,
-        modifier = Modifier.padding(bottom = Dimens.WarningListBottomPadding)
+        modifier = Modifier.padding(bottom = Dimens.WarningListBottomPadding),
     )
 }
 
@@ -421,11 +425,11 @@ private fun WarningScreenActiveQuakePreview() {
             banner = ActiveQuakeBanner(
                 title = "Recent Earthquake Alert",
                 timeAgo = "20 minutes ago",
-                intensityLabel = "Intensity : IV (moderate)"
+                intensityLabel = "Intensity : IV (moderate)",
             ),
             sectionTitle = "Stay alert for aftershocks",
-            tips = activeQuakeTips()
-        )
+            tips = activeQuakeTips(),
+        ),
     )
 }
 
@@ -433,7 +437,7 @@ private fun WarningScreenActiveQuakePreview() {
 @Composable
 private fun WarningScreenWithDetailPreview() {
     PreviewWarningScreen(
-        WarningUiState.Idle(selectedEventDetails = previewActiveAlertDetails)
+        WarningUiState.Idle(selectedEventDetails = previewActiveAlertDetails),
     )
 }
 
@@ -441,7 +445,7 @@ private fun WarningScreenWithDetailPreview() {
 @Composable
 private fun WarningScreenWithActivityPreview() {
     PreviewWarningScreen(
-        WarningUiState.Idle(selectedActivity = previewSeismicActivity)
+        WarningUiState.Idle(selectedActivity = previewSeismicActivity),
     )
 }
 
@@ -457,8 +461,8 @@ private fun WarningScreenErrorPreview() {
     PreviewWarningScreen(
         WarningUiState.Idle(
             isError = true,
-            errorCopy = GenericErrorCopy
-        )
+            errorCopy = GenericErrorCopy,
+        ),
     )
 }
 
@@ -468,7 +472,7 @@ private fun WarningScreenErrorPreview() {
 private fun WarningScreenOfflinePreview() {
     PreviewWarningScreen(
         uiState = WarningUiState.Idle(),
-        health = ServerHealth.OFFLINE
+        health = ServerHealth.OFFLINE,
     )
 }
 
@@ -492,7 +496,7 @@ private fun WarningScreenActiveAlertMutedPreview() {
 @Composable
 private fun PreviewWarningScreen(
     uiState: WarningUiState,
-    health: ServerHealth = ServerHealth.HEALTHY
+    health: ServerHealth = ServerHealth.HEALTHY,
 ) {
     QuakeAlertTheme {
         WarningScreen(
@@ -509,7 +513,7 @@ private fun PreviewWarningScreen(
             onShareClicked = {},
             onRetry = {},
             onMuteClick = {},
-            onSosLightClick = {}
+            onSosLightClick = {},
         )
     }
 }
@@ -522,7 +526,7 @@ private val previewSeismicActivity = RecentSeismicActivity(
     mostRecent = "IV (moderate), 2 days ago",
     strongest = "V (strong), 61.5 gal",
     latitude = -6.91750,
-    longitude = 107.61910
+    longitude = 107.61910,
 )
 
 /** Shared preview fixture for the Warning detail overlay previews. */
@@ -539,5 +543,5 @@ private val previewActiveAlertDetails = QuakeHistoryItem(
     reportingNodesLabel = "3 stations",
     coordinates = "41.40338, 2.17403",
     latitude = 41.40338,
-    longitude = 2.17403
+    longitude = 2.17403,
 )

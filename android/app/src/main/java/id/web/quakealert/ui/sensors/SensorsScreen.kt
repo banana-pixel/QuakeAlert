@@ -22,6 +22,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
@@ -30,22 +31,23 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import id.web.quakealert.data.network.ServerHealth
 import id.web.quakealert.domain.DisplayLanguage
-import id.web.quakealert.ui.common.QuakeAppBar
+import id.web.quakealert.ui.common.FilterSection
 import id.web.quakealert.ui.common.GenericErrorCopy
+import id.web.quakealert.ui.common.QuakeAppBar
 import id.web.quakealert.ui.common.QuakeErrorState
 import id.web.quakealert.ui.common.QuakeFilter
-import id.web.quakealert.ui.common.FilterSection
 import id.web.quakealert.ui.common.QuakeFilterDialog
 import id.web.quakealert.ui.common.QuakeFilterRow
-import id.web.quakealert.ui.common.filterStrings
-import id.web.quakealert.ui.common.stateStrings
 import id.web.quakealert.ui.common.QuakeFilterViewModel
 import id.web.quakealert.ui.common.QuakeNoCoverageState
 import id.web.quakealert.ui.common.QuakeNoPositionState
 import id.web.quakealert.ui.common.QuakeNoStationsMatchState
-import id.web.quakealert.ui.common.QuakeStationStatus
+import id.web.quakealert.ui.common.QuakePullToRefreshIndicator
 import id.web.quakealert.ui.common.QuakeSkeletonList
+import id.web.quakealert.ui.common.QuakeStationStatus
 import id.web.quakealert.ui.common.fadingEdges
+import id.web.quakealert.ui.common.filterStrings
+import id.web.quakealert.ui.common.stateStrings
 import id.web.quakealert.ui.theme.Dimens
 import id.web.quakealert.ui.theme.QuakeAlertTheme
 
@@ -67,7 +69,7 @@ fun SensorsRoute(
     onAddSensor: (() -> Unit)? = null,
     listState: LazyListState = rememberLazyListState(),
     viewModel: SensorsViewModel = viewModel(),
-    filterViewModel: QuakeFilterViewModel = viewModel()
+    filterViewModel: QuakeFilterViewModel = viewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lang by viewModel.displayLang.collectAsStateWithLifecycle()
@@ -99,7 +101,7 @@ fun SensorsRoute(
         onAddSensor = onAddSensor,
         showTopBar = showTopBar,
         listState = listState,
-        modifier = modifier
+        modifier = modifier,
     )
 
     if (isSheetOpen) {
@@ -113,7 +115,7 @@ fun SensorsRoute(
             onReset = {
                 filterViewModel.onFiltersReset()
                 filterViewModel.onSheetDismissed()
-            }
+            },
         )
     }
 }
@@ -155,14 +157,14 @@ fun SensorsScreen(
     onRefresh: () -> Unit = {},
     showTopBar: Boolean = true,
     modifier: Modifier = Modifier,
-    listState: LazyListState = rememberLazyListState()
+    listState: LazyListState = rememberLazyListState(),
 ) {
     val strings = remember(lang) { sensorStrings(lang) }
     val stateCopy = remember(lang) { stateStrings(lang) }
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = Dimens.ScreenHorizontalPadding)
+            .padding(horizontal = Dimens.ScreenHorizontalPadding),
     ) {
         // --- Static header: title + map preview + filter row -----------------
         if (showTopBar) {
@@ -178,7 +180,7 @@ fun SensorsScreen(
             markers = uiState.mapMarkers(),
             focus = uiState.mapFocus(),
             pillLabel = uiState.mapPillLabel(lang),
-            modifier = Modifier.padding(top = Dimens.HeaderSectionGap)
+            modifier = Modifier.padding(top = Dimens.HeaderSectionGap),
         )
 
         QuakeFilterRow(
@@ -192,7 +194,7 @@ fun SensorsScreen(
             // does not render.
             onAddSensorClicked = onAddSensor,
             modifier = Modifier.padding(top = Dimens.SensorsHeaderBlockGap),
-            strings = filterStrings(lang)
+            strings = filterStrings(lang),
         )
 
         // --- Body: pull-to-refresh over loading / error / empty / content ----
@@ -204,13 +206,20 @@ fun SensorsScreen(
             isRefreshing = uiState.isRefreshing,
             onRefresh = onRefresh,
             state = pullState,
+            indicator = {
+                QuakePullToRefreshIndicator(
+                    state = pullState,
+                    isRefreshing = uiState.isRefreshing,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
+            },
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 // PullToRefreshBox does not clip, and the body below is translated
                 // during a pull — without this the roll would paint over the bottom
                 // navigation bar as the finger moves.
-                .clipToBounds()
+                .clipToBounds(),
         ) {
             // Elastic follow-through, identical to History: read inside
             // graphicsLayer so a pull invalidates only the draw phase, and applied
@@ -224,7 +233,7 @@ fun SensorsScreen(
             when {
                 uiState.isLoading -> QuakeSkeletonList(
                     loadingLabel = strings.loading,
-                    modifier = bodyModifier.padding(top = Dimens.CardListTopPadding)
+                    modifier = bodyModifier.padding(top = Dimens.CardListTopPadding),
                 )
 
                 uiState.isError -> QuakeErrorState(
@@ -236,7 +245,7 @@ fun SensorsScreen(
                     // resolve themselves.
                     onResetFilters = onFiltersReset,
                     retryLabel = stateCopy.retry,
-                    resetFiltersLabel = stateCopy.resetFilters
+                    resetFiltersLabel = stateCopy.resetFilters,
                 )
 
                 // Before every empty branch: with no synced position there was no
@@ -249,7 +258,7 @@ fun SensorsScreen(
                     noPosition = stateCopy.noPosition,
                     noPositionSub = stateCopy.noPositionSub,
                     syncLocationLabel = stateCopy.syncLocation,
-                    orAddSensorLabel = stateCopy.orAddSensor
+                    orAddSensorLabel = stateCopy.orAddSensor,
                 )
 
                 // An empty *slice* of a non-empty roll is a different fact from an
@@ -263,7 +272,7 @@ fun SensorsScreen(
                         modifier = bodyModifier,
                         noStationsMatch = stateCopy.noStationsMatch,
                         subtitle = uiState.filter.stationStatus.emptyRollSubtitle(lang),
-                        resetFiltersLabel = stateCopy.resetFilters
+                        resetFiltersLabel = stateCopy.resetFilters,
                     )
 
                 // Worth the separate copy: the browse radius reaches far beyond
@@ -279,7 +288,7 @@ fun SensorsScreen(
                     noCoverage = stateCopy.noCoverage,
                     noCoverageSub = stateCopy.noCoverageSub,
                     widenRadiusLabel = stateCopy.widenRadius,
-                    orAddSensorLabel = stateCopy.orAddSensor
+                    orAddSensorLabel = stateCopy.orAddSensor,
                 )
 
                 else -> LazyColumn(
@@ -287,21 +296,21 @@ fun SensorsScreen(
                     modifier = bodyModifier.fadingEdges(),
                     contentPadding = PaddingValues(
                         top = Dimens.CardListTopPadding,
-                        bottom = Dimens.CardListBottomPadding
+                        bottom = Dimens.CardListBottomPadding,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(Dimens.CardListSpacing)
+                    verticalArrangement = Arrangement.spacedBy(Dimens.CardListSpacing),
                 ) {
                     items(
                         items = uiState.sensors,
                         key = { it.id },
-                        contentType = { "SensorItemCard" }
+                        contentType = { "SensorItemCard" },
                     ) { item ->
                         SensorItemCard(
                             item = item,
                             onClick = { onSensorClicked(item) },
                             isSelected = item.id == uiState.selectedStationId,
                             lang = lang,
-                            adminNodeBadge = strings.adminNodeBadge
+                            adminNodeBadge = strings.adminNodeBadge,
                         )
                     }
                 }
@@ -332,8 +341,8 @@ private fun SensorsScreenPreview() {
                         telemetry = SensorTelemetry(
                             lastPing = "Last Ping : 33s ago",
                             rssi = "RSSI : -61 dBm",
-                            latency = "Latency : 2 ms"
-                        )
+                            latency = "Latency : 2 ms",
+                        ),
                     ),
                     SensorStationItem(
                         id = "2",
@@ -344,14 +353,14 @@ private fun SensorsScreenPreview() {
                         telemetry = SensorTelemetry(
                             lastPing = "Last Ping : - s ago",
                             rssi = "RSSI : - dBm",
-                            latency = "Latency : - ms"
-                        )
-                    )
-                )
+                            latency = "Latency : - ms",
+                        ),
+                    ),
+                ),
             ),
             onModeSelected = {},
             onSensorClicked = {},
-            onRetry = {}
+            onRetry = {},
         )
     }
 }
@@ -364,7 +373,7 @@ private fun SensorsScreenLoadingPreview() {
             uiState = SensorsUiState(isLoading = true),
             onModeSelected = {},
             onSensorClicked = {},
-            onRetry = {}
+            onRetry = {},
         )
     }
 }
@@ -377,7 +386,7 @@ private fun SensorsScreenEmptyPreview() {
             uiState = SensorsUiState(),
             onModeSelected = {},
             onSensorClicked = {},
-            onRetry = {}
+            onRetry = {},
         )
     }
 }
@@ -389,11 +398,11 @@ private fun SensorsScreenErrorPreview() {
         SensorsScreen(
             uiState = SensorsUiState(
                 isError = true,
-                errorCopy = GenericErrorCopy
+                errorCopy = GenericErrorCopy,
             ),
             onModeSelected = {},
             onSensorClicked = {},
-            onRetry = {}
+            onRetry = {},
         )
     }
 }
