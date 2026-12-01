@@ -85,7 +85,7 @@ func (s *Store) UpsertEvent(ctx context.Context, e *EarthquakeEvent) error {
 			ST_SetSRID(ST_MakePoint($3, $4), 4326)::geography,
 			$5, $6, $7, $8, $9,
 			to_timestamp($10::double precision / 1000.0),
-			CASE WHEN $2 = 'RESOLVED' THEN NOW() ELSE NULL END,
+			CASE WHEN $2::text = 'RESOLVED' THEN NOW() ELSE NULL END,
 			NULLIF($11, ''), $12, $13, NULLIF($14, ''),
 			$15, NULLIF($16, '')
 		)

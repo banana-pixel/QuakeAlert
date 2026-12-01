@@ -235,6 +235,7 @@ jobs:
           JWT_SECRET: "0123456789abcdef0123456789abcdef"
           MQTT_SERVER_PASSWORD: check
           MQTT_MONITOR_PASSWORD: check
+          CLOUDFLARE_API_TOKEN: ci-dummy
         run: docker compose -f docker-compose.prod.yml config -q
 
       - name: Migrations up, down one, up

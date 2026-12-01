@@ -192,10 +192,10 @@ func (h *Hub) ServeWS(w http.ResponseWriter, r *http.Request) {
 	// Keanggotaan dibaca SEBELUM upgrade: sesudahnya request sudah dibajak dan
 	// context-nya (tempat userID berada) tidak lagi dapat diandalkan.
 	h.mu.RLock()
-const maxWSClients = 10000
+	const maxWSClients = 10000
 
-// ServeWS menangani upgrade WebSocket.
-// ...
+	// ServeWS menangani upgrade WebSocket.
+	// ...
 	h.mu.RLock()
 	tooMany := len(h.clients) >= maxWSClients
 	resolver := h.resolveChannels
