@@ -15,7 +15,7 @@ playServicesLocation = "21.3.0"
 kotlinxCoroutines = "1.10.2"
 firebaseBom = "33.7.0"
 googleServices = "4.4.2"
-maplibre = "13.5.0"
+maplibre = "13.8.0"
 spotless = "8.12.0"
 ktlint = "1.8.0"
 
