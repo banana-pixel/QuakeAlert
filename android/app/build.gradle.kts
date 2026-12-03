@@ -35,6 +35,8 @@ if (hasFirebaseConfig) {
     )
 }
 
+val isBundleTask = gradle.startParameter.taskNames.any { it.contains("bundle", ignoreCase = true) }
+
 android {
     namespace = "id.web.quakealert"
     compileSdk = 37
@@ -43,8 +45,8 @@ android {
         applicationId = "id.web.quakealert"
         minSdk = 28
         targetSdk = 36
-        versionCode = 18
-        versionName = "0.9.0-beta.17"
+        versionCode = 19
+        versionName = "0.9.0-beta.18"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -147,7 +149,7 @@ android {
             // Strip emulator-only ABIs (x86/x86_64) from sideload release APKs so
             // users do not download unused MapLibre native binaries, while keeping
             // all ABIs intact when building an Android App Bundle (.aab).
-            if (gradle.startParameter.taskNames.none { it.contains("bundle", ignoreCase = true) }) {
+            if (!isBundleTask) {
                 ndk {
                     abiFilters += listOf("arm64-v8a", "armeabi-v7a")
                 }
@@ -161,6 +163,18 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        if (!isBundleTask) {
+            // Compress native .so binaries (notably libmaplibre.so) inside sideload
+            // release APKs distributed via GitHub Releases. Play Store AAB builds
+            // keep the AGP default (false) so Play handles wire compression while
+            // Android maps uncompressed .so files without extra install-time storage.
+            variant.packaging.jniLibs.useLegacyPackaging.set(true)
+        }
     }
 }
 
