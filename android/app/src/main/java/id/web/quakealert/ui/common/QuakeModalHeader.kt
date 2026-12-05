@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import id.web.quakealert.R
+import id.web.quakealert.domain.DisplayLanguage
 import id.web.quakealert.ui.theme.Dimens
 import id.web.quakealert.ui.theme.ModalCloseFill
 import id.web.quakealert.ui.theme.ModalTitle
@@ -49,7 +50,8 @@ import id.web.quakealert.ui.theme.TextPrimary
 fun QuakeModalHeader(
     onDismiss: () -> Unit,
     title: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    lang: DisplayLanguage = DisplayLanguage.EN,
 ) {
     val closeShape = remember { RoundedCornerShape(Dimens.ModalCloseRadius) }
 
@@ -64,13 +66,13 @@ fun QuakeModalHeader(
                 .clip(closeShape)
                 .background(ModalCloseFill, closeShape)
                 .clickable(role = Role.Button, onClick = onDismiss),
-            contentAlignment = Alignment.Center
+            contentAlignment = Alignment.Center,
         ) {
             Icon(
                 painter = painterResource(id = R.drawable.ic_close),
-                contentDescription = "Close",
+                contentDescription = if (lang == DisplayLanguage.ID) "Tutup" else "Close",
                 tint = TextPrimary,
-                modifier = Modifier.size(Dimens.ModalCloseIconSize)
+                modifier = Modifier.size(Dimens.ModalCloseIconSize),
             )
         }
     }

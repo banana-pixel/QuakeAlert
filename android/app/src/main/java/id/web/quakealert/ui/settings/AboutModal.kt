@@ -62,25 +62,23 @@ object AboutLinks {
 }
 
 /** Mission statement (Figma node 4:672, first paragraph). */
-private fun aboutMission(lang: DisplayLanguage): String =
-    if (lang == DisplayLanguage.ID) {
-        "QuakeAlert dibangun untuk menyediakan sistem peringatan yang dapat " +
-            "diakses semua orang, terutama untuk negara atau tempat yang belum " +
-            "memiliki sistem peringatan dini gempa bumi. Saya harap aplikasi " +
-            "ini dapat menyelamatkan nyawa."
-    } else {
-        "QuakeAlert is built to provide a warning system that can be accessed for " +
-            "everyone, especially for the countries or places that don’t have early " +
-            "warning system for earthquake. I hope this app can save lives."
-    }
+private fun aboutMission(lang: DisplayLanguage): String = if (lang == DisplayLanguage.ID) {
+    "QuakeAlert dibangun untuk menyediakan sistem peringatan yang dapat " +
+        "diakses semua orang, terutama untuk negara atau tempat yang belum " +
+        "memiliki sistem peringatan dini gempa bumi. Saya harap aplikasi " +
+        "ini dapat menyelamatkan nyawa."
+} else {
+    "QuakeAlert is built to provide a warning system that can be accessed for " +
+        "everyone, especially for the countries or places that don’t have early " +
+        "warning system for earthquake. I hope this app can save lives."
+}
 
 /** Feedback invitation (Figma node 4:672, second paragraph). */
-private fun aboutFeedback(lang: DisplayLanguage): String =
-    if (lang == DisplayLanguage.ID) {
-        "Jika Anda punya saran atau menemukan bug, jangan ragu menghubungi saya."
-    } else {
-        "If you have some suggestion or found any bugs, feel free to contact me."
-    }
+private fun aboutFeedback(lang: DisplayLanguage): String = if (lang == DisplayLanguage.ID) {
+    "Jika Anda punya saran atau menemukan bug, jangan ragu menghubungi saya."
+} else {
+    "If you have some suggestion or found any bugs, feel free to contact me."
+}
 
 /** Author attribution (Figma node 4:672, closing line). Not translated: a name. */
 private const val ABOUT_ATTRIBUTION = "by @banana-pixel (Vito Wiratara)"
@@ -107,11 +105,11 @@ fun AboutModalDialog(
     onEmailClick: () -> Unit,
     onDonateClick: () -> Unit,
     lang: DisplayLanguage = DisplayLanguage.EN,
-    onReleasesClick: () -> Unit = {}
+    onReleasesClick: () -> Unit = {},
 ) {
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         AboutModal(
             onDismiss = onDismiss,
@@ -120,7 +118,7 @@ fun AboutModalDialog(
             onDonateClick = onDonateClick,
             onReleasesClick = onReleasesClick,
             lang = lang,
-            modifier = Modifier.padding(Dimens.ScreenHorizontalPadding)
+            modifier = Modifier.padding(Dimens.ScreenHorizontalPadding),
         )
     }
 }
@@ -149,7 +147,7 @@ fun AboutModal(
     onDonateClick: () -> Unit,
     modifier: Modifier = Modifier,
     lang: DisplayLanguage = DisplayLanguage.EN,
-    onReleasesClick: () -> Unit = {}
+    onReleasesClick: () -> Unit = {},
 ) {
     val shape = RoundedCornerShape(Dimens.RadiusCard)
 
@@ -161,9 +159,9 @@ fun AboutModal(
             .border(Dimens.BorderThin, CardBorder, shape)
             .verticalScroll(rememberScrollState())
             .padding(Dimens.ModalPadding),
-        verticalArrangement = Arrangement.spacedBy(Dimens.AboutModalSectionGap)
+        verticalArrangement = Arrangement.spacedBy(Dimens.AboutModalSectionGap),
     ) {
-        QuakeModalHeader(onDismiss = onDismiss, title = if (lang == DisplayLanguage.ID) "Tentang" else "About")
+        QuakeModalHeader(onDismiss = onDismiss, title = if (lang == DisplayLanguage.ID) "Tentang" else "About", lang = lang)
         AboutLogoBadge()
         AboutModalBody(lang)
         AboutModalActions(
@@ -171,7 +169,7 @@ fun AboutModal(
             onGithubClick = onGithubClick,
             onEmailClick = onEmailClick,
             onDonateClick = onDonateClick,
-            onReleasesClick = onReleasesClick
+            onReleasesClick = onReleasesClick,
         )
     }
 }
@@ -187,14 +185,14 @@ private fun AboutLogoBadge(modifier: Modifier = Modifier) {
         modifier = modifier
             .fillMaxWidth()
             .height(Dimens.AboutModalLogoSize),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.Center,
     ) {
         Image(
             painter = painterResource(id = R.drawable.ic_quake_logo),
             contentDescription = null,
             modifier = Modifier
                 .size(Dimens.AboutModalLogoSize)
-                .clip(RoundedCornerShape(Dimens.RadiusCard))
+                .clip(RoundedCornerShape(Dimens.RadiusCard)),
         )
     }
 }
@@ -221,7 +219,7 @@ private fun AboutModalBody(lang: DisplayLanguage = DisplayLanguage.EN, modifier:
             }
         },
         style = ModalBodyText,
-        modifier = modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth(),
     )
 }
 
@@ -237,7 +235,7 @@ private fun AboutModalActions(
     onDonateClick: () -> Unit,
     modifier: Modifier = Modifier,
     lang: DisplayLanguage = DisplayLanguage.EN,
-    onReleasesClick: () -> Unit = {}
+    onReleasesClick: () -> Unit = {},
 ) {
     // "GitHub" is a proper noun: identical in both languages, so no new strings.
     val githubLabel = "GitHub"
@@ -246,24 +244,24 @@ private fun AboutModalActions(
     val donateLabel = if (lang == DisplayLanguage.ID) "Donasi" else "Donate"
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(Dimens.AboutModalActionGap)
+        verticalArrangement = Arrangement.spacedBy(Dimens.AboutModalActionGap),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(Dimens.AboutModalActionGap),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             AboutActionButton(
                 label = githubLabel,
                 fill = AboutActionGithubFill,
                 onClick = onGithubClick,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
             )
             AboutActionButton(
                 label = emailLabel,
                 fill = AboutActionEmailFill,
                 onClick = onEmailClick,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
             )
         }
 
@@ -271,14 +269,14 @@ private fun AboutModalActions(
             label = releasesLabel,
             fill = AboutActionGithubFill,
             onClick = onReleasesClick,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         )
 
         AboutActionButton(
             label = donateLabel,
             fill = AboutActionDonateFill,
             onClick = onDonateClick,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }
@@ -294,7 +292,7 @@ private fun AboutActionButton(
     label: String,
     fill: Color,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(Dimens.RadiusSmall)
 
@@ -306,7 +304,7 @@ private fun AboutActionButton(
             .border(Dimens.BorderMedium, BorderLight, shape)
             .clickable(onClick = onClick)
             .padding(horizontal = Dimens.ModalActionPaddingHorizontal),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.Center,
     ) {
         Text(text = label, style = ChipLabel)
     }
@@ -321,7 +319,7 @@ private fun AboutModalPreview() {
             onGithubClick = {},
             onEmailClick = {},
             onDonateClick = {},
-            modifier = Modifier.padding(Dimens.ScreenHorizontalPadding)
+            modifier = Modifier.padding(Dimens.ScreenHorizontalPadding),
         )
     }
 }

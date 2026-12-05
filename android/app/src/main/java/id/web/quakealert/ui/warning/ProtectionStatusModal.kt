@@ -60,11 +60,11 @@ fun ProtectionStatusModalDialog(
     alertsEnabled: Boolean,
     notificationsPermitted: Boolean,
     onDismiss: () -> Unit,
-    strings: WarningStrings = warningStrings(DisplayLanguage.EN)
+    strings: WarningStrings = warningStrings(DisplayLanguage.EN),
 ) {
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         ProtectionStatusModal(
             radiusLabel = radiusLabel,
@@ -72,7 +72,7 @@ fun ProtectionStatusModalDialog(
             notificationsPermitted = notificationsPermitted,
             onDismiss = onDismiss,
             strings = strings,
-            modifier = Modifier.padding(Dimens.ScreenHorizontalPadding)
+            modifier = Modifier.padding(Dimens.ScreenHorizontalPadding),
         )
     }
 }
@@ -103,7 +103,7 @@ fun ProtectionStatusModal(
     notificationsPermitted: Boolean,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    strings: WarningStrings = warningStrings(DisplayLanguage.EN)
+    strings: WarningStrings = warningStrings(DisplayLanguage.EN),
 ) {
     val shape = RoundedCornerShape(Dimens.RadiusCard)
 
@@ -115,14 +115,14 @@ fun ProtectionStatusModal(
             .border(Dimens.BorderThin, CardBorder, shape)
             .verticalScroll(rememberScrollState())
             .padding(Dimens.ModalPadding),
-        verticalArrangement = Arrangement.spacedBy(Dimens.SettingCardContentGap)
+        verticalArrangement = Arrangement.spacedBy(Dimens.SettingCardContentGap),
     ) {
-        QuakeModalHeader(onDismiss = onDismiss, title = strings.statusTitle)
+        QuakeModalHeader(onDismiss = onDismiss, title = strings.statusTitle, lang = strings.lang)
 
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(text = strings.automatic, style = CardTitle, color = TextPrimary)
             InfoPill(text = statusBadge(alertsEnabled, notificationsPermitted, strings))
@@ -130,12 +130,12 @@ fun ProtectionStatusModal(
 
         ProtectionRule(
             title = strings.ruleRadiusTitle(radiusLabel),
-            detail = strings.ruleRadiusDetail
+            detail = strings.ruleRadiusDetail,
         )
 
         ProtectionRule(
             title = strings.ruleSevereTitle,
-            detail = strings.ruleSevereDetail(SafetyPolicy.OVERRIDE_PGA_GAL.roundToInt())
+            detail = strings.ruleSevereDetail(SafetyPolicy.OVERRIDE_PGA_GAL.roundToInt()),
         )
 
         if (!alertsEnabled || !notificationsPermitted) {
@@ -153,7 +153,7 @@ fun ProtectionStatusModal(
                 } else {
                     // User switch off: point at where it lives.
                     strings.reEnableDetail
-                }
+                },
             )
         }
     }
@@ -167,13 +167,12 @@ fun ProtectionStatusModal(
 private fun statusBadge(
     alertsEnabled: Boolean,
     notificationsPermitted: Boolean,
-    strings: WarningStrings
-): String =
-    when {
-        !notificationsPermitted -> strings.badgeBlocked
-        !alertsEnabled -> strings.badgeOff
-        else -> strings.badgeActive
-    }
+    strings: WarningStrings,
+): String = when {
+    !notificationsPermitted -> strings.badgeBlocked
+    !alertsEnabled -> strings.badgeOff
+    else -> strings.badgeActive
+}
 
 /**
  * One rule inside [ProtectionStatusModal]: a bold claim and the reason for it.
@@ -197,7 +196,7 @@ private fun ProtectionStatusModalPreview() {
             radiusLabel = "200 km",
             alertsEnabled = true,
             notificationsPermitted = true,
-            onDismiss = {}
+            onDismiss = {},
         )
     }
 }

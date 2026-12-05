@@ -89,11 +89,11 @@ fun QuakeFilterDialog(
     onApply: (QuakeFilterState) -> Unit,
     onReset: () -> Unit,
     modifier: Modifier = Modifier,
-    lang: DisplayLanguage = DisplayLanguage.EN
+    lang: DisplayLanguage = DisplayLanguage.EN,
 ) {
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         val shape = remember { RoundedCornerShape(Dimens.RadiusCard) }
         // One draft of the whole state rather than a variable per criterion: the
@@ -111,83 +111,91 @@ fun QuakeFilterDialog(
                 .border(Dimens.BorderThin, CardBorder, shape)
                 .verticalScroll(rememberScrollState())
                 .padding(Dimens.ModalPadding),
-            verticalArrangement = Arrangement.spacedBy(Dimens.EventDetailSectionGap)
+            verticalArrangement = Arrangement.spacedBy(Dimens.EventDetailSectionGap),
         ) {
-            QuakeModalHeader(onDismiss = onDismiss, title = strings.title)
+            QuakeModalHeader(onDismiss = onDismiss, title = strings.title, lang = lang)
 
-            if (FilterSection.INTENSITY in sections) FilterGroup(title = strings.intensityGroup) {
-                QuakeIntensity.entries.forEach { option ->
-                    FilterOptionRow(
-                        label = option.label(lang),
-                        description = option.description(lang),
-                        selected = option == draft.intensity,
-                        onClick = { draft = draft.copy(intensity = option) }
-                    )
-                }
-            }
-
-            if (FilterSection.DISTANCE in sections) FilterGroup(
-                title = strings.radiusGroup,
-                // Said plainly and permanently, because the two radii are easy to
-                // conflate and only one of them is a safety guarantee.
-                note = strings.radiusNote(SafetyPolicy.ALERT_RADIUS_KM)
-            ) {
-                OptionPillRow(
-                    labels = QuakeSearchRadius.entries.map { it.label(unitSystem) },
-                    selectedIndex = QuakeSearchRadius.entries.indexOf(draft.radius),
-                    onSelect = { draft = draft.copy(radius = QuakeSearchRadius.entries[it]) }
-                )
-                if (draft.radius.km > QuakeApiClient.MAX_SENSOR_RANGE_KM) {
-                    // Shown rather than applied silently: `/sensors` rejects anything
-                    // above 500 km, so the Sensors tab would otherwise answer a
-                    // different question than the one on screen.
-                    Text(
-                        text = strings.sensorsWithin(
-                            unitSystem.formatDistance(QuakeApiClient.MAX_SENSOR_RANGE_KM)
-                        ),
-                        style = CardSubtitle.copy(color = MmiOrange)
-                    )
-                }
-            }
-
-            if (FilterSection.TIME in sections) FilterGroup(title = strings.timeGroup) {
-                OptionPillRow(
-                    labels = QuakeTimeWindow.entries.map { it.label(lang) },
-                    selectedIndex = QuakeTimeWindow.entries.indexOf(draft.timeWindow),
-                    onSelect = { draft = draft.copy(timeWindow = QuakeTimeWindow.entries[it]) }
-                )
-            }
-
-            if (FilterSection.STATION_STATUS in sections) FilterGroup(
-                title = strings.stationGroup,
-                // An offline station is not noise to be hidden by default: it is a
-                // gap in the very coverage this tab reports, and the roll says so.
-                note = strings.stationNote
-            ) {
-                OptionPillRow(
-                    labels = QuakeStationStatus.entries.map { it.label(lang) },
-                    selectedIndex = QuakeStationStatus.entries.indexOf(draft.stationStatus),
-                    onSelect = {
-                        draft = draft.copy(stationStatus = QuakeStationStatus.entries[it])
+            if (FilterSection.INTENSITY in sections) {
+                FilterGroup(title = strings.intensityGroup) {
+                    QuakeIntensity.entries.forEach { option ->
+                        FilterOptionRow(
+                            label = option.label(lang),
+                            description = option.description(lang),
+                            selected = option == draft.intensity,
+                            onClick = { draft = draft.copy(intensity = option) },
+                        )
                     }
-                )
+                }
+            }
+
+            if (FilterSection.DISTANCE in sections) {
+                FilterGroup(
+                    title = strings.radiusGroup,
+                    // Said plainly and permanently, because the two radii are easy to
+                    // conflate and only one of them is a safety guarantee.
+                    note = strings.radiusNote(SafetyPolicy.ALERT_RADIUS_KM),
+                ) {
+                    OptionPillRow(
+                        labels = QuakeSearchRadius.entries.map { it.label(unitSystem) },
+                        selectedIndex = QuakeSearchRadius.entries.indexOf(draft.radius),
+                        onSelect = { draft = draft.copy(radius = QuakeSearchRadius.entries[it]) },
+                    )
+                    if (draft.radius.km > QuakeApiClient.MAX_SENSOR_RANGE_KM) {
+                        // Shown rather than applied silently: `/sensors` rejects anything
+                        // above 500 km, so the Sensors tab would otherwise answer a
+                        // different question than the one on screen.
+                        Text(
+                            text = strings.sensorsWithin(
+                                unitSystem.formatDistance(QuakeApiClient.MAX_SENSOR_RANGE_KM),
+                            ),
+                            style = CardSubtitle.copy(color = MmiOrange),
+                        )
+                    }
+                }
+            }
+
+            if (FilterSection.TIME in sections) {
+                FilterGroup(title = strings.timeGroup) {
+                    OptionPillRow(
+                        labels = QuakeTimeWindow.entries.map { it.label(lang) },
+                        selectedIndex = QuakeTimeWindow.entries.indexOf(draft.timeWindow),
+                        onSelect = { draft = draft.copy(timeWindow = QuakeTimeWindow.entries[it]) },
+                    )
+                }
+            }
+
+            if (FilterSection.STATION_STATUS in sections) {
+                FilterGroup(
+                    title = strings.stationGroup,
+                    // An offline station is not noise to be hidden by default: it is a
+                    // gap in the very coverage this tab reports, and the roll says so.
+                    note = strings.stationNote,
+                ) {
+                    OptionPillRow(
+                        labels = QuakeStationStatus.entries.map { it.label(lang) },
+                        selectedIndex = QuakeStationStatus.entries.indexOf(draft.stationStatus),
+                        onSelect = {
+                            draft = draft.copy(stationStatus = QuakeStationStatus.entries[it])
+                        },
+                    )
+                }
             }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Dimens.FilterRowGap)
+                horizontalArrangement = Arrangement.spacedBy(Dimens.FilterRowGap),
             ) {
                 FilterDialogAction(
                     label = strings.reset,
                     onClick = onReset,
                     primary = false,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 )
                 FilterDialogAction(
                     label = strings.apply,
                     onClick = { onApply(draft) },
                     primary = true,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 )
             }
         }
@@ -203,11 +211,11 @@ private fun FilterGroup(
     title: String,
     modifier: Modifier = Modifier,
     note: String? = null,
-    content: @Composable () -> Unit
+    content: @Composable () -> Unit,
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(Dimens.StateTextGap)
+        verticalArrangement = Arrangement.spacedBy(Dimens.StateTextGap),
     ) {
         Text(text = title, style = CardTitle)
         if (note != null) {
@@ -227,7 +235,7 @@ private fun FilterOptionRow(
     description: String,
     selected: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(Dimens.RadiusSmall)
     val isSelected = selected
@@ -241,9 +249,9 @@ private fun FilterOptionRow(
             .semantics { this.selected = isSelected }
             .padding(
                 horizontal = Dimens.FilterPillPaddingHorizontal,
-                vertical = Dimens.FilterPillPaddingVertical
+                vertical = Dimens.FilterPillPaddingVertical,
             ),
-        verticalArrangement = Arrangement.spacedBy(Dimens.StateTextGap / 2)
+        verticalArrangement = Arrangement.spacedBy(Dimens.StateTextGap / 2),
     ) {
         Text(text = label, style = ChipLabel)
         Text(text = description, style = CardSubtitle)
@@ -259,16 +267,16 @@ private fun OptionPillRow(
     labels: List<String>,
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(Dimens.StateTextGap)
+        verticalArrangement = Arrangement.spacedBy(Dimens.StateTextGap),
     ) {
         labels.chunked(2).forEachIndexed { rowIndex, rowLabels ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Dimens.StateTextGap)
+                horizontalArrangement = Arrangement.spacedBy(Dimens.StateTextGap),
             ) {
                 rowLabels.forEachIndexed { columnIndex, label ->
                     val index = rowIndex * 2 + columnIndex
@@ -281,12 +289,12 @@ private fun OptionPillRow(
                             .clip(shape)
                             .background(
                                 if (isSelected) FilterActiveFill else FilterInactiveFill,
-                                shape
+                                shape,
                             )
                             .border(Dimens.BorderThin, CardBorder, shape)
                             .clickable(role = Role.RadioButton) { onSelect(index) }
                             .semantics { selected = isSelected },
-                        contentAlignment = Alignment.Center
+                        contentAlignment = Alignment.Center,
                     ) {
                         Text(text = label, style = ChipLabel)
                     }
@@ -317,7 +325,7 @@ private fun FilterDialogAction(
     label: String,
     onClick: () -> Unit,
     primary: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(Dimens.RadiusSmall)
     Box(
@@ -327,7 +335,7 @@ private fun FilterDialogAction(
             .background(if (primary) WizardConfirmActionFill else Color.Transparent, shape)
             .border(Dimens.BorderMedium, EmergencyCtaBorder, shape)
             .clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.Center,
     ) {
         Text(text = label, style = ChipLabel)
     }
@@ -347,7 +355,7 @@ private fun QuakeFilterDialogPreview() {
                         label = it.label,
                         description = it.description,
                         selected = it == QuakeIntensity.MODERATE,
-                        onClick = {}
+                        onClick = {},
                     )
                 }
             }
@@ -355,7 +363,7 @@ private fun QuakeFilterDialogPreview() {
                 OptionPillRow(
                     labels = QuakeSearchRadius.entries.map { it.label(UnitSystem.METRIC) },
                     selectedIndex = 1,
-                    onSelect = {}
+                    onSelect = {},
                 )
             }
         }

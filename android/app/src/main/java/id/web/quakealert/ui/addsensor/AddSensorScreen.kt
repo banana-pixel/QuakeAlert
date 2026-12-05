@@ -146,7 +146,7 @@ fun AddSensorWizardDialog(
             .padding(horizontal = Dimens.ScreenHorizontalPadding)
             .heightIn(max = maxCardHeight),
     ) {
-        QuakeModalHeader(title = strings.title, onDismiss = onRequestExit)
+        QuakeModalHeader(title = strings.title, onDismiss = onRequestExit, lang = lang)
 
         Box(modifier = Modifier.weight(1f, fill = false)) {
             Column(

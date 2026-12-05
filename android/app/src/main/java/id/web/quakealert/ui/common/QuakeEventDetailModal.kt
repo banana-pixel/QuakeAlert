@@ -166,7 +166,7 @@ fun QuakeEventDetailModal(
             .padding(Dimens.ModalPadding),
         verticalArrangement = Arrangement.spacedBy(Dimens.EventDetailSectionGap),
     ) {
-        QuakeModalHeader(onDismiss = onDismiss, title = title)
+        QuakeModalHeader(onDismiss = onDismiss, title = title, lang = lang)
 
         EventDetailBanner(
             event = event,

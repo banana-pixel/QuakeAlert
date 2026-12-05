@@ -65,18 +65,18 @@ fun EmergencyInfoModalDialog(
     info: EmergencyInfoState,
     onDial: (String) -> Unit,
     onDismiss: () -> Unit,
-    lang: DisplayLanguage = DisplayLanguage.EN
+    lang: DisplayLanguage = DisplayLanguage.EN,
 ) {
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         EmergencyInfoModal(
             info = info,
             onDial = onDial,
             onDismiss = onDismiss,
             lang = lang,
-            modifier = Modifier.padding(Dimens.ScreenHorizontalPadding)
+            modifier = Modifier.padding(Dimens.ScreenHorizontalPadding),
         )
     }
 }
@@ -96,7 +96,7 @@ fun EmergencyInfoModal(
     onDial: (String) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    lang: DisplayLanguage = DisplayLanguage.EN
+    lang: DisplayLanguage = DisplayLanguage.EN,
 ) {
     val shape = RoundedCornerShape(Dimens.RadiusCard)
     val strings = emergencyStrings(lang)
@@ -109,22 +109,22 @@ fun EmergencyInfoModal(
             .border(Dimens.BorderThin, CardBorder, shape)
             .verticalScroll(rememberScrollState())
             .padding(Dimens.ModalPadding),
-        verticalArrangement = Arrangement.spacedBy(Dimens.SettingCardContentGap)
+        verticalArrangement = Arrangement.spacedBy(Dimens.SettingCardContentGap),
     ) {
-        QuakeModalHeader(onDismiss = onDismiss, title = strings.title)
+        QuakeModalHeader(onDismiss = onDismiss, title = strings.title, lang = lang)
 
         SectionTitle(strings.duringTitle)
         EmergencyStep(
             title = strings.dropTitle,
-            detail = strings.dropDetail
+            detail = strings.dropDetail,
         )
         EmergencyStep(
             title = strings.coverTitle,
-            detail = strings.coverDetail
+            detail = strings.coverDetail,
         )
         EmergencyStep(
             title = strings.holdTitle,
-            detail = strings.holdDetail
+            detail = strings.holdDetail,
         )
 
         SectionTitle(strings.afterTitle)
@@ -183,7 +183,7 @@ private fun EmergencyStep(title: String, detail: String) {
 private fun EmergencyNumberRow(
     number: EmergencyNumber,
     onDial: (String) -> Unit,
-    dialAction: (String) -> String
+    dialAction: (String) -> String,
 ) {
     val shape = RoundedCornerShape(Dimens.RadiusSmall)
     val action = dialAction(number.number)
@@ -198,10 +198,10 @@ private fun EmergencyNumberRow(
             .clickable(role = Role.Button, onClickLabel = action) { onDial(number.number) }
             .padding(
                 horizontal = Dimens.MapRangeBadgePaddingHorizontal,
-                vertical = Dimens.SettingCardContentGap
+                vertical = Dimens.SettingCardContentGap,
             ),
         horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text = number.label, style = CardSubtitle, color = TextSecondary)
         Text(text = number.number, style = CardTitle, color = TextPrimary)
@@ -215,10 +215,10 @@ private fun EmergencyInfoModalPreview() {
         EmergencyInfoModal(
             info = EmergencyInfoState(
                 numbers = EmergencyContacts.forCountry("ID"),
-                coordinatesLabel = "-6.91750, 107.61910"
+                coordinatesLabel = "-6.91750, 107.61910",
             ),
             onDial = {},
-            onDismiss = {}
+            onDismiss = {},
         )
     }
 }

@@ -85,18 +85,18 @@ fun TestAlertSoundDialog(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     output: AlertOutput? = null,
-    lang: DisplayLanguage = DisplayLanguage.EN
+    lang: DisplayLanguage = DisplayLanguage.EN,
 ) {
     Dialog(
         onDismissRequest = onDismissRequest,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
         val playback = remember(output) {
             TestAlertPlayback(
                 scope = scope,
-                output = output ?: DeviceAlertOutput(context.applicationContext)
+                output = output ?: DeviceAlertOutput(context.applicationContext),
             )
         }
         // The stop-on-disposal guarantee. Registered here rather than inside the
@@ -116,7 +116,7 @@ fun TestAlertSoundDialog(
             onStop = playback::stop,
             onDismiss = onDismissRequest,
             lang = lang,
-            modifier = modifier.padding(Dimens.ScreenHorizontalPadding)
+            modifier = modifier.padding(Dimens.ScreenHorizontalPadding),
         )
     }
 }
@@ -141,7 +141,7 @@ fun TestAlertSoundCard(
     modifier: Modifier = Modifier,
     remainingSeconds: Int = 0,
     lang: DisplayLanguage = DisplayLanguage.EN,
-    onDismiss: (() -> Unit)? = null
+    onDismiss: (() -> Unit)? = null,
 ) {
     Column(
         modifier = modifier
@@ -149,40 +149,40 @@ fun TestAlertSoundCard(
             .wrapContentHeight()
             .background(
                 brush = EmergencyAlertGradient,
-                shape = RoundedCornerShape(Dimens.EmergencyCardRadius)
+                shape = RoundedCornerShape(Dimens.EmergencyCardRadius),
             )
             .border(
                 width = Dimens.BorderThin,
                 color = CardBorder,
-                shape = RoundedCornerShape(Dimens.EmergencyCardRadius)
+                shape = RoundedCornerShape(Dimens.EmergencyCardRadius),
             )
             .padding(Dimens.EmergencyCardPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(Dimens.EmergencyCardPadding)
+        verticalArrangement = Arrangement.spacedBy(Dimens.EmergencyCardPadding),
     ) {
         // Title left empty: the card prints its own headline beneath the badge in the
         // design's larger style, so the shared header is here for the close X and its
         // alignment, not for a second title.
         if (onDismiss != null) {
-            QuakeModalHeader(onDismiss = onDismiss, title = "")
+            QuakeModalHeader(onDismiss = onDismiss, title = "", lang = lang)
         }
 
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(Dimens.EmergencyBadgeTitleGap)
+            verticalArrangement = Arrangement.spacedBy(Dimens.EmergencyBadgeTitleGap),
         ) {
             Column(
                 modifier = Modifier
                     .size(Dimens.EmergencyIconBadgeSize)
                     .background(EmergencyAlertIconBadgeFill, CircleShape),
                 verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Icon(
                     painter = painterResource(id = R.drawable.ic_alert_triangle_lg),
                     contentDescription = null,
                     tint = TextPrimary,
-                    modifier = Modifier.size(Dimens.EmergencyIconGlyphSize)
+                    modifier = Modifier.size(Dimens.EmergencyIconGlyphSize),
                 )
             }
 
@@ -195,19 +195,19 @@ fun TestAlertSoundCard(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(
                 space = Dimens.TestAlertActionsGap,
-                alignment = Alignment.CenterHorizontally
+                alignment = Alignment.CenterHorizontally,
             ),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             TestAlertAction(
                 label = startLabel(lang, remainingSeconds, isPlaying),
                 engaged = isPlaying,
-                onClick = onStart
+                onClick = onStart,
             )
             TestAlertAction(
                 label = stopLabel(lang),
                 engaged = false,
-                onClick = onStop
+                onClick = onStop,
             )
         }
     }
@@ -227,27 +227,27 @@ private fun TestAlertAction(
     label: String,
     engaged: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Row(
         modifier = modifier
             .minimumInteractiveComponentSize()
             .background(
                 color = if (engaged) TestAlertStartFill else EmergencyControlFillIdle,
-                shape = RoundedCornerShape(Dimens.EmergencyControlRadius)
+                shape = RoundedCornerShape(Dimens.EmergencyControlRadius),
             )
             .border(
                 width = Dimens.EmergencyControlBorderWidth,
                 color = EmergencyControlBorder,
-                shape = RoundedCornerShape(Dimens.EmergencyControlRadius)
+                shape = RoundedCornerShape(Dimens.EmergencyControlRadius),
             )
             .clickable(role = Role.Button, onClickLabel = label, onClick = onClick)
             .padding(
                 horizontal = Dimens.EmergencyMutePaddingHorizontal,
-                vertical = Dimens.EmergencyMutePaddingVertical
+                vertical = Dimens.EmergencyMutePaddingVertical,
             ),
         horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = label,
@@ -258,29 +258,27 @@ private fun TestAlertAction(
             modifier = Modifier
                 .widthIn(min = Dimens.TestAlertActionWidth)
                 .height(Dimens.EmergencyCtaHeight)
-                .wrapContentHeight(Alignment.CenterVertically)
+                .wrapContentHeight(Alignment.CenterVertically),
         )
     }
 }
 
 /** Title copy, node 144:1030. */
-private fun testAlertTitle(lang: DisplayLanguage): String =
-    if (lang == DisplayLanguage.ID) "Uji Suara Peringatan" else "Test Alert Sound"
+private fun testAlertTitle(lang: DisplayLanguage): String = if (lang == DisplayLanguage.ID) "Uji Suara Peringatan" else "Test Alert Sound"
 
 /**
  * Body copy, node 144:1033, verbatim from the design — including the typographic
  * apostrophe and the blank line between the two warnings.
  */
-private fun testAlertBody(lang: DisplayLanguage): String =
-    if (lang == DisplayLanguage.ID) {
-        "Pastikan Anda tidak memutar ini di tempat umum untuk mencegah kepanikan. " +
-            "Ini akan memutar suara keras.\n\n" +
-            "Jika tidak berfungsi, periksa izin yang diperlukan dan pengaturan volume perangkat."
-    } else {
-        "Make sure you’re not playing this on public place to prevent panic. " +
-            "It will play a loud noise.\n\n" +
-            "If not working, check required permission and device volume settings."
-    }
+private fun testAlertBody(lang: DisplayLanguage): String = if (lang == DisplayLanguage.ID) {
+    "Pastikan Anda tidak memutar ini di tempat umum untuk mencegah kepanikan. " +
+        "Ini akan memutar suara keras.\n\n" +
+        "Jika tidak berfungsi, periksa izin yang diperlukan dan pengaturan volume perangkat."
+} else {
+    "Make sure you’re not playing this on public place to prevent panic. " +
+        "It will play a loud noise.\n\n" +
+        "If not working, check required permission and device volume settings."
+}
 
 private fun startLabel(lang: DisplayLanguage, remainingSeconds: Int, isPlaying: Boolean): String {
     val start = if (lang == DisplayLanguage.ID) "MULAI" else "START"
@@ -291,8 +289,7 @@ private fun startLabel(lang: DisplayLanguage, remainingSeconds: Int, isPlaying: 
     }
 }
 
-private fun stopLabel(lang: DisplayLanguage): String =
-    if (lang == DisplayLanguage.ID) "BERHENTI" else "STOP"
+private fun stopLabel(lang: DisplayLanguage): String = if (lang == DisplayLanguage.ID) "BERHENTI" else "STOP"
 
 @Preview(showBackground = true, backgroundColor = 0xFF0A0A0A)
 @Composable
@@ -311,7 +308,7 @@ private fun TestAlertSoundCardPlayingPreview() {
             onStart = {},
             onStop = {},
             remainingSeconds = 3,
-            onDismiss = {}
+            onDismiss = {},
         )
     }
 }

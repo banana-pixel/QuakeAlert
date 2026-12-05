@@ -134,7 +134,11 @@ fun AlertBanner(
                 // 48dp minimum, so the banner's text block keeps its rhythm.
                 Icon(
                     painter = painterResource(id = R.drawable.ic_info_circle),
-                    contentDescription = "How alerts work",
+                    contentDescription = if (strings.lang == DisplayLanguage.ID) {
+                        "Cara kerja peringatan"
+                    } else {
+                        "How alerts work"
+                    },
                     tint = TextPrimary,
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
@@ -470,7 +474,7 @@ fun RecentSeismicActivityCard(
             .padding(Dimens.ModalPadding),
         verticalArrangement = Arrangement.spacedBy(Dimens.EventDetailSectionGap),
     ) {
-        QuakeModalHeader(onDismiss = onDismiss, title = strings.cardTitle)
+        QuakeModalHeader(onDismiss = onDismiss, title = strings.cardTitle, lang = strings.lang)
 
         Column(
             modifier = Modifier.fillMaxWidth(),
