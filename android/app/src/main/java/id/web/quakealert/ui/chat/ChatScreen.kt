@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -39,6 +40,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -274,11 +276,12 @@ fun ChatScreen(
                 ) {
                     Box(
                         modifier = Modifier
+                            .minimumInteractiveComponentSize()
                             .size(36.dp)
                             .clip(CircleShape)
                             .background(CardSurface, CircleShape)
                             .border(Dimens.BorderThin, CardBorder, CircleShape)
-                            .clickable {
+                            .clickable(role = Role.Button) {
                                 scope.launch {
                                     if (newestIndex >= 0) listState.animateScrollToItem(newestIndex)
                                 }
@@ -287,7 +290,11 @@ fun ChatScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.KeyboardArrowDown,
-                            contentDescription = "Scroll to bottom",
+                            contentDescription = if (lang == DisplayLanguage.ID) {
+                                "Gulir ke bawah"
+                            } else {
+                                "Scroll to bottom"
+                            },
                             tint = TextPrimary,
                             modifier = Modifier.size(20.dp),
                         )

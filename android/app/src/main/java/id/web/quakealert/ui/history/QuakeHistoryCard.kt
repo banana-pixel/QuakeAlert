@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
-
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -28,7 +27,6 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
-
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -37,7 +35,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -58,7 +55,6 @@ import id.web.quakealert.ui.theme.NunitoFontFamily
 import id.web.quakealert.ui.theme.ShareButtonFill
 import id.web.quakealert.ui.theme.TextPrimary
 
-
 /**
  * A single earthquake history entry (Figma node 1:715). Layout, left → right:
  *  1. Leading column: circular MMI intensity badge above a map thumbnail.
@@ -76,7 +72,7 @@ fun QuakeHistoryCard(
     onShareClicked: () -> Unit,
     onSeeMoreClicked: () -> Unit,
     modifier: Modifier = Modifier,
-    lang: DisplayLanguage = DisplayLanguage.EN
+    lang: DisplayLanguage = DisplayLanguage.EN,
 ) {
     val accent = if (item.severity == MmiSeverity.SEVERE) MmiRed else MmiOrange
     val badgeContainer =
@@ -93,15 +89,14 @@ fun QuakeHistoryCard(
             .background(CardSurface, cardShape)
             .border(Dimens.BorderThin, CardBorder, cardShape)
             .clickable(onClick = onSeeMoreClicked)
-
             .padding(
                 start = Dimens.CardPaddingStart,
                 top = Dimens.CardPaddingTop,
                 end = Dimens.CardPaddingEnd,
-                bottom = Dimens.CardPaddingBottom
+                bottom = Dimens.CardPaddingBottom,
             ),
         horizontalArrangement = Arrangement.spacedBy(Dimens.CardContentGap),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         LeadingColumn(intensity = item.intensity, accent = accent, container = badgeContainer)
 
@@ -110,7 +105,7 @@ fun QuakeHistoryCard(
             unitSystem = unitSystem,
             onShareClicked = onShareClicked,
             lang = lang,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f),
         )
 
         SeeMoreBar(accent = accent)
@@ -136,11 +131,11 @@ private fun LeadingColumn(
     intensity: String,
     accent: Color,
     container: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier.width(Dimens.CardLeadingColumnWidth),
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             modifier = Modifier
@@ -148,14 +143,14 @@ private fun LeadingColumn(
                 .clip(CircleShape)
                 .background(container, CircleShape)
                 .border(Dimens.MmiBadgeBorder, accent, CircleShape),
-            contentAlignment = Alignment.Center
+            contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = intensity,
                 color = accent,
                 fontFamily = NunitoFontFamily,
                 fontWeight = FontWeight.ExtraBold,
-                fontSize = 15.sp
+                fontSize = 15.sp,
             )
         }
     }
@@ -168,11 +163,11 @@ private fun DetailsColumn(
     unitSystem: UnitSystem,
     onShareClicked: () -> Unit,
     modifier: Modifier = Modifier,
-    lang: DisplayLanguage = DisplayLanguage.EN
+    lang: DisplayLanguage = DisplayLanguage.EN,
 ) {
     Column(
         modifier = modifier.fillMaxHeight(),
-        verticalArrangement = Arrangement.SpaceBetween
+        verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(Dimens.DetailTitleDistanceGap)) {
             // Shared CardTitle — identical base size/weight to the Sensor card's
@@ -181,7 +176,7 @@ private fun DetailsColumn(
                 text = item.location,
                 style = CardTitle,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
             // Shared CardSubtitle (dimmed) — matches the Sensor card's location line.
             Text(text = item.date, style = CardSubtitle)
@@ -191,20 +186,18 @@ private fun DetailsColumn(
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(Dimens.DetailFooterGap),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             // Shared QuakePill capsule — same fill/stroke/shape as the Sensor
             // telemetry pills.
             QuakePill(
                 text = item.distanceLabel(unitSystem, lang),
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
             )
-            ShareButton(onClick = onShareClicked)
+            ShareButton(onClick = onShareClicked, lang = lang)
         }
-
     }
 }
-
 
 /**
  * Compact share icon button (Figma node 1:728).
@@ -214,7 +207,11 @@ private fun DetailsColumn(
  * interactive hit/accessibility target to 44×44dp without inflating the card.
  */
 @Composable
-private fun ShareButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun ShareButton(
+    onClick: () -> Unit,
+    lang: DisplayLanguage = DisplayLanguage.EN,
+    modifier: Modifier = Modifier,
+) {
     val shape = remember { RoundedCornerShape(Dimens.RadiusSmall) }
     val interactionSource = remember { MutableInteractionSource() }
 
@@ -250,7 +247,11 @@ private fun ShareButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
         ) {
             Icon(
                 painter = painterResource(id = R.drawable.ic_share),
-                contentDescription = "Share earthquake details",
+                contentDescription = if (lang == DisplayLanguage.ID) {
+                    "Bagikan detail gempa"
+                } else {
+                    "Share earthquake details"
+                },
                 tint = TextPrimary,
                 modifier = Modifier.size(Dimens.ShareButtonIconSize),
             )
@@ -276,13 +277,13 @@ private fun SeeMoreBar(accent: Color, modifier: Modifier = Modifier) {
             .clip(shape)
             .background(accent, shape)
             .border(Dimens.BorderThin, CardBorder, shape),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.Center,
     ) {
         Icon(
             painter = painterResource(id = R.drawable.ic_arrow_right),
             contentDescription = null,
             tint = Color.White,
-            modifier = Modifier.size(13.dp)
+            modifier = Modifier.size(13.dp),
         )
     }
 }

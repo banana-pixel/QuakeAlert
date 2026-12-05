@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -95,11 +96,11 @@ fun QuakeEventDetailModalDialog(
     onShare: () -> Unit,
     modifier: Modifier = Modifier,
     title: String = "Earthquake Details",
-    lang: DisplayLanguage = DisplayLanguage.EN
+    lang: DisplayLanguage = DisplayLanguage.EN,
 ) {
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         QuakeEventDetailModal(
             event = event,
@@ -108,7 +109,7 @@ fun QuakeEventDetailModalDialog(
             onShare = onShare,
             modifier = modifier.padding(Dimens.ScreenHorizontalPadding),
             title = title,
-            lang = lang
+            lang = lang,
         )
     }
 }
@@ -139,7 +140,7 @@ fun QuakeEventDetailModal(
     onShare: () -> Unit,
     modifier: Modifier = Modifier,
     title: String = "Earthquake Details",
-    lang: DisplayLanguage = DisplayLanguage.EN
+    lang: DisplayLanguage = DisplayLanguage.EN,
 ) {
     val shape = remember { RoundedCornerShape(Dimens.RadiusCard) }
     // Same severity → accent mapping the History card uses, so the overlay opens
@@ -149,8 +150,11 @@ fun QuakeEventDetailModal(
     val badgeContainer =
         if (event.severity == MmiSeverity.SEVERE) MmiRedContainer else MmiOrangeContainer
     val gradient =
-        if (event.severity == MmiSeverity.SEVERE) EventDetailModalGradientSevere
-        else EventDetailModalGradient
+        if (event.severity == MmiSeverity.SEVERE) {
+            EventDetailModalGradientSevere
+        } else {
+            EventDetailModalGradient
+        }
 
     Column(
         modifier = modifier
@@ -160,14 +164,14 @@ fun QuakeEventDetailModal(
             .border(Dimens.BorderThin, CardBorder, shape)
             .verticalScroll(rememberScrollState())
             .padding(Dimens.ModalPadding),
-        verticalArrangement = Arrangement.spacedBy(Dimens.EventDetailSectionGap)
+        verticalArrangement = Arrangement.spacedBy(Dimens.EventDetailSectionGap),
     ) {
         QuakeModalHeader(onDismiss = onDismiss, title = title)
 
         EventDetailBanner(
             event = event,
             accent = accent,
-            badgeContainer = badgeContainer
+            badgeContainer = badgeContainer,
         )
 
         EventDetailMap(
@@ -175,8 +179,8 @@ fun QuakeEventDetailModal(
             focus = MapFocus(
                 latitude = event.latitude,
                 longitude = event.longitude,
-                zoom = MapFocus.ZOOM_EVENT
-            )
+                zoom = MapFocus.ZOOM_EVENT,
+            ),
         )
 
         SeismicMetricsRow(event = event, lang = lang)
@@ -201,35 +205,35 @@ private fun EventDetailBanner(
     event: QuakeHistoryItem,
     accent: Color,
     badgeContainer: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(Dimens.EventDetailSectionGap)
+        horizontalArrangement = Arrangement.spacedBy(Dimens.EventDetailSectionGap),
     ) {
         MmiBadgeColumn(
             intensity = event.intensity,
             accent = accent,
-            container = badgeContainer
+            container = badgeContainer,
         )
 
         Column(
             modifier = Modifier
                 .weight(1f)
                 .height(Dimens.EventDetailBannerHeight),
-            verticalArrangement = Arrangement.SpaceBetween
+            verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
                 text = event.location,
                 style = EventDetailLocation,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
             Text(text = event.timestampLabel, style = EventDetailMeta)
             Text(
                 text = event.relativeTime,
                 style = EventDetailMeta,
-                fontStyle = FontStyle.Italic
+                fontStyle = FontStyle.Italic,
             )
         }
     }
@@ -245,12 +249,12 @@ private fun MmiBadgeColumn(
     intensity: String,
     accent: Color,
     container: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier.width(Dimens.CardLeadingColumnWidth),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(Dimens.EventDetailMmiColumnGap)
+        verticalArrangement = Arrangement.spacedBy(Dimens.EventDetailMmiColumnGap),
     ) {
         Text(text = "MMI", style = MmiCaption)
 
@@ -260,7 +264,7 @@ private fun MmiBadgeColumn(
                 .clip(CircleShape)
                 .background(container, CircleShape)
                 .border(Dimens.MmiBadgeBorder, accent, CircleShape),
-            contentAlignment = Alignment.Center
+            contentAlignment = Alignment.Center,
         ) {
             Text(text = intensity, style = MmiBadgeValue, color = accent)
         }
@@ -275,7 +279,7 @@ private fun MmiBadgeColumn(
 private val PulseRings = listOf(
     1f to EventDetailPulseOuterAlpha,
     0.66f to EventDetailPulseMidAlpha,
-    0.33f to EventDetailPulseInnerAlpha
+    0.33f to EventDetailPulseInnerAlpha,
 )
 
 /**
@@ -297,7 +301,7 @@ private val PulseRings = listOf(
 private fun EventDetailMap(
     accent: Color,
     focus: MapFocus,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val shape = remember { RoundedCornerShape(Dimens.RadiusCard) }
 
@@ -310,7 +314,7 @@ private fun EventDetailMap(
         modifier = modifier
             .fillMaxWidth()
             .height(Dimens.EventDetailMapHeight)
-            .clip(shape)
+            .clip(shape),
     ) {
         Box(
             modifier = Modifier
@@ -328,22 +332,22 @@ private fun EventDetailMap(
                         drawCircle(
                             color = accent.copy(alpha = alpha),
                             radius = radius,
-                            center = center
+                            center = center,
                         )
                         drawCircle(
                             color = accent,
                             radius = radius,
                             center = center,
-                            style = ringStroke
+                            style = ringStroke,
                         )
                     }
 
                     drawCircle(
                         color = accent,
                         radius = Dimens.EventDetailMapCentroidSize.toPx() / 2f,
-                        center = center
+                        center = center,
                     )
-                }
+                },
         )
     }
 }
@@ -358,26 +362,26 @@ private fun EventDetailMap(
 private fun SeismicMetricsRow(
     event: QuakeHistoryItem,
     lang: DisplayLanguage = DisplayLanguage.EN,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(Dimens.EventDetailSectionGap)
+        horizontalArrangement = Arrangement.spacedBy(Dimens.EventDetailSectionGap),
     ) {
         MetricCell(
             label = if (lang == DisplayLanguage.ID) "PGA (Maks)" else "PGA (Max)",
             value = event.pgaLabel,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f),
         )
         MetricCell(
             label = if (lang == DisplayLanguage.ID) "Intensitas" else "Intensity",
             value = event.severity.label(lang),
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f),
         )
         MetricCell(
             label = if (lang == DisplayLanguage.ID) "Stasiun" else "Stations",
             value = event.reportingNodesLabel,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f),
         )
     }
 }
@@ -393,7 +397,7 @@ private fun SeismicMetricsRow(
 private fun MetricCell(
     label: String,
     value: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val shape = remember { RoundedCornerShape(Dimens.RadiusSmall) }
 
@@ -406,9 +410,9 @@ private fun MetricCell(
             .padding(horizontal = Dimens.EventDetailMetricCellPaddingHorizontal),
         verticalArrangement = Arrangement.spacedBy(
             space = Dimens.EventDetailMetricCellGap,
-            alignment = Alignment.CenterVertically
+            alignment = Alignment.CenterVertically,
         ),
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
             text = label,
@@ -416,7 +420,7 @@ private fun MetricCell(
             textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         )
         Text(
             text = value,
@@ -424,7 +428,7 @@ private fun MetricCell(
             textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }
@@ -443,7 +447,7 @@ private fun SpatialInfoCard(
     event: QuakeHistoryItem,
     unitSystem: UnitSystem,
     lang: DisplayLanguage = DisplayLanguage.EN,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val shape = remember { RoundedCornerShape(Dimens.RadiusSmall) }
 
@@ -454,18 +458,18 @@ private fun SpatialInfoCard(
             .background(MetricPanelFill, shape)
             .border(Dimens.BorderMedium, BorderLight, shape)
             .padding(Dimens.EventDetailInfoPadding),
-        verticalArrangement = Arrangement.spacedBy(Dimens.EventDetailInfoGap)
+        verticalArrangement = Arrangement.spacedBy(Dimens.EventDetailInfoGap),
     ) {
         SpatialInfoRow(
             label = if (lang == DisplayLanguage.ID) "Jarak dari Anda" else "Distance from you",
-            value = event.distanceLabel(unitSystem, lang)
+            value = event.distanceLabel(unitSystem, lang),
         )
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(Dimens.BorderThin)
-                .background(EventDetailDividerColor)
+                .background(EventDetailDividerColor),
         )
 
         SpatialInfoRow(label = if (lang == DisplayLanguage.ID) "Koordinat (Centroid)" else "Coordinates (Centroid)", value = event.coordinates)
@@ -481,20 +485,20 @@ private fun SpatialInfoCard(
 private fun SpatialInfoRow(
     label: String,
     value: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier
             .fillMaxWidth()
             .height(Dimens.EventDetailInfoRowHeight),
-        verticalArrangement = Arrangement.SpaceEvenly
+        verticalArrangement = Arrangement.SpaceEvenly,
     ) {
         Text(text = label, style = MetricLabel)
         Text(
             text = value,
             style = MetricValue,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -508,7 +512,7 @@ private fun SpatialInfoRow(
 private fun ShareAction(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    lang: DisplayLanguage = DisplayLanguage.EN
+    lang: DisplayLanguage = DisplayLanguage.EN,
 ) {
     val shape = remember { RoundedCornerShape(Dimens.RadiusSmall) }
 
@@ -519,9 +523,9 @@ private fun ShareAction(
             .clip(shape)
             .background(EventDetailShareFill, shape)
             .border(Dimens.BorderMedium, BorderLight, shape)
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = Dimens.ModalActionPaddingHorizontal),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.Center,
     ) {
         Text(text = if (lang == DisplayLanguage.ID) "Bagikan" else "Share", style = ChipLabel)
     }
@@ -541,7 +545,7 @@ private val PreviewEvent = QuakeHistoryItem(
     reportingNodesLabel = "3 stations",
     coordinates = "41.40338, 2.17403",
     latitude = 41.40338,
-    longitude = 2.17403
+    longitude = 2.17403,
 )
 
 @Preview(showBackground = true, backgroundColor = 0xFF000000)
@@ -553,7 +557,7 @@ private fun EventDetailModalPreview() {
             unitSystem = UnitSystem.METRIC,
             onDismiss = {},
             onShare = {},
-            modifier = Modifier.padding(Dimens.ScreenHorizontalPadding)
+            modifier = Modifier.padding(Dimens.ScreenHorizontalPadding),
         )
     }
 }
@@ -567,12 +571,12 @@ private fun EventDetailModalSeverePreview() {
                 intensity = "IX",
                 severity = MmiSeverity.SEVERE,
                 pgaLabel = "142.0 gal",
-                reportingNodesLabel = "7 stations"
+                reportingNodesLabel = "7 stations",
             ),
             unitSystem = UnitSystem.METRIC,
             onDismiss = {},
             onShare = {},
-            modifier = Modifier.padding(Dimens.ScreenHorizontalPadding)
+            modifier = Modifier.padding(Dimens.ScreenHorizontalPadding),
         )
     }
 }
@@ -590,13 +594,13 @@ private fun WarningRecentEarthquakeModalPreview() {
         QuakeEventDetailModal(
             event = PreviewEvent.copy(
                 intensity = "XI",
-                severity = MmiSeverity.SEVERE
+                severity = MmiSeverity.SEVERE,
             ),
             unitSystem = UnitSystem.METRIC,
             onDismiss = {},
             onShare = {},
             title = "Recent Earthquake",
-            modifier = Modifier.padding(Dimens.ScreenHorizontalPadding)
+            modifier = Modifier.padding(Dimens.ScreenHorizontalPadding),
         )
     }
 }

@@ -55,6 +55,7 @@ import id.web.quakealert.data.network.ServerHealth
 import id.web.quakealert.device.LOCATION_PERMISSIONS
 import id.web.quakealert.device.hasLocationPermission
 import id.web.quakealert.device.openFullscreenIntentSettings
+import id.web.quakealert.domain.DisplayLanguage
 import id.web.quakealert.ui.common.LocalQuakeToast
 import id.web.quakealert.ui.common.MapMarker
 import id.web.quakealert.ui.common.MapMarkerKind
@@ -150,12 +151,19 @@ fun SettingsRoute(
         }
     }
 
+    val toast = LocalQuakeToast.current
+    val copyFeedback = if (uiState.language.toDisplay() == DisplayLanguage.ID) {
+        "Disalin ke papan klip"
+    } else {
+        "Copied to clipboard"
+    }
     val clipboard = LocalClipboard.current
     val clipboardScope = rememberCoroutineScope()
-    val copy: (String) -> Unit = remember(clipboard, clipboardScope) {
+    val copy: (String) -> Unit = remember(clipboard, clipboardScope, toast, copyFeedback) {
         { value ->
             clipboardScope.launch {
                 clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("QuakeAlert", value)))
+                toast.show(copyFeedback)
             }
         }
     }
@@ -167,7 +175,6 @@ fun SettingsRoute(
     // app-wide host and cleared from this screen's state immediately: the ViewModel
     // decides *what* happened, the host owns how long it is shown and where. Keeping
     // it here is what used to reflow the list and let a message scroll out of view.
-    val toast = LocalQuakeToast.current
     LaunchedEffect(uiState.statusMessage) {
         uiState.statusMessage?.let { message ->
             toast.show(message)
