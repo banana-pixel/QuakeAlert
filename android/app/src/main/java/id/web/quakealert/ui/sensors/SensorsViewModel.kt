@@ -212,7 +212,7 @@ class SensorsViewModel(application: Application) : AndroidViewModel(application)
                 }
                 val snapshot = apiClient.fetchSensors(rangeKm = effectiveRangeKm()).getOrThrow()
                 roll = snapshot.nodes.toStationItems()
-                val locationLabel = userLocation?.locationName?.takeIf { it.isNotBlank() }
+                val locationLabel = userLocation.locationName?.takeIf { it.isNotBlank() }
                 _uiState.update { state ->
                     val narrowed = state.filter.narrow(roll)
                     state.copy(
@@ -239,8 +239,8 @@ class SensorsViewModel(application: Application) : AndroidViewModel(application)
                             // Left at the previous value when the position is
                             // unknown, so a transient null does not blank a basemap
                             // that was already centred correctly.
-                            latitude = userLocation?.latitude ?: state.overview.latitude,
-                            longitude = userLocation?.longitude ?: state.overview.longitude,
+                            latitude = userLocation.latitude,
+                            longitude = userLocation.longitude,
                         ),
                     )
                 }

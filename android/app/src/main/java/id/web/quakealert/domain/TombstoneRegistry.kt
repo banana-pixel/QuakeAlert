@@ -157,9 +157,7 @@ class TombstoneRegistry(
                         return TerminalDecision.REJECTED_TERMINAL
                     }
 
-                    PromotionResult.NotFoundOrExpired -> {
-                        Unit
-                    }
+                    PromotionResult.NotFoundOrExpired -> {}
                 }
             }
 

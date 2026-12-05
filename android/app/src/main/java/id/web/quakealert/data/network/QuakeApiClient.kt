@@ -317,7 +317,7 @@ class QuakeApiClient(
         // 200 is success whether deleted is true or false; non-2xx throws through
         // perform() into Result.failure. The response body carries nothing the
         // caller needs, so it is dropped unread rather than decoded.
-        Unit
+        return@guarded
     }
 
     /**
@@ -335,7 +335,7 @@ class QuakeApiClient(
             .build()
 
         perform(request = request, fallback = "Could not register this device for alerts")
-        Unit
+        return@guarded
     }
 
     /**
@@ -349,7 +349,7 @@ class QuakeApiClient(
             .build()
 
         perform(request = request, fallback = "Could not sync language preference")
-        Unit
+        return@guarded
     }
 
     /**

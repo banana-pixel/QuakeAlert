@@ -4,6 +4,7 @@
 
 package id.web.quakealert.ui.settings
 
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -33,14 +34,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -76,6 +78,7 @@ import id.web.quakealert.ui.theme.QuakeAlertTheme
 import id.web.quakealert.ui.theme.SectionHeaderPillFill
 import id.web.quakealert.ui.theme.TextPrimary
 import id.web.quakealert.ui.theme.TextSecondary
+import kotlinx.coroutines.launch
 
 /**
  * Stateful entry point wiring [SettingsViewModel] to the stateless
@@ -147,9 +150,14 @@ fun SettingsRoute(
         }
     }
 
-    val clipboard = LocalClipboardManager.current
-    val copy: (String) -> Unit = remember(clipboard) {
-        { value -> clipboard.setText(AnnotatedString(value)) }
+    val clipboard = LocalClipboard.current
+    val clipboardScope = rememberCoroutineScope()
+    val copy: (String) -> Unit = remember(clipboard, clipboardScope) {
+        { value ->
+            clipboardScope.launch {
+                clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("QuakeAlert", value)))
+            }
+        }
     }
 
     // Local to the Route rather than in SettingsUiState: the modal owns its own

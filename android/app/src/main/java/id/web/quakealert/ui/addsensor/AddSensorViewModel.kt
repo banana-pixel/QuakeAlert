@@ -609,7 +609,7 @@ class AddSensorViewModel(application: Application) : AndroidViewModel(applicatio
         val exiting = _state.value
         if (exiting.shouldRevokeOnExit) {
             val stationId = exiting.provisioned?.stationId ?: return
-            val secret = exiting.provisioned?.provisioningSecret ?: return
+            val secret = exiting.provisioned.provisioningSecret
             network.applicationScope.launch {
                 network.apiClient.revokeNode(stationId, secret)
                     .onFailure { throwable ->
