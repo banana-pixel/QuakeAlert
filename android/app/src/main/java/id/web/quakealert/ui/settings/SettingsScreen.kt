@@ -427,7 +427,16 @@ fun SettingsScreen(
                 )
             }
 
-            QuakeCard(title = strings.autoSync) {
+            QuakeCard(
+                title = strings.autoSync,
+                detail = {
+                    Text(
+                        text = strings.autoSyncDetail,
+                        style = CardSubtitle,
+                        color = TextSecondary,
+                    )
+                },
+            ) {
                 QuakeSwitch(
                     checked = uiState.autoSyncLocation,
                     onCheckedChange = onAutoSyncToggled,
@@ -440,6 +449,11 @@ fun SettingsScreen(
             QuakeCard(
                 title = strings.alerts,
                 detail = {
+                    Text(
+                        text = strings.alertsDetail,
+                        style = CardSubtitle,
+                        color = TextSecondary,
+                    )
                     // Only shown when the two disagree: the user asked for
                     // alerts and the OS is dropping them.
                     if (uiState.notificationsEnabled && !uiState.notificationPermissionGranted) {

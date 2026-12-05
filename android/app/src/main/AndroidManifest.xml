@@ -100,6 +100,20 @@
             </intent-filter>
         </service>
 
+        <receiver
+            android:name=".service.AlertMuteReceiver"
+            android:exported="false" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/share_paths" />
+        </provider>
+
         <!--
           Fallback channel for any notification that arrives without one. Real alerts
           are posted on WarningNotifier.CHANNEL_ID, which is created at app start with

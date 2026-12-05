@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
@@ -31,19 +32,21 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import id.web.quakealert.R
 import id.web.quakealert.data.network.ServerHealth
 import id.web.quakealert.domain.DisplayLanguage
+import id.web.quakealert.ui.common.AlertBannerSkeleton
 import id.web.quakealert.ui.common.GenericErrorCopy
 import id.web.quakealert.ui.common.QuakeAppBar
 import id.web.quakealert.ui.common.QuakeEmptyState
 import id.web.quakealert.ui.common.QuakeErrorState
 import id.web.quakealert.ui.common.QuakeEventDetailModalDialog
-import id.web.quakealert.ui.common.QuakeLoadingState
+import id.web.quakealert.ui.common.QuakeSkeletonList
 import id.web.quakealert.ui.common.fadingEdges
 import id.web.quakealert.ui.history.MmiSeverity
 import id.web.quakealert.ui.history.QuakeHistoryItem
-import id.web.quakealert.ui.history.toShareText
+import id.web.quakealert.ui.history.shareQuakeEvent
 import id.web.quakealert.ui.theme.Dimens
 import id.web.quakealert.ui.theme.QuakeAlertTheme
 import id.web.quakealert.ui.theme.SectionTitle
+import kotlinx.coroutines.launch
 
 /**
  * Stateful entry point that connects [WarningViewModel] to the stateless
@@ -73,18 +76,17 @@ fun WarningRoute(
     }
 
     val context = LocalContext.current
-    val shareEvent: (QuakeHistoryItem) -> Unit = remember(context, lang, uiState.unitSystem) {
+    val scope = rememberCoroutineScope()
+    val shareChooserTitle = if (lang == DisplayLanguage.ID) "Bagikan detail gempa" else "Share earthquake details"
+    val shareEvent: (QuakeHistoryItem) -> Unit = remember(context, lang, shareChooserTitle, scope) {
         { item ->
-            // startActivity throws when no app on the device can receive the
-            // intent. Swallow it so a missing target leaves the screen (and any
-            // open overlay) exactly as it was instead of crashing the app.
-            runCatching {
-                val send = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_SUBJECT, "QuakeAlert: ${item.location}")
-                    putExtra(Intent.EXTRA_TEXT, item.toShareText(uiState.unitSystem, lang))
-                }
-                context.startActivity(Intent.createChooser(send, "Share earthquake details"))
+            scope.launch {
+                shareQuakeEvent(
+                    context = context,
+                    item = item,
+                    lang = lang,
+                    chooserTitle = shareChooserTitle,
+                )
             }
         }
     }
@@ -242,12 +244,15 @@ fun WarningScreen(
         )
     }
 
-    // --- "Recent Seismic Activity" overlay (Figma node 124:1605) --------------
+    // --- "Recent Seismic Activity" + "Protection" overlay --------------------
     idle?.selectedActivity?.let { activity ->
         RecentSeismicActivityModal(
             activity = activity,
             unitSystem = uiState.unitSystem,
             lang = lang,
+            alertsEnabled = protectionFacts.alertsEnabled,
+            notificationsPermitted = protectionFacts.notificationsPermitted,
+            alertRadiusLabel = uiState.alertRadiusLabel,
             onDismiss = onActivityDismissed,
         )
     }
@@ -325,17 +330,24 @@ private fun ColumnScope.IdleBody(
         )
     }
 
-    AlertBanner(
-        banner = uiState.banner,
-        strings = strings,
-        onSeeDetails = onSeeDetails,
-        onProtectionStatus = onProtectionStatus,
-        // The header gap belongs to whichever element is first: with the notice above
-        // it, the banner only needs to clear it, not the header a second time.
-        modifier = Modifier.padding(
-            top = if (notice != null) Dimens.StateTextGap else Dimens.WarningHeaderGap,
-        ),
-    )
+    if (uiState.isLoading) {
+        AlertBannerSkeleton(
+            loadingLabel = strings.checkingNetwork,
+            modifier = Modifier.padding(top = Dimens.WarningHeaderGap),
+        )
+    } else {
+        AlertBanner(
+            banner = uiState.banner,
+            strings = strings,
+            onSeeDetails = onSeeDetails,
+            onProtectionStatus = onProtectionStatus,
+            // The header gap belongs to whichever element is first: with the notice above
+            // it, the banner only needs to clear it, not the header a second time.
+            modifier = Modifier.padding(
+                top = if (notice != null) Dimens.StateTextGap else Dimens.WarningHeaderGap,
+            ),
+        )
+    }
 
     WarningDivider()
 
@@ -344,9 +356,10 @@ private fun ColumnScope.IdleBody(
         .fillMaxWidth()
 
     when {
-        uiState.isLoading -> QuakeLoadingState(
-            modifier = bodyModifier,
-            message = strings.checkingNetwork,
+        uiState.isLoading -> QuakeSkeletonList(
+            loadingLabel = strings.checkingNetwork,
+            modifier = bodyModifier.padding(top = Dimens.PrepSectionGap),
+            count = 3,
         )
 
         // Tips outrank the error card deliberately, and this is the whole point of
