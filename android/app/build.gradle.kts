@@ -39,14 +39,18 @@ val isBundleTask = gradle.startParameter.taskNames.any { it.contains("bundle", i
 
 android {
     namespace = "id.web.quakealert"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "id.web.quakealert"
         minSdk = 28
         targetSdk = 36
-        versionCode = 19
-        versionName = "0.9.0-beta.18"
+        versionCode = 20
+        versionName = "0.9.0-beta.19"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -208,6 +212,7 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.material.icons.core)
 
     // REST + WebSocket transport, JSON contracts and token persistence.
     implementation(libs.okhttp)

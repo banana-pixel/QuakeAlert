@@ -116,7 +116,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           # Matches the toolchain Gradle resolves locally (Adoptium 21). AGP 9
@@ -295,7 +295,7 @@ jobs:
           go-version-file: server/go.mod
           cache-dependency-path: server/go.sum
 
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           # Same pin as the android job: sim_dual_event.sh STEP 9 runs a real
