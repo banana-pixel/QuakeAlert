@@ -34,9 +34,8 @@ import id.web.quakealert.R
 private val CenteredPlatformStyle = PlatformTextStyle(includeFontPadding = false)
 private val CenteredLineHeight = LineHeightStyle(
     alignment = LineHeightStyle.Alignment.Center,
-    trim = LineHeightStyle.Trim.None
+    trim = LineHeightStyle.Trim.None,
 )
-
 
 /**
  * Builds one [FontWeight]/[FontStyle] entry from the bundled Nunito variable font
@@ -58,7 +57,7 @@ private fun nunitoFont(
         weight = weight,
         style = style,
         variationSettings = FontVariation.Settings(
-            FontVariation.weight(weight.weight)
+            FontVariation.weight(weight.weight),
         ),
     )
 }
@@ -100,28 +99,28 @@ val Typography = Typography(
         fontFamily = NunitoFontFamily,
         fontWeight = FontWeight.ExtraBold,
         fontSize = 32.sp,
-        lineHeight = 36.sp
+        lineHeight = 36.sp,
     ),
     // Description body (Nunito Regular 14/24)
     bodyMedium = TextStyle(
         fontFamily = NunitoFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
-        lineHeight = 24.sp
+        lineHeight = 24.sp,
     ),
     bodyLarge = TextStyle(
         fontFamily = NunitoFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 16.sp,
         lineHeight = 24.sp,
-        letterSpacing = 0.5.sp
+        letterSpacing = 0.5.sp,
     ),
     // Button label — "Start" (Nunito Bold 15/36)
     labelLarge = TextStyle(
         fontFamily = NunitoFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 15.sp,
-        lineHeight = 36.sp
+        lineHeight = 36.sp,
     ),
     // Bottom-nav tab label (Figma style_b7774c0e: Nunito Bold 10/16, +0.05em)
     labelSmall = TextStyle(
@@ -129,8 +128,8 @@ val Typography = Typography(
         fontWeight = FontWeight.Bold,
         fontSize = 10.sp,
         lineHeight = 16.sp,
-        letterSpacing = 0.5.sp
-    )
+        letterSpacing = 0.5.sp,
+    ),
 )
 
 // ============================================================
@@ -151,9 +150,8 @@ val CardTitle = TextStyle(
     lineHeight = 18.sp,
     color = TextPrimary,
     platformStyle = CenteredPlatformStyle,
-    lineHeightStyle = CenteredLineHeight
+    lineHeightStyle = CenteredLineHeight,
 )
-
 
 /**
  * Dimmed secondary card line shared by the History card's date/time metadata
@@ -167,9 +165,8 @@ val CardSubtitle = TextStyle(
     lineHeight = 16.sp,
     color = TextSecondary,
     platformStyle = CenteredPlatformStyle,
-    lineHeightStyle = CenteredLineHeight
+    lineHeightStyle = CenteredLineHeight,
 )
-
 
 /**
  * Smallest label in the app — the sensor card's module caption ("MPU 6050", Figma
@@ -187,7 +184,7 @@ val MicroCaption = TextStyle(
     lineHeight = 13.sp,
     color = TextPrimary,
     platformStyle = CenteredPlatformStyle,
-    lineHeightStyle = CenteredLineHeight
+    lineHeightStyle = CenteredLineHeight,
 )
 
 /**
@@ -202,7 +199,7 @@ val PillLabel = TextStyle(
     lineHeight = 12.sp,
     color = TextPrimary,
     platformStyle = CenteredPlatformStyle,
-    lineHeightStyle = CenteredLineHeight
+    lineHeightStyle = CenteredLineHeight,
 )
 
 /**
@@ -218,7 +215,7 @@ val ChipLabel = TextStyle(
     lineHeight = 16.sp,
     color = TextPrimary,
     platformStyle = CenteredPlatformStyle,
-    lineHeightStyle = CenteredLineHeight
+    lineHeightStyle = CenteredLineHeight,
 )
 
 // ============================================================
@@ -232,12 +229,12 @@ val ChipLabel = TextStyle(
 val ModalTitle = TextStyle(
     fontFamily = NunitoFontFamily,
     fontWeight = FontWeight.Black,
-    fontSize = 16.sp,
-    lineHeight = 22.sp,
+    fontSize = 18.sp,
+    lineHeight = 24.sp,
     color = TextPrimary,
     textAlign = TextAlign.Center,
     platformStyle = CenteredPlatformStyle,
-    lineHeightStyle = CenteredLineHeight
+    lineHeightStyle = CenteredLineHeight,
 )
 
 /**
@@ -249,12 +246,12 @@ val ModalTitle = TextStyle(
  */
 val ModalBodyText = TextStyle(
     fontFamily = NunitoFontFamily,
-    fontWeight = FontWeight.Bold,
-    fontSize = 16.sp,
-    lineHeight = 22.sp,
+    fontWeight = FontWeight.SemiBold,
+    fontSize = 14.sp,
+    lineHeight = 21.sp,
     color = TextPrimary,
     textAlign = TextAlign.Center,
-    platformStyle = CenteredPlatformStyle
+    platformStyle = CenteredPlatformStyle,
 )
 
 // ============================================================
@@ -274,7 +271,7 @@ val MmiCaption = TextStyle(
     color = TextPrimary,
     textAlign = TextAlign.Center,
     platformStyle = CenteredPlatformStyle,
-    lineHeightStyle = CenteredLineHeight
+    lineHeightStyle = CenteredLineHeight,
 )
 
 /**
@@ -290,7 +287,7 @@ val MmiBadgeValue = TextStyle(
     lineHeight = 20.sp,
     textAlign = TextAlign.Center,
     platformStyle = CenteredPlatformStyle,
-    lineHeightStyle = CenteredLineHeight
+    lineHeightStyle = CenteredLineHeight,
 )
 
 /**
@@ -306,7 +303,7 @@ val EventDetailLocation = TextStyle(
     lineHeight = 20.sp,
     color = TextPrimary,
     platformStyle = CenteredPlatformStyle,
-    lineHeightStyle = CenteredLineHeight
+    lineHeightStyle = CenteredLineHeight,
 )
 
 /**
@@ -323,7 +320,7 @@ val EventDetailMeta = TextStyle(
     lineHeight = 16.sp,
     color = TextPrimary,
     platformStyle = CenteredPlatformStyle,
-    lineHeightStyle = CenteredLineHeight
+    lineHeightStyle = CenteredLineHeight,
 )
 
 /**
@@ -339,7 +336,7 @@ val MetricLabel = TextStyle(
     lineHeight = 16.sp,
     color = TextPrimary,
     platformStyle = CenteredPlatformStyle,
-    lineHeightStyle = CenteredLineHeight
+    lineHeightStyle = CenteredLineHeight,
 )
 
 /**
@@ -355,7 +352,7 @@ val MetricValue = TextStyle(
     lineHeight = 16.sp,
     color = TextPrimary,
     platformStyle = CenteredPlatformStyle,
-    lineHeightStyle = CenteredLineHeight
+    lineHeightStyle = CenteredLineHeight,
 )
 
 /**
@@ -372,7 +369,7 @@ val StateMessage = TextStyle(
     color = TextPrimary,
     textAlign = TextAlign.Center,
     platformStyle = CenteredPlatformStyle,
-    lineHeightStyle = CenteredLineHeight
+    lineHeightStyle = CenteredLineHeight,
 )
 
 // ============================================================
@@ -391,7 +388,7 @@ val SectionTitle = TextStyle(
     lineHeight = 22.sp,
     color = TextPrimary,
     platformStyle = CenteredPlatformStyle,
-    lineHeightStyle = CenteredLineHeight
+    lineHeightStyle = CenteredLineHeight,
 )
 
 /**
@@ -408,7 +405,7 @@ val PossibilityDisclaimer = TextStyle(
     color = TextPrimary,
     fontStyle = FontStyle.Italic,
     platformStyle = CenteredPlatformStyle,
-    lineHeightStyle = CenteredLineHeight
+    lineHeightStyle = CenteredLineHeight,
 )
 
 /**
@@ -423,7 +420,7 @@ val BannerTitle = TextStyle(
     lineHeight = 20.sp,
     color = TextPrimary,
     platformStyle = CenteredPlatformStyle,
-    lineHeightStyle = CenteredLineHeight
+    lineHeightStyle = CenteredLineHeight,
 )
 
 /**
@@ -437,7 +434,7 @@ val BannerMeta = TextStyle(
     lineHeight = 18.sp,
     color = TextPrimary,
     platformStyle = CenteredPlatformStyle,
-    lineHeightStyle = CenteredLineHeight
+    lineHeightStyle = CenteredLineHeight,
 )
 
 /**
@@ -452,7 +449,7 @@ val BannerValue = TextStyle(
     lineHeight = 20.sp,
     color = TextPrimary,
     platformStyle = CenteredPlatformStyle,
-    lineHeightStyle = CenteredLineHeight
+    lineHeightStyle = CenteredLineHeight,
 )
 
 // ============================================================
@@ -474,7 +471,7 @@ val EmergencyAlertTitle = TextStyle(
     color = TextPrimary,
     textAlign = TextAlign.Center,
     platformStyle = CenteredPlatformStyle,
-    lineHeightStyle = CenteredLineHeight
+    lineHeightStyle = CenteredLineHeight,
 )
 
 /** "Estimated Intensity :" label (node 1:1066): Nunito Bold 16. */
@@ -486,7 +483,7 @@ val EmergencyIntensityLabel = TextStyle(
     color = TextPrimary,
     textAlign = TextAlign.Center,
     platformStyle = CenteredPlatformStyle,
-    lineHeightStyle = CenteredLineHeight
+    lineHeightStyle = CenteredLineHeight,
 )
 
 /**
@@ -502,7 +499,7 @@ val EmergencyIntensityValue = TextStyle(
     color = TextPrimary,
     textAlign = TextAlign.Center,
     platformStyle = CenteredPlatformStyle,
-    lineHeightStyle = CenteredLineHeight
+    lineHeightStyle = CenteredLineHeight,
 )
 
 /** "3 km away (Bandung, West Java, ID)" proximity line (node 1:1068): Bold 16/24. */
@@ -514,7 +511,7 @@ val EmergencyProximity = TextStyle(
     color = TextPrimary,
     textAlign = TextAlign.Center,
     platformStyle = CenteredPlatformStyle,
-    lineHeightStyle = CenteredLineHeight
+    lineHeightStyle = CenteredLineHeight,
 )
 
 /** "Suggested Actions :" container header (node 1:1070): Nunito Bold 15. */
@@ -526,7 +523,7 @@ val SuggestedActionsHeader = TextStyle(
     color = TextPrimary,
     textAlign = TextAlign.Center,
     platformStyle = CenteredPlatformStyle,
-    lineHeightStyle = CenteredLineHeight
+    lineHeightStyle = CenteredLineHeight,
 )
 
 /** "MUTE ALERT" control label (node 1:1075): Nunito Bold 13. */
@@ -538,7 +535,7 @@ val EmergencyControlLabel = TextStyle(
     color = TextPrimary,
     textAlign = TextAlign.Center,
     platformStyle = CenteredPlatformStyle,
-    lineHeightStyle = CenteredLineHeight
+    lineHeightStyle = CenteredLineHeight,
 )
 
 /** "SOS LIGHT" control label (node 1:1078): Nunito Bold 10/12. */
@@ -550,12 +547,8 @@ val EmergencySosLabel = TextStyle(
     color = TextPrimary,
     textAlign = TextAlign.Center,
     platformStyle = CenteredPlatformStyle,
-    lineHeightStyle = CenteredLineHeight
+    lineHeightStyle = CenteredLineHeight,
 )
-
-
-
-
 
 /**
  * Body copy on the Test Alert Sound modal (Figma node 144:1033): Nunito Bold
@@ -573,7 +566,7 @@ val TestAlertBodyText = TextStyle(
     color = TextPrimary,
     textAlign = TextAlign.Center,
     platformStyle = CenteredPlatformStyle,
-    lineHeightStyle = CenteredLineHeight
+    lineHeightStyle = CenteredLineHeight,
 )
 
 // ============================================================
@@ -595,7 +588,7 @@ val WizardHeadline = TextStyle(
     lineHeight = 20.sp,
     color = TextPrimary,
     textAlign = TextAlign.Center,
-    platformStyle = CenteredPlatformStyle
+    platformStyle = CenteredPlatformStyle,
 )
 
 /**
@@ -609,7 +602,7 @@ val WizardBodyText = TextStyle(
     fontSize = 12.sp,
     lineHeight = 17.sp,
     color = TextPrimary,
-    platformStyle = CenteredPlatformStyle
+    platformStyle = CenteredPlatformStyle,
 )
 
 /**
@@ -625,7 +618,7 @@ val WizardStatusText = TextStyle(
     color = TextPrimary,
     textAlign = TextAlign.Center,
     platformStyle = CenteredPlatformStyle,
-    lineHeightStyle = CenteredLineHeight
+    lineHeightStyle = CenteredLineHeight,
 )
 
 /**
@@ -641,5 +634,5 @@ val WizardActionLabel = TextStyle(
     color = TextPrimary,
     textAlign = TextAlign.Center,
     platformStyle = CenteredPlatformStyle,
-    lineHeightStyle = CenteredLineHeight
+    lineHeightStyle = CenteredLineHeight,
 )

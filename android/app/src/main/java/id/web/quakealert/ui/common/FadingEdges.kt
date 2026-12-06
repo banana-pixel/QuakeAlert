@@ -4,7 +4,9 @@
 
 package id.web.quakealert.ui.common
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ScrollState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -77,7 +79,55 @@ fun Modifier.fadingEdges(): Modifier = composed {
 }
 
 /**
- * Applies [fadingEdges] only when [scrollState] actually overflows (`maxValue > 0`),
- * giving a subtle scroll cue without fading short non-scrolling modals.
+ * Applies top/bottom edge fades dynamically based on [scrollState]:
+ * - Top fade appears only when [ScrollState.canScrollBackward] is true.
+ * - Bottom fade appears only when [ScrollState.canScrollForward] is true.
  */
-fun Modifier.fadingEdges(scrollState: ScrollState): Modifier = if (scrollState.maxValue > 0) fadingEdges() else this
+fun Modifier.fadingEdges(scrollState: ScrollState): Modifier = composed {
+    val fadeHeightPx = with(LocalDensity.current) { Dimens.ListFadeHeight.toPx() }
+    val topFraction by animateFloatAsState(
+        targetValue = if (scrollState.canScrollBackward) 1f else 0f,
+        label = "TopFadeFraction",
+    )
+    val bottomFraction by animateFloatAsState(
+        targetValue = if (scrollState.canScrollForward) 1f else 0f,
+        label = "BottomFadeFraction",
+    )
+    val topColors = remember { listOf(Color.Transparent, Color.Black) }
+    val bottomColors = remember { listOf(Color.Black, Color.Transparent) }
+
+    if (topFraction == 0f && bottomFraction == 0f) {
+        this
+    } else {
+        this
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                val topH = fadeHeightPx * topFraction
+                if (topH > 0.5f) {
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = topColors,
+                            startY = 0f,
+                            endY = topH,
+                        ),
+                        size = size.copy(height = topH),
+                        blendMode = BlendMode.DstIn,
+                    )
+                }
+                val bottomH = fadeHeightPx * bottomFraction
+                if (bottomH > 0.5f) {
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = bottomColors,
+                            startY = size.height - bottomH,
+                            endY = size.height,
+                        ),
+                        topLeft = Offset(0f, size.height - bottomH),
+                        size = size.copy(height = bottomH),
+                        blendMode = BlendMode.DstIn,
+                    )
+                }
+            }
+    }
+}

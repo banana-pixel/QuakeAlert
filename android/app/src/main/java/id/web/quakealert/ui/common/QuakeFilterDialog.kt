@@ -43,6 +43,7 @@ import id.web.quakealert.domain.SafetyPolicy
 import id.web.quakealert.ui.theme.BorderLight
 import id.web.quakealert.ui.theme.CardBorder
 import id.web.quakealert.ui.theme.CardSubtitle
+import id.web.quakealert.ui.theme.CardTitle
 import id.web.quakealert.ui.theme.ChipLabel
 import id.web.quakealert.ui.theme.Dimens
 import id.web.quakealert.ui.theme.FilterActiveFill
@@ -237,7 +238,7 @@ private fun FilterGroup(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(Dimens.StateTextGap),
     ) {
-        Text(text = title, style = SectionTitle)
+        Text(text = title, style = CardTitle)
         if (note != null) {
             Text(text = note, style = MicroCaption, color = TextSecondary)
         }
