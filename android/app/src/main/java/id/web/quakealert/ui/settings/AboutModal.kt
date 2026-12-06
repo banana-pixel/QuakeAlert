@@ -50,6 +50,7 @@ import id.web.quakealert.ui.theme.Dimens
 import id.web.quakealert.ui.theme.MicroCaption
 import id.web.quakealert.ui.theme.ModalBodyText
 import id.web.quakealert.ui.theme.QuakeAlertTheme
+import id.web.quakealert.ui.theme.TextLink
 import id.web.quakealert.ui.theme.TextSecondary
 
 /**
@@ -106,6 +107,7 @@ fun AboutModalDialog(
     onDonateClick: () -> Unit,
     lang: DisplayLanguage = DisplayLanguage.EN,
     onReleasesClick: () -> Unit = {},
+    onWebsiteClick: () -> Unit = {},
 ) {
     Dialog(
         onDismissRequest = onDismiss,
@@ -116,6 +118,7 @@ fun AboutModalDialog(
             onGithubClick = onGithubClick,
             onDonateClick = onDonateClick,
             onReleasesClick = onReleasesClick,
+            onWebsiteClick = onWebsiteClick,
             lang = lang,
             modifier = Modifier.padding(Dimens.ScreenHorizontalPadding),
         )
@@ -146,6 +149,7 @@ fun AboutModal(
     modifier: Modifier = Modifier,
     lang: DisplayLanguage = DisplayLanguage.EN,
     onReleasesClick: () -> Unit = {},
+    onWebsiteClick: () -> Unit = {},
 ) {
     val shape = RoundedCornerShape(Dimens.RadiusCard)
 
@@ -161,13 +165,28 @@ fun AboutModal(
     ) {
         QuakeModalHeader(onDismiss = onDismiss, title = if (lang == DisplayLanguage.ID) "Tentang" else "About", lang = lang)
         AboutLogoBadge()
-        Text(
-            text = "v${BuildConfig.VERSION_NAME}",
-            style = MicroCaption,
-            color = TextSecondary,
-            textAlign = TextAlign.Center,
+        Column(
             modifier = Modifier.fillMaxWidth(),
-        )
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = "v${BuildConfig.VERSION_NAME}",
+                style = MicroCaption,
+                color = TextSecondary,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = "quakealert.web.id",
+                style = MicroCaption,
+                color = TextLink,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(Dimens.RadiusSmall))
+                    .clickable(role = Role.Button, onClick = onWebsiteClick)
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+        }
         AboutModalBody(lang)
         AboutModalActions(
             lang = lang,

@@ -656,6 +656,7 @@ fun SettingsScreen(
             onDonateClick = onDonateClick,
             lang = uiState.language.toDisplay(),
             onReleasesClick = onReleasesClick,
+            onWebsiteClick = { onDownloadUpdate("https://quakealert.web.id") },
         )
     }
 
