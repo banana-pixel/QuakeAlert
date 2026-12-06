@@ -487,6 +487,7 @@ fun RecentSeismicActivityCard(
 
         HorizontalPager(
             state = pagerState,
+            pageSpacing = Dimens.ModalPadding,
             beyondViewportPageCount = 1,
             verticalAlignment = Alignment.Top,
             modifier = Modifier
