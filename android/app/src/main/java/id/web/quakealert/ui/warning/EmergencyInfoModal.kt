@@ -49,7 +49,7 @@ import id.web.quakealert.domain.EmergencyNumber
 import id.web.quakealert.ui.common.ModalPagerIndicator
 import id.web.quakealert.ui.common.ModalTabBar
 import id.web.quakealert.ui.common.QuakeModalHeader
-import id.web.quakealert.ui.common.verticalScrollbar
+import id.web.quakealert.ui.common.fadingEdges
 import id.web.quakealert.ui.theme.BannerTitle
 import id.web.quakealert.ui.theme.BorderLight
 import id.web.quakealert.ui.theme.CardBorder
@@ -164,7 +164,7 @@ fun EmergencyInfoModal(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .verticalScrollbar(duringScroll)
+                        .fadingEdges(duringScroll)
                         .verticalScroll(duringScroll),
                     verticalArrangement = Arrangement.spacedBy(Dimens.SettingCardContentGap),
                 ) {
@@ -196,7 +196,7 @@ fun EmergencyInfoModal(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .verticalScrollbar(afterScroll)
+                        .fadingEdges(afterScroll)
                         .verticalScroll(afterScroll),
                     verticalArrangement = Arrangement.spacedBy(Dimens.SettingCardContentGap),
                 ) {

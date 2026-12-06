@@ -126,7 +126,7 @@ fun QuakeFilterDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f, fill = false)
-                    .verticalScrollbar(filterScrollState)
+                    .fadingEdges(filterScrollState)
                     .verticalScroll(filterScrollState),
                 verticalArrangement = Arrangement.spacedBy(Dimens.EventDetailSectionGap),
             ) {

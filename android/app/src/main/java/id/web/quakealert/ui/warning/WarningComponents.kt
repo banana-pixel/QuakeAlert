@@ -51,7 +51,7 @@ import id.web.quakealert.ui.common.ModalPagerIndicator
 import id.web.quakealert.ui.common.ModalTabBar
 import id.web.quakealert.ui.common.QuakeMap
 import id.web.quakealert.ui.common.QuakeModalHeader
-import id.web.quakealert.ui.common.verticalScrollbar
+import id.web.quakealert.ui.common.fadingEdges
 import id.web.quakealert.ui.theme.AlertActionBorder
 import id.web.quakealert.ui.theme.AlertBannerGradient
 import id.web.quakealert.ui.theme.BannerMeta
@@ -499,7 +499,7 @@ fun RecentSeismicActivityCard(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .verticalScrollbar(activityScroll)
+                        .fadingEdges(activityScroll)
                         .verticalScroll(activityScroll),
                     verticalArrangement = Arrangement.spacedBy(Dimens.EventDetailSectionGap),
                 ) {
@@ -571,7 +571,7 @@ fun RecentSeismicActivityCard(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .verticalScrollbar(protectionScroll)
+                        .fadingEdges(protectionScroll)
                         .verticalScroll(protectionScroll),
                 ) {
                     ProtectionStatusContent(
