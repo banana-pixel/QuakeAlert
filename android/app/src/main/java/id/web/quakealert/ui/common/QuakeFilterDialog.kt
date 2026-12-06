@@ -43,7 +43,6 @@ import id.web.quakealert.domain.SafetyPolicy
 import id.web.quakealert.ui.theme.BorderLight
 import id.web.quakealert.ui.theme.CardBorder
 import id.web.quakealert.ui.theme.CardSubtitle
-import id.web.quakealert.ui.theme.CardTitle
 import id.web.quakealert.ui.theme.ChipLabel
 import id.web.quakealert.ui.theme.Dimens
 import id.web.quakealert.ui.theme.FilterActiveFill
@@ -122,11 +121,13 @@ fun QuakeFilterDialog(
         ) {
             QuakeModalHeader(onDismiss = onDismiss, title = strings.title, lang = lang)
 
+            val filterScrollState = rememberScrollState()
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f, fill = false)
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScrollbar(filterScrollState)
+                    .verticalScroll(filterScrollState),
                 verticalArrangement = Arrangement.spacedBy(Dimens.EventDetailSectionGap),
             ) {
                 if (FilterSection.INTENSITY in sections) {
@@ -236,7 +237,7 @@ private fun FilterGroup(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(Dimens.StateTextGap),
     ) {
-        Text(text = title, style = CardTitle)
+        Text(text = title, style = SectionTitle)
         if (note != null) {
             Text(text = note, style = MicroCaption, color = TextSecondary)
         }

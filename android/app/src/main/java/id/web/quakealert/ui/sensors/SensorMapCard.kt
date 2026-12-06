@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import id.web.quakealert.R
@@ -44,7 +46,6 @@ import id.web.quakealert.ui.theme.GeofenceStroke
 import id.web.quakealert.ui.theme.MapLocationPillFill
 import id.web.quakealert.ui.theme.MapRangeBadgeFill
 import id.web.quakealert.ui.theme.TextPrimary
-
 
 /**
  * Map preview card shared by the Sensors screen (Figma node 1:1091) and the
@@ -104,13 +105,13 @@ fun SensorMapCard(
     markers: List<MapMarker> = emptyList(),
     focus: MapFocus? = null,
     pillLabel: String = overview.locationLabel,
-    lang: DisplayLanguage = DisplayLanguage.EN
+    lang: DisplayLanguage = DisplayLanguage.EN,
 ) {
     val cardShape = remember { RoundedCornerShape(Dimens.RadiusCard) }
     val animatedFraction by animateFloatAsState(
         targetValue = overview.geofenceFraction,
         animationSpec = tween(durationMillis = 300),
-        label = "GeofenceFraction"
+        label = "GeofenceFraction",
     )
     val devicePosition = remember(overview.latitude, overview.longitude) {
         val latitude = overview.latitude
@@ -137,45 +138,47 @@ fun SensorMapCard(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
-            .clip(cardShape)
+            .clip(cardShape),
     ) {
         // Reactive geofence coverage circle.
-        if (showGeofence) Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .drawBehind {
-                    val radius = (minOf(size.width, size.height) / 2f) * animatedFraction
-                    val center = androidx.compose.ui.geometry.Offset(
-                        x = size.width / 2f,
-                        y = size.height / 2f
-                    )
-                    drawCircle(color = GeofenceFill, radius = radius, center = center)
-                    drawCircle(
-                        color = GeofenceStroke,
-                        radius = radius,
-                        center = center,
-                        style = Stroke(width = 2.dp.toPx())
-                    )
-                }
-        )
-
+        if (showGeofence) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .drawBehind {
+                        val radius = (minOf(size.width, size.height) / 2f) * animatedFraction
+                        val center = androidx.compose.ui.geometry.Offset(
+                            x = size.width / 2f,
+                            y = size.height / 2f,
+                        )
+                        drawCircle(color = GeofenceFill, radius = radius, center = center)
+                        drawCircle(
+                            color = GeofenceStroke,
+                            radius = radius,
+                            center = center,
+                            style = Stroke(width = 2.dp.toPx()),
+                        )
+                    },
+            )
+        }
 
         // Top-left: user location pill.
         LocationPill(
             label = pillLabel,
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(Dimens.MapCardPadding)
+                .padding(Dimens.MapCardPadding),
         )
 
         // Bottom-left: range/sensor-count summary badge.
-        if (showRangeBadge) RangeBadge(
-            label = overview.summaryLabel(unitSystem, lang),
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(Dimens.MapCardPadding)
-        )
-
+        if (showRangeBadge) {
+            RangeBadge(
+                label = overview.summaryLabel(unitSystem, lang),
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(Dimens.MapCardPadding),
+            )
+        }
     }
 }
 
@@ -185,29 +188,31 @@ private fun LocationPill(label: String, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(Dimens.RadiusSmall)
     Row(
         modifier = modifier
-            .height(Dimens.MapLocationPillHeight)
+            .heightIn(min = Dimens.MapLocationPillHeight)
             .clip(shape)
             .background(MapLocationPillFill, shape)
             .border(Dimens.BorderThin, CardBorder, shape)
             .padding(
                 horizontal = Dimens.MapLocationPillPaddingHorizontal,
-                vertical = Dimens.MapLocationPillPaddingVertical
+                vertical = Dimens.MapLocationPillPaddingVertical,
             ),
         horizontalArrangement = Arrangement.spacedBy(Dimens.MapLocationPillGap),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             painter = painterResource(id = R.drawable.ic_pin_location),
             contentDescription = null,
             tint = TextPrimary,
-            modifier = Modifier.size(Dimens.MapPinIconSize)
+            modifier = Modifier.size(Dimens.MapPinIconSize),
         )
-        // Shared ChipLabel with centered metrics so the label is optically
-        // centered against the pin glyph instead of sitting low.
-        Text(text = label, style = ChipLabel)
+        Text(
+            text = label,
+            style = ChipLabel,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
-
 
 /** Range/sensor-count summary badge (Figma node 1:1099). */
 @Composable
@@ -221,9 +226,9 @@ private fun RangeBadge(label: String, modifier: Modifier = Modifier) {
             .border(Dimens.BorderThin, CardBorder, shape)
             .padding(
                 horizontal = Dimens.MapRangeBadgePaddingHorizontal,
-                vertical = Dimens.MapRangeBadgePaddingVertical
+                vertical = Dimens.MapRangeBadgePaddingVertical,
             ),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.Center,
     ) {
         // Shared ChipLabel: centered metrics keep the summary text vertically
         // centered within the fixed-height badge.

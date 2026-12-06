@@ -26,26 +26,31 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import id.web.quakealert.BuildConfig
 import id.web.quakealert.R
 import id.web.quakealert.domain.DisplayLanguage
 import id.web.quakealert.ui.common.QuakeModalHeader
 import id.web.quakealert.ui.theme.AboutActionDonateFill
-import id.web.quakealert.ui.theme.AboutActionEmailFill
 import id.web.quakealert.ui.theme.AboutActionGithubFill
 import id.web.quakealert.ui.theme.AboutModalGradient
 import id.web.quakealert.ui.theme.BorderLight
 import id.web.quakealert.ui.theme.CardBorder
 import id.web.quakealert.ui.theme.ChipLabel
 import id.web.quakealert.ui.theme.Dimens
+import id.web.quakealert.ui.theme.MicroCaption
 import id.web.quakealert.ui.theme.ModalBodyText
 import id.web.quakealert.ui.theme.QuakeAlertTheme
+import id.web.quakealert.ui.theme.TextSecondary
 
 /**
  * About-specific external destinations (contact, support). Project URLs
@@ -53,10 +58,6 @@ import id.web.quakealert.ui.theme.QuakeAlertTheme
  * two pages that link at GitHub can never disagree again.
  */
 object AboutLinks {
-
-    /** Author contact — "Email" action. Pre-fills a subject line. */
-    const val EMAIL = "mailto:wiratara006@gmail.com?subject=QuakeAlert%20Feedback"
-
     /** Support the project via Saweria — "Donate" action. */
     const val DONATE = "https://saweria.co/bananapixel"
 }
@@ -102,7 +103,6 @@ private const val ABOUT_ATTRIBUTION = "by @banana-pixel (Vito Wiratara)"
 fun AboutModalDialog(
     onDismiss: () -> Unit,
     onGithubClick: () -> Unit,
-    onEmailClick: () -> Unit,
     onDonateClick: () -> Unit,
     lang: DisplayLanguage = DisplayLanguage.EN,
     onReleasesClick: () -> Unit = {},
@@ -114,7 +114,6 @@ fun AboutModalDialog(
         AboutModal(
             onDismiss = onDismiss,
             onGithubClick = onGithubClick,
-            onEmailClick = onEmailClick,
             onDonateClick = onDonateClick,
             onReleasesClick = onReleasesClick,
             lang = lang,
@@ -143,7 +142,6 @@ fun AboutModalDialog(
 fun AboutModal(
     onDismiss: () -> Unit,
     onGithubClick: () -> Unit,
-    onEmailClick: () -> Unit,
     onDonateClick: () -> Unit,
     modifier: Modifier = Modifier,
     lang: DisplayLanguage = DisplayLanguage.EN,
@@ -163,11 +161,17 @@ fun AboutModal(
     ) {
         QuakeModalHeader(onDismiss = onDismiss, title = if (lang == DisplayLanguage.ID) "Tentang" else "About", lang = lang)
         AboutLogoBadge()
+        Text(
+            text = "v${BuildConfig.VERSION_NAME}",
+            style = MicroCaption,
+            color = TextSecondary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
         AboutModalBody(lang)
         AboutModalActions(
             lang = lang,
             onGithubClick = onGithubClick,
-            onEmailClick = onEmailClick,
             onDonateClick = onDonateClick,
             onReleasesClick = onReleasesClick,
         )
@@ -231,15 +235,12 @@ private fun AboutModalBody(lang: DisplayLanguage = DisplayLanguage.EN, modifier:
 @Composable
 private fun AboutModalActions(
     onGithubClick: () -> Unit,
-    onEmailClick: () -> Unit,
     onDonateClick: () -> Unit,
     modifier: Modifier = Modifier,
     lang: DisplayLanguage = DisplayLanguage.EN,
     onReleasesClick: () -> Unit = {},
 ) {
-    // "GitHub" is a proper noun: identical in both languages, so no new strings.
     val githubLabel = "GitHub"
-    val emailLabel = "Email"
     val releasesLabel = if (lang == DisplayLanguage.ID) "Rilis (APK)" else "Releases (APK)"
     val donateLabel = if (lang == DisplayLanguage.ID) "Donasi" else "Donate"
     Column(
@@ -258,19 +259,12 @@ private fun AboutModalActions(
                 modifier = Modifier.weight(1f),
             )
             AboutActionButton(
-                label = emailLabel,
-                fill = AboutActionEmailFill,
-                onClick = onEmailClick,
+                label = releasesLabel,
+                fill = AboutActionGithubFill,
+                onClick = onReleasesClick,
                 modifier = Modifier.weight(1f),
             )
         }
-
-        AboutActionButton(
-            label = releasesLabel,
-            fill = AboutActionGithubFill,
-            onClick = onReleasesClick,
-            modifier = Modifier.fillMaxWidth(),
-        )
 
         AboutActionButton(
             label = donateLabel,
@@ -298,11 +292,11 @@ private fun AboutActionButton(
 
     Box(
         modifier = modifier
-            .height(Dimens.ModalActionHeight)
+            .height(42.dp)
             .clip(shape)
             .background(fill, shape)
             .border(Dimens.BorderMedium, BorderLight, shape)
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = Dimens.ModalActionPaddingHorizontal),
         contentAlignment = Alignment.Center,
     ) {
@@ -317,7 +311,6 @@ private fun AboutModalPreview() {
         AboutModal(
             onDismiss = {},
             onGithubClick = {},
-            onEmailClick = {},
             onDonateClick = {},
             modifier = Modifier.padding(Dimens.ScreenHorizontalPadding),
         )

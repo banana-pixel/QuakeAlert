@@ -49,6 +49,7 @@ import id.web.quakealert.domain.EmergencyNumber
 import id.web.quakealert.ui.common.ModalPagerIndicator
 import id.web.quakealert.ui.common.ModalTabBar
 import id.web.quakealert.ui.common.QuakeModalHeader
+import id.web.quakealert.ui.common.verticalScrollbar
 import id.web.quakealert.ui.theme.BannerTitle
 import id.web.quakealert.ui.theme.BorderLight
 import id.web.quakealert.ui.theme.CardBorder
@@ -159,10 +160,12 @@ fun EmergencyInfoModal(
                 .weight(1f, fill = false),
         ) { page ->
             if (page == 0) {
+                val duringScroll = rememberScrollState()
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
+                        .verticalScrollbar(duringScroll)
+                        .verticalScroll(duringScroll),
                     verticalArrangement = Arrangement.spacedBy(Dimens.SettingCardContentGap),
                 ) {
                     EmergencyStep(
@@ -189,10 +192,12 @@ fun EmergencyInfoModal(
                     Text(text = strings.contactsNote, style = MicroCaption, color = TextSecondary)
                 }
             } else {
+                val afterScroll = rememberScrollState()
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
+                        .verticalScrollbar(afterScroll)
+                        .verticalScroll(afterScroll),
                     verticalArrangement = Arrangement.spacedBy(Dimens.SettingCardContentGap),
                 ) {
                     Text(text = strings.aftershocks, style = CardSubtitle, color = TextSecondary)

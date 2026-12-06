@@ -51,6 +51,7 @@ import id.web.quakealert.ui.common.ModalPagerIndicator
 import id.web.quakealert.ui.common.ModalTabBar
 import id.web.quakealert.ui.common.QuakeMap
 import id.web.quakealert.ui.common.QuakeModalHeader
+import id.web.quakealert.ui.common.verticalScrollbar
 import id.web.quakealert.ui.theme.AlertActionBorder
 import id.web.quakealert.ui.theme.AlertBannerGradient
 import id.web.quakealert.ui.theme.BannerMeta
@@ -494,10 +495,12 @@ fun RecentSeismicActivityCard(
                 .weight(1f, fill = false),
         ) { page ->
             if (page == 0) {
+                val activityScroll = rememberScrollState()
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
+                        .verticalScrollbar(activityScroll)
+                        .verticalScroll(activityScroll),
                     verticalArrangement = Arrangement.spacedBy(Dimens.EventDetailSectionGap),
                 ) {
                     Column(
@@ -564,10 +567,12 @@ fun RecentSeismicActivityCard(
                     )
                 }
             } else {
+                val protectionScroll = rememberScrollState()
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
+                        .verticalScrollbar(protectionScroll)
+                        .verticalScroll(protectionScroll),
                 ) {
                     ProtectionStatusContent(
                         alertsEnabled = alertsEnabled,

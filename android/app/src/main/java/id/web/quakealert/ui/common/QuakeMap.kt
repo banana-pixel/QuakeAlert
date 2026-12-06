@@ -6,6 +6,7 @@ package id.web.quakealert.ui.common
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.view.MotionEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -233,6 +234,18 @@ private fun Basemap(
     AndroidView(
         factory = {
             mapView.apply {
+                setOnTouchListener { view, event ->
+                    when (event.actionMasked) {
+                        MotionEvent.ACTION_DOWN,
+                        MotionEvent.ACTION_POINTER_DOWN,
+                        -> view.parent?.requestDisallowInterceptTouchEvent(true)
+
+                        MotionEvent.ACTION_UP,
+                        MotionEvent.ACTION_CANCEL,
+                        -> view.parent?.requestDisallowInterceptTouchEvent(false)
+                    }
+                    false
+                }
                 getMapAsync { map ->
                     map.uiSettings.apply {
                         // See constraint 1 above. The logo and attribution widgets
@@ -558,6 +571,18 @@ fun LocationPickerMap(
     AndroidView(
         factory = {
             mapView.apply {
+                setOnTouchListener { view, event ->
+                    when (event.actionMasked) {
+                        MotionEvent.ACTION_DOWN,
+                        MotionEvent.ACTION_POINTER_DOWN,
+                        -> view.parent?.requestDisallowInterceptTouchEvent(true)
+
+                        MotionEvent.ACTION_UP,
+                        MotionEvent.ACTION_CANCEL,
+                        -> view.parent?.requestDisallowInterceptTouchEvent(false)
+                    }
+                    false
+                }
                 getMapAsync { map ->
                     map.uiSettings.apply {
                         // Rotate and tilt add nothing to "where is this sensor" and

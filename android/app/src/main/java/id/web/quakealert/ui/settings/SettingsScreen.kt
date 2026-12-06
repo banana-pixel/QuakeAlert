@@ -223,7 +223,6 @@ fun SettingsRoute(
         onMoreAboutUs = viewModel::onMoreAboutUs,
         onAboutDismissed = viewModel::onAboutDismissed,
         onGithubClick = { openLink(ProjectLinks.REPO_URL) },
-        onEmailClick = { openLink(AboutLinks.EMAIL) },
         onDonateClick = { openLink(AboutLinks.DONATE) },
         onCheckForUpdates = viewModel::onCheckForUpdates,
         onDownloadUpdate = openLink,
@@ -330,7 +329,6 @@ fun SettingsScreen(
     onMoreAboutUs: () -> Unit,
     onAboutDismissed: () -> Unit,
     onGithubClick: () -> Unit,
-    onEmailClick: () -> Unit,
     onDonateClick: () -> Unit,
     onCheckForUpdates: () -> Unit = {},
     onDownloadUpdate: (String) -> Unit = {},
@@ -655,7 +653,6 @@ fun SettingsScreen(
         AboutModalDialog(
             onDismiss = onAboutDismissed,
             onGithubClick = onGithubClick,
-            onEmailClick = onEmailClick,
             onDonateClick = onDonateClick,
             lang = uiState.language.toDisplay(),
             onReleasesClick = onReleasesClick,
@@ -834,7 +831,6 @@ private fun SettingsScreenPreview() {
             onMoreAboutUs = {},
             onAboutDismissed = {},
             onGithubClick = {},
-            onEmailClick = {},
             onDonateClick = {},
         )
     }
