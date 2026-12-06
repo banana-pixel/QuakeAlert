@@ -47,10 +47,10 @@ import id.web.quakealert.R
 import id.web.quakealert.data.UnitSystem
 import id.web.quakealert.domain.DisplayLanguage
 import id.web.quakealert.ui.common.MapFocus
-import id.web.quakealert.ui.common.ModalPagerIndicator
 import id.web.quakealert.ui.common.ModalTabBar
 import id.web.quakealert.ui.common.QuakeMap
 import id.web.quakealert.ui.common.QuakeModalHeader
+import id.web.quakealert.ui.common.QuakePageIndicator
 import id.web.quakealert.ui.common.fadingEdges
 import id.web.quakealert.ui.theme.AlertActionBorder
 import id.web.quakealert.ui.theme.AlertBannerGradient
@@ -585,10 +585,15 @@ fun RecentSeismicActivityCard(
             }
         }
 
-        ModalPagerIndicator(
-            pageCount = 2,
-            currentPage = pagerState.currentPage,
-        )
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center,
+        ) {
+            QuakePageIndicator(
+                pageCount = 2,
+                currentPage = pagerState.currentPage,
+            )
+        }
     }
 }
 

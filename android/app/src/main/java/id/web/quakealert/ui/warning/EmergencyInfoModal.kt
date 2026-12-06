@@ -46,9 +46,9 @@ import androidx.compose.ui.window.DialogProperties
 import id.web.quakealert.domain.DisplayLanguage
 import id.web.quakealert.domain.EmergencyContacts
 import id.web.quakealert.domain.EmergencyNumber
-import id.web.quakealert.ui.common.ModalPagerIndicator
 import id.web.quakealert.ui.common.ModalTabBar
 import id.web.quakealert.ui.common.QuakeModalHeader
+import id.web.quakealert.ui.common.QuakePageIndicator
 import id.web.quakealert.ui.common.fadingEdges
 import id.web.quakealert.ui.theme.BannerTitle
 import id.web.quakealert.ui.theme.BorderLight
@@ -225,10 +225,15 @@ fun EmergencyInfoModal(
             }
         }
 
-        ModalPagerIndicator(
-            pageCount = 2,
-            currentPage = pagerState.currentPage,
-        )
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center,
+        ) {
+            QuakePageIndicator(
+                pageCount = 2,
+                currentPage = pagerState.currentPage,
+            )
+        }
     }
 }
 
