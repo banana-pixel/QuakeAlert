@@ -103,7 +103,13 @@ class AddSensorViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             val fix = apiClient.currentUserLocation() ?: return@launch
             if (fix.latitude != 0.0 || fix.longitude != 0.0) {
-                _state.update { it.copy(latitude = fix.latitude, longitude = fix.longitude) }
+                _state.update {
+                    it.copy(
+                        latitude = fix.latitude,
+                        longitude = fix.longitude,
+                        hasEditedLocation = true,
+                    )
+                }
             }
         }
     }
@@ -128,9 +134,14 @@ class AddSensorViewModel(application: Application) : AndroidViewModel(applicatio
     /** The place label follows the pin until the user edits it by hand. */
     fun onMapPinMoved(latitude: Double, longitude: Double) {
         _state.update {
+            val movedFromCurrent = it.latitude == null ||
+                it.longitude == null ||
+                kotlin.math.abs(latitude - it.latitude) > 0.001 ||
+                kotlin.math.abs(longitude - it.longitude) > 0.001
             it.copy(
                 latitude = latitude,
                 longitude = longitude,
+                hasEditedLocation = it.hasEditedLocation || movedFromCurrent,
                 detailsError = null,
                 failure = null,
             )
@@ -155,14 +166,27 @@ class AddSensorViewModel(application: Application) : AndroidViewModel(applicatio
                 }
                 return@launch
             }
-            _state.update { it.copy(latitude = fix.latitude, longitude = fix.longitude) }
+            _state.update {
+                it.copy(
+                    latitude = fix.latitude,
+                    longitude = fix.longitude,
+                    hasEditedLocation = true,
+                )
+            }
             reverseGeocodeInto(fix.latitude, fix.longitude)
             _state.update { it.copy(isSyncingLocation = false) }
         }
     }
 
     fun onLocationNameChanged(name: String) {
-        _state.update { it.copy(locationName = name, detailsError = null, failure = null) }
+        _state.update {
+            it.copy(
+                locationName = name,
+                hasEditedLocation = it.hasEditedLocation || name.isNotBlank(),
+                detailsError = null,
+                failure = null,
+            )
+        }
     }
 
     /** LOCATION gate: a pin and a place name; provisioning fires while the card shows progress. */

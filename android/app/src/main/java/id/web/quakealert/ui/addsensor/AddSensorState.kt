@@ -184,6 +184,7 @@ data class AddSensorState(
     val sensorModel: String = SensorNameRules.MODEL_CHOICES.first(),
     val latitude: Double? = null,
     val longitude: Double? = null,
+    val hasEditedLocation: Boolean = false,
     val detailsError: DetailsError? = null,
     // --- CREDENTIALS ---
     val provisioned: ProvisionedNode? = null,
@@ -242,9 +243,9 @@ data class AddSensorState(
         }
 
     /**
-     * Whether leaving right now would throw work away. Welcome has nothing yet, the
-     * rate-limit screen never started, and a finished flow is already saved; every
-     * other screen holds a minted identity or a display-once secret.
+     * Whether leaving right now would throw work away. Welcome, rate-limit, an
+     * untouched location step, and a finished flow have nothing to lose; every
+     * other screen holds a user-edited placement, minted identity, or secret.
      */
     val exitLosesProgress: Boolean
         get() = when {
@@ -252,6 +253,8 @@ data class AddSensorState(
 
             currentStep == AddSensorWizardStep.WELCOME ||
                 currentStep == AddSensorWizardStep.RATE_LIMIT -> false
+
+            currentStep == AddSensorWizardStep.LOCATION -> hasEditedLocation || isBusy
 
             currentStep == AddSensorWizardStep.FINISHING -> confirmState == ConfirmState.WAITING
 

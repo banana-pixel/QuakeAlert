@@ -188,6 +188,19 @@ class AddSensorStateTest {
     fun `leaving costs progress exactly when something was minted`() {
         assertFalse(AddSensorState().exitLosesProgress)
         assertFalse(AddSensorState(currentStep = AddSensorWizardStep.RATE_LIMIT).exitLosesProgress)
+        assertFalse(AddSensorState(currentStep = AddSensorWizardStep.LOCATION).exitLosesProgress)
+        assertTrue(
+            AddSensorState(
+                currentStep = AddSensorWizardStep.LOCATION,
+                hasEditedLocation = true,
+            ).exitLosesProgress,
+        )
+        assertTrue(
+            AddSensorState(
+                currentStep = AddSensorWizardStep.LOCATION,
+                isBusy = true,
+            ).exitLosesProgress,
+        )
         assertTrue(AddSensorState(currentStep = AddSensorWizardStep.CREDENTIALS).exitLosesProgress)
         assertTrue(AddSensorState(currentStep = AddSensorWizardStep.WLAN).exitLosesProgress)
 
