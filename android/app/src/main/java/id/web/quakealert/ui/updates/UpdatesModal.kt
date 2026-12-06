@@ -68,6 +68,7 @@ fun UpdatesModalDialog(
             strings = updatesStrings(lang),
             onDismiss = onDismiss,
             onRetry = viewModel::refresh,
+            lang = lang,
             modifier = Modifier.padding(Dimens.ScreenHorizontalPadding),
         )
     }
@@ -95,6 +96,7 @@ fun UpdatesModal(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     strings: UpdatesStrings = updatesStrings(DisplayLanguage.EN),
+    lang: DisplayLanguage = DisplayLanguage.EN,
 ) {
     val shape = RoundedCornerShape(Dimens.RadiusCard)
 
@@ -107,12 +109,12 @@ fun UpdatesModal(
             .padding(Dimens.ModalPadding),
         verticalArrangement = Arrangement.spacedBy(Dimens.UpdatesModalSectionGap),
     ) {
-        QuakeModalHeader(onDismiss = onDismiss, title = strings.title)
+        QuakeModalHeader(onDismiss = onDismiss, title = strings.title, lang = lang)
 
         when {
             uiState.isLoading && uiState.updates.isEmpty() -> QuakeSkeletonList(
                 loadingLabel = strings.loading,
-                count = 3,
+                count = 2,
             )
 
             uiState.error != null -> QuakeErrorState(

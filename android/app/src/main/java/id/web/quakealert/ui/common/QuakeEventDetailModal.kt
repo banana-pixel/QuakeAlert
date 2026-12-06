@@ -4,6 +4,9 @@
 
 package id.web.quakealert.ui.common
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,7 +26,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,6 +39,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -61,6 +69,7 @@ import id.web.quakealert.ui.theme.EventDetailPulseInnerAlpha
 import id.web.quakealert.ui.theme.EventDetailPulseMidAlpha
 import id.web.quakealert.ui.theme.EventDetailPulseOuterAlpha
 import id.web.quakealert.ui.theme.EventDetailShareFill
+import id.web.quakealert.ui.theme.FilterActiveFill
 import id.web.quakealert.ui.theme.MetricLabel
 import id.web.quakealert.ui.theme.MetricPanelFill
 import id.web.quakealert.ui.theme.MetricValue
@@ -71,7 +80,11 @@ import id.web.quakealert.ui.theme.MmiOrangeContainer
 import id.web.quakealert.ui.theme.MmiRed
 import id.web.quakealert.ui.theme.MmiRedContainer
 import id.web.quakealert.ui.theme.QuakeAlertTheme
+import id.web.quakealert.ui.theme.SuccessGreen
+import id.web.quakealert.ui.theme.SuccessGreenTranslucent
+import id.web.quakealert.ui.theme.TextPrimary
 import id.web.quakealert.ui.theme.TextSecondary
+import kotlinx.coroutines.delay
 
 /**
  * The Earthquake Details overlay hosted in its own [Dialog] window (Figma node
@@ -504,7 +517,79 @@ private fun SpatialInfoCard(
                 .background(EventDetailDividerColor),
         )
 
-        SpatialInfoRow(label = if (lang == DisplayLanguage.ID) "Koordinat (Centroid)" else "Coordinates (Centroid)", value = event.coordinates)
+        SpatialCopyRow(
+            label = if (lang == DisplayLanguage.ID) "Koordinat" else "Coordinates",
+            value = event.coordinates,
+            copyLabel = if (lang == DisplayLanguage.ID) "Salin" else "Copy",
+            copiedLabel = if (lang == DisplayLanguage.ID) "Tersalin" else "Copied",
+        )
+    }
+}
+
+@Composable
+private fun SpatialCopyRow(
+    label: String,
+    value: String,
+    copyLabel: String,
+    copiedLabel: String,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val pillShape = remember { RoundedCornerShape(Dimens.RadiusSmall) }
+    var copied by remember(value) { mutableStateOf(false) }
+
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(2000L)
+            copied = false
+        }
+    }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(pillShape)
+            .clickable(role = Role.Button, onClickLabel = copyLabel) {
+                runCatching {
+                    val clipboard =
+                        context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText("Coordinates", value))
+                    copied = true
+                }
+            },
+        horizontalArrangement = Arrangement.spacedBy(Dimens.EventDetailInfoGap),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .height(Dimens.EventDetailInfoRowHeight),
+            verticalArrangement = Arrangement.SpaceEvenly,
+        ) {
+            Text(text = label, style = MetricLabel)
+            Text(
+                text = value,
+                style = MetricValue,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .clip(pillShape)
+                .background(if (copied) SuccessGreenTranslucent else FilterActiveFill, pillShape)
+                .border(Dimens.BorderThin, if (copied) SuccessGreen else BorderLight, pillShape)
+                .padding(horizontal = Dimens.FilterPillPaddingHorizontal, vertical = Dimens.FilterPillPaddingVertical),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = if (copied) copiedLabel else copyLabel,
+                style = ChipLabel,
+                color = TextPrimary,
+                maxLines = 1,
+            )
+        }
     }
 }
 
