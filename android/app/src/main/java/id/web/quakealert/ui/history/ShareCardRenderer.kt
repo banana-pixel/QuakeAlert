@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFontFamilyResolver
@@ -196,10 +197,11 @@ fun QuakeShareCardHost(
 ) {
     val pending = state.pending ?: return
     val context = LocalContext.current
+    val configuration = LocalConfiguration.current
     val fallbackFontResolver = LocalFontFamilyResolver.current
-    val fixedFontFamilyResolver = remember(context, fallbackFontResolver) {
+    val fixedFontFamilyResolver = remember(context, configuration, fallbackFontResolver) {
         runCatching {
-            val fixedConfig = Configuration(context.resources.configuration).apply {
+            val fixedConfig = Configuration(configuration).apply {
                 fontScale = 1f
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     fontWeightAdjustment = 0
