@@ -22,13 +22,14 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -36,8 +37,11 @@ import androidx.compose.ui.window.DialogProperties
 import id.web.quakealert.domain.DisplayLanguage
 import id.web.quakealert.domain.EmergencyContacts
 import id.web.quakealert.domain.EmergencyNumber
-import id.web.quakealert.ui.common.ModalBottomTabBar
+import id.web.quakealert.ui.common.ModalPagerIndicator
+import id.web.quakealert.ui.common.ModalTabBar
 import id.web.quakealert.ui.common.QuakeModalHeader
+import id.web.quakealert.ui.theme.BannerTitle
+import id.web.quakealert.ui.theme.BorderLight
 import id.web.quakealert.ui.theme.CardBorder
 import id.web.quakealert.ui.theme.CardSubtitle
 import id.web.quakealert.ui.theme.CardSurface
@@ -124,6 +128,14 @@ fun EmergencyInfoModal(
     ) {
         QuakeModalHeader(onDismiss = onDismiss, title = strings.title, lang = lang)
 
+        ModalTabBar(
+            tabs = listOf(strings.tabDuring, strings.tabAfter),
+            selectedIndex = pagerState.currentPage,
+            onSelect = { index ->
+                scope.launch { pagerState.animateScrollToPage(index) }
+            },
+        )
+
         HorizontalPager(
             state = pagerState,
             beyondViewportPageCount = 1,
@@ -156,9 +168,11 @@ fun EmergencyInfoModal(
                     HorizontalDivider(color = CardBorder)
 
                     SectionTitle(strings.contactsTitle)
-                    info.numbers.forEach { number ->
-                        EmergencyNumberRow(number = number, onDial = onDial, dialAction = strings.dialAction)
-                    }
+                    EmergencyNumberGrid(
+                        numbers = info.numbers,
+                        onDial = onDial,
+                        dialAction = strings.dialAction,
+                    )
                     Text(text = strings.contactsNote, style = MicroCaption, color = TextSecondary)
                 }
             } else {
@@ -190,12 +204,9 @@ fun EmergencyInfoModal(
             }
         }
 
-        ModalBottomTabBar(
-            tabs = listOf(strings.tabDuring, strings.tabAfter),
-            selectedIndex = pagerState.currentPage,
-            onSelect = { index ->
-                scope.launch { pagerState.animateScrollToPage(index) }
-            },
+        ModalPagerIndicator(
+            pageCount = 2,
+            currentPage = pagerState.currentPage,
         )
     }
 }
@@ -224,32 +235,90 @@ private fun EmergencyStep(title: String, detail: String) {
  * with "Dial <number>" so a screen reader says what will happen rather than reading
  * two labels in a row.
  */
+
+/**
+ * Dial-pad style grid of emergency numbers. When the count is odd, the first
+ * (universal 112) entry spans full width at the top so the remaining numbers
+ * form balanced 2-column rows.
+ */
 @Composable
-private fun EmergencyNumberRow(
-    number: EmergencyNumber,
+private fun EmergencyNumberGrid(
+    numbers: List<EmergencyNumber>,
     onDial: (String) -> Unit,
     dialAction: (String) -> String,
 ) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        val gridNumbers = if (numbers.size % 2 == 1 && numbers.isNotEmpty()) {
+            EmergencyNumberTile(
+                number = numbers.first(),
+                onDial = onDial,
+                dialAction = dialAction,
+                prominent = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            numbers.drop(1)
+        } else {
+            numbers
+        }
+
+        gridNumbers.chunked(2).forEach { row ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                row.forEach { number ->
+                    EmergencyNumberTile(
+                        number = number,
+                        onDial = onDial,
+                        dialAction = dialAction,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmergencyNumberTile(
+    number: EmergencyNumber,
+    onDial: (String) -> Unit,
+    dialAction: (String) -> String,
+    modifier: Modifier = Modifier,
+    prominent: Boolean = false,
+) {
     val shape = RoundedCornerShape(Dimens.RadiusSmall)
     val action = dialAction(number.number)
+    val borderColor = if (prominent) BorderLight else CardBorder
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .minimumInteractiveComponentSize()
+    Column(
+        modifier = modifier
+            .heightIn(min = 74.dp)
             .clip(shape)
             .background(CardSurface, shape)
-            .border(Dimens.BorderThin, CardBorder, shape)
+            .border(Dimens.BorderThin, borderColor, shape)
             .clickable(role = Role.Button, onClickLabel = action) { onDial(number.number) }
-            .padding(
-                horizontal = Dimens.MapRangeBadgePaddingHorizontal,
-                vertical = Dimens.SettingCardContentGap,
-            ),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
     ) {
-        Text(text = number.label, style = CardSubtitle, color = TextSecondary)
-        Text(text = number.number, style = CardTitle, color = TextPrimary)
+        Text(
+            text = number.number,
+            style = BannerTitle,
+            color = TextPrimary,
+            maxLines = 1,
+        )
+        Text(
+            text = number.label,
+            style = MicroCaption,
+            color = TextSecondary,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

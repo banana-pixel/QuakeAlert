@@ -15,15 +15,20 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
@@ -35,6 +40,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import id.web.quakealert.ui.theme.CardBorder
 import id.web.quakealert.ui.theme.Dimens
 import id.web.quakealert.ui.theme.QuakeAlertTheme
@@ -176,20 +182,45 @@ fun AlertBannerSkeleton(
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(Dimens.AlertBannerRadius)
-    Column(
+    val actionShape = RoundedCornerShape(Dimens.AlertActionRadius)
+    Row(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = Dimens.AlertBannerHeight)
+            .height(IntrinsicSize.Min)
             .clip(shape)
             .background(SkeletonBase)
             .border(Dimens.BorderThin, CardBorder, shape)
             .padding(Dimens.AlertBannerPadding)
             .semantics(mergeDescendants = true) { contentDescription = loadingLabel },
-        verticalArrangement = Arrangement.spacedBy(Dimens.SkeletonLineGap),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        SkeletonLine(widthFraction = 0.52f)
-        SkeletonLine(widthFraction = 0.72f)
-        SkeletonLine(widthFraction = 0.34f)
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight(),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(Dimens.SkeletonLineGap)) {
+                SkeletonLine(widthFraction = 0.60f)
+                SkeletonLine(widthFraction = 0.82f)
+            }
+            Box(
+                modifier = Modifier
+                    .padding(top = 12.dp)
+                    .width(Dimens.AlertActionWidth)
+                    .height(32.dp)
+                    .clip(actionShape)
+                    .shimmer(),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .size(Dimens.AlertWaveIconSize)
+                .clip(CircleShape)
+                .shimmer(),
+        )
     }
 }
 

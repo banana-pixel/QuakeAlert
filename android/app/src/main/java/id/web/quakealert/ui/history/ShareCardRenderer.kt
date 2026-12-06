@@ -84,11 +84,13 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.FileOutputStream
 
-private const val SHARE_CARD_SIZE_DP = 360
+private const val SHARE_CARD_WIDTH_DP = 360
+private const val SHARE_CARD_HEIGHT_DP = 450
 private const val SHARE_CARD_PIXEL_RATIO = 3f
-private const val SHARE_CARD_SIZE_PX = 1080
+private const val SHARE_CARD_WIDTH_PX = 1080
+private const val SHARE_CARD_HEIGHT_PX = 1350
 private const val SHARE_MAP_WIDTH_DP = 324
-private const val SHARE_MAP_HEIGHT_DP = 128
+private const val SHARE_MAP_HEIGHT_DP = 176
 private const val SHARE_CACHE_DIR = "shared_events"
 private const val SHARE_CACHE_TTL_MS = 60L * 60L * 1000L
 
@@ -194,7 +196,7 @@ fun QuakeShareCardHost(
     Box(
         modifier = modifier.layout { measurable, _ ->
             val placeable = measurable.measure(
-                Constraints.fixed(SHARE_CARD_SIZE_PX, SHARE_CARD_SIZE_PX),
+                Constraints.fixed(SHARE_CARD_WIDTH_PX, SHARE_CARD_HEIGHT_PX),
             )
             layout(1, 1) {
                 placeable.place(0, 0)
@@ -206,10 +208,13 @@ fun QuakeShareCardHost(
         ) {
             Box(
                 modifier = Modifier
-                    .requiredSize(SHARE_CARD_SIZE_DP.dp)
+                    .requiredSize(
+                        width = SHARE_CARD_WIDTH_DP.dp,
+                        height = SHARE_CARD_HEIGHT_DP.dp,
+                    )
                     .drawWithContent {
                         graphicsLayer.record(
-                            size = IntSize(SHARE_CARD_SIZE_PX, SHARE_CARD_SIZE_PX),
+                            size = IntSize(SHARE_CARD_WIDTH_PX, SHARE_CARD_HEIGHT_PX),
                         ) {
                             this@drawWithContent.drawContent()
                         }
@@ -314,7 +319,7 @@ fun QuakeShareCard(
         modifier = modifier
             .background(gradient)
             .padding(Dimens.ModalPadding),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -436,7 +441,7 @@ fun QuakeShareCard(
     }
 }
 
-@Preview(widthDp = SHARE_CARD_SIZE_DP, heightDp = SHARE_CARD_SIZE_DP)
+@Preview(widthDp = SHARE_CARD_WIDTH_DP, heightDp = SHARE_CARD_HEIGHT_DP)
 @Composable
 private fun QuakeShareCardPreview() {
     QuakeAlertTheme {

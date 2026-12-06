@@ -37,7 +37,6 @@ import id.web.quakealert.ui.common.QuakeAppBar
 import id.web.quakealert.ui.common.QuakeEmptyState
 import id.web.quakealert.ui.common.QuakeErrorState
 import id.web.quakealert.ui.common.QuakeEventDetailModalDialog
-import id.web.quakealert.ui.common.QuakeSkeletonList
 import id.web.quakealert.ui.common.fadingEdges
 import id.web.quakealert.ui.history.MmiSeverity
 import id.web.quakealert.ui.history.QuakeHistoryItem
@@ -348,17 +347,8 @@ private fun ColumnScope.IdleBody(
         .fillMaxWidth()
 
     when {
-        uiState.isLoading -> QuakeSkeletonList(
-            loadingLabel = strings.checkingNetwork,
-            modifier = bodyModifier.padding(top = Dimens.PrepSectionGap),
-            count = 3,
-        )
-
-        // Tips outrank the error card deliberately, and this is the whole point of
-        // plan item 5: the list defaults to a locally-held set, so it is real content
-        // that owes nothing to the network. The failure is already stated in the notice
-        // above; blanking the guidance to say it a second time would cost the user the
-        // only part of this screen that still works.
+        // Tips are local static data and should display immediately even while
+        // the top banner checks the network.
         uiState.tips.isNotEmpty() -> LazyColumn(
             state = listState,
             modifier = bodyModifier.fadingEdges(),

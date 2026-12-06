@@ -5,6 +5,7 @@
 package id.web.quakealert.ui.common
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -40,10 +42,12 @@ import id.web.quakealert.ui.theme.Dimens
 import id.web.quakealert.ui.theme.ModalCloseFill
 import id.web.quakealert.ui.theme.ModalTitle
 import id.web.quakealert.ui.theme.NavActiveFill
+import id.web.quakealert.ui.theme.NavActiveText
 import id.web.quakealert.ui.theme.NavBarBorder
 import id.web.quakealert.ui.theme.NavBarFill
 import id.web.quakealert.ui.theme.NavLabel
 import id.web.quakealert.ui.theme.TextPrimary
+import id.web.quakealert.ui.theme.TextSecondary
 
 /**
  * Shared overlay header (Figma nodes 123:1003 / 124:1201 / 124:1614): the [title]
@@ -83,12 +87,12 @@ fun QuakeModalHeader(
 }
 
 /**
- * Bottom-anchored two-tab bar for modal overlays, styled after QuakeAlert's
+ * Top-anchored two-tab bar for modal overlays, styled after QuakeAlert's
  * bottom navigation bar ([NavBarFill], [NavBarBorder], [NavActiveFill]) with
  * concentric 16dp/12dp corners so the active pill fills its slot cleanly.
  */
 @Composable
-fun ModalBottomTabBar(
+fun ModalTabBar(
     tabs: List<String>,
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
@@ -132,6 +136,40 @@ fun ModalBottomTabBar(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+    }
+}
+
+/**
+ * Subtle animated pill/dot indicator at the bottom of swipeable modal pagers.
+ */
+@Composable
+fun ModalPagerIndicator(
+    pageCount: Int,
+    currentPage: Int,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        repeat(pageCount) { index ->
+            val active = index == currentPage
+            val width by animateDpAsState(
+                targetValue = if (active) 18.dp else 6.dp,
+                label = "ModalPagerIndicatorWidth",
+            )
+            val color by animateColorAsState(
+                targetValue = if (active) NavActiveText else TextSecondary.copy(alpha = 0.35f),
+                label = "ModalPagerIndicatorColor",
+            )
+            Box(
+                modifier = Modifier
+                    .size(width = width, height = 6.dp)
+                    .clip(CircleShape)
+                    .background(color, CircleShape),
+            )
         }
     }
 }

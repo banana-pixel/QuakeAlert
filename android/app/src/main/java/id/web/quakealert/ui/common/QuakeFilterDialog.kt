@@ -13,10 +13,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,24 +33,29 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import id.web.quakealert.data.UnitSystem
 import id.web.quakealert.data.network.QuakeApiClient
 import id.web.quakealert.domain.DisplayLanguage
 import id.web.quakealert.domain.SafetyPolicy
+import id.web.quakealert.ui.theme.BorderLight
 import id.web.quakealert.ui.theme.CardBorder
 import id.web.quakealert.ui.theme.CardSubtitle
 import id.web.quakealert.ui.theme.CardTitle
 import id.web.quakealert.ui.theme.ChipLabel
 import id.web.quakealert.ui.theme.Dimens
-import id.web.quakealert.ui.theme.EmergencyCtaBorder
-import id.web.quakealert.ui.theme.EventDetailModalGradient
 import id.web.quakealert.ui.theme.FilterActiveFill
 import id.web.quakealert.ui.theme.FilterInactiveFill
+import id.web.quakealert.ui.theme.MicroCaption
 import id.web.quakealert.ui.theme.MmiOrange
+import id.web.quakealert.ui.theme.NavActiveText
+import id.web.quakealert.ui.theme.PossibilityModalGradient
 import id.web.quakealert.ui.theme.QuakeAlertTheme
 import id.web.quakealert.ui.theme.SectionTitle
+import id.web.quakealert.ui.theme.TextPrimary
+import id.web.quakealert.ui.theme.TextSecondary
 import id.web.quakealert.ui.theme.WizardConfirmActionFill
 
 /**
@@ -106,80 +113,92 @@ fun QuakeFilterDialog(
             modifier = modifier
                 .padding(Dimens.ScreenHorizontalPadding)
                 .fillMaxWidth()
+                .heightIn(max = 620.dp)
                 .clip(shape)
-                .background(EventDetailModalGradient, shape)
+                .background(PossibilityModalGradient, shape)
                 .border(Dimens.BorderThin, CardBorder, shape)
-                .verticalScroll(rememberScrollState())
                 .padding(Dimens.ModalPadding),
             verticalArrangement = Arrangement.spacedBy(Dimens.EventDetailSectionGap),
         ) {
             QuakeModalHeader(onDismiss = onDismiss, title = strings.title, lang = lang)
 
-            if (FilterSection.INTENSITY in sections) {
-                FilterGroup(title = strings.intensityGroup) {
-                    QuakeIntensity.entries.forEach { option ->
-                        FilterOptionRow(
-                            label = option.label(lang),
-                            description = option.description(lang),
-                            selected = option == draft.intensity,
-                            onClick = { draft = draft.copy(intensity = option) },
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(Dimens.EventDetailSectionGap),
+            ) {
+                if (FilterSection.INTENSITY in sections) {
+                    FilterGroup(title = strings.intensityGroup) {
+                        QuakeIntensity.entries.forEach { option ->
+                            FilterOptionRow(
+                                label = option.label(lang),
+                                description = option.description(lang),
+                                selected = option == draft.intensity,
+                                onClick = { draft = draft.copy(intensity = option) },
+                            )
+                        }
+                    }
+                    if (FilterSection.DISTANCE in sections || FilterSection.TIME in sections || FilterSection.STATION_STATUS in sections) {
+                        HorizontalDivider(color = CardBorder)
+                    }
+                }
+
+                if (FilterSection.DISTANCE in sections) {
+                    FilterGroup(
+                        title = strings.radiusGroup,
+                        note = strings.radiusNote(SafetyPolicy.ALERT_RADIUS_KM),
+                    ) {
+                        OptionPillRow(
+                            labels = QuakeSearchRadius.entries.map { it.label(unitSystem) },
+                            selectedIndex = QuakeSearchRadius.entries.indexOf(draft.radius),
+                            onSelect = { draft = draft.copy(radius = QuakeSearchRadius.entries[it]) },
+                        )
+                        if (draft.radius.km > QuakeApiClient.MAX_SENSOR_RANGE_KM) {
+                            Text(
+                                text = strings.sensorsWithin(
+                                    unitSystem.formatDistance(QuakeApiClient.MAX_SENSOR_RANGE_KM),
+                                ),
+                                style = MicroCaption.copy(color = MmiOrange),
+                            )
+                        }
+                    }
+                    if (FilterSection.TIME in sections || FilterSection.STATION_STATUS in sections) {
+                        HorizontalDivider(color = CardBorder)
+                    }
+                }
+
+                if (FilterSection.TIME in sections) {
+                    FilterGroup(title = strings.timeGroup) {
+                        OptionPillRow(
+                            labels = QuakeTimeWindow.entries.map { it.label(lang) },
+                            selectedIndex = QuakeTimeWindow.entries.indexOf(draft.timeWindow),
+                            onSelect = { draft = draft.copy(timeWindow = QuakeTimeWindow.entries[it]) },
+                        )
+                    }
+                    if (FilterSection.STATION_STATUS in sections) {
+                        HorizontalDivider(color = CardBorder)
+                    }
+                }
+
+                if (FilterSection.STATION_STATUS in sections) {
+                    FilterGroup(
+                        title = strings.stationGroup,
+                        note = strings.stationNote,
+                    ) {
+                        OptionPillRow(
+                            labels = QuakeStationStatus.entries.map { it.label(lang) },
+                            selectedIndex = QuakeStationStatus.entries.indexOf(draft.stationStatus),
+                            onSelect = {
+                                draft = draft.copy(stationStatus = QuakeStationStatus.entries[it])
+                            },
                         )
                     }
                 }
             }
 
-            if (FilterSection.DISTANCE in sections) {
-                FilterGroup(
-                    title = strings.radiusGroup,
-                    // Said plainly and permanently, because the two radii are easy to
-                    // conflate and only one of them is a safety guarantee.
-                    note = strings.radiusNote(SafetyPolicy.ALERT_RADIUS_KM),
-                ) {
-                    OptionPillRow(
-                        labels = QuakeSearchRadius.entries.map { it.label(unitSystem) },
-                        selectedIndex = QuakeSearchRadius.entries.indexOf(draft.radius),
-                        onSelect = { draft = draft.copy(radius = QuakeSearchRadius.entries[it]) },
-                    )
-                    if (draft.radius.km > QuakeApiClient.MAX_SENSOR_RANGE_KM) {
-                        // Shown rather than applied silently: `/sensors` rejects anything
-                        // above 500 km, so the Sensors tab would otherwise answer a
-                        // different question than the one on screen.
-                        Text(
-                            text = strings.sensorsWithin(
-                                unitSystem.formatDistance(QuakeApiClient.MAX_SENSOR_RANGE_KM),
-                            ),
-                            style = CardSubtitle.copy(color = MmiOrange),
-                        )
-                    }
-                }
-            }
-
-            if (FilterSection.TIME in sections) {
-                FilterGroup(title = strings.timeGroup) {
-                    OptionPillRow(
-                        labels = QuakeTimeWindow.entries.map { it.label(lang) },
-                        selectedIndex = QuakeTimeWindow.entries.indexOf(draft.timeWindow),
-                        onSelect = { draft = draft.copy(timeWindow = QuakeTimeWindow.entries[it]) },
-                    )
-                }
-            }
-
-            if (FilterSection.STATION_STATUS in sections) {
-                FilterGroup(
-                    title = strings.stationGroup,
-                    // An offline station is not noise to be hidden by default: it is a
-                    // gap in the very coverage this tab reports, and the roll says so.
-                    note = strings.stationNote,
-                ) {
-                    OptionPillRow(
-                        labels = QuakeStationStatus.entries.map { it.label(lang) },
-                        selectedIndex = QuakeStationStatus.entries.indexOf(draft.stationStatus),
-                        onSelect = {
-                            draft = draft.copy(stationStatus = QuakeStationStatus.entries[it])
-                        },
-                    )
-                }
-            }
+            HorizontalDivider(color = CardBorder)
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -219,7 +238,7 @@ private fun FilterGroup(
     ) {
         Text(text = title, style = CardTitle)
         if (note != null) {
-            Text(text = note, style = CardSubtitle)
+            Text(text = note, style = MicroCaption, color = TextSecondary)
         }
         content()
     }
@@ -239,21 +258,26 @@ private fun FilterOptionRow(
 ) {
     val shape = RoundedCornerShape(Dimens.RadiusSmall)
     val isSelected = selected
+    val borderColor = if (selected) NavActiveText.copy(alpha = 0.7f) else CardBorder
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
             .background(if (selected) FilterActiveFill else FilterInactiveFill, shape)
-            .border(Dimens.BorderThin, CardBorder, shape)
+            .border(Dimens.BorderThin, borderColor, shape)
             .clickable(role = Role.RadioButton, onClick = onClick)
             .semantics { this.selected = isSelected }
             .padding(
-                horizontal = Dimens.FilterPillPaddingHorizontal,
-                vertical = Dimens.FilterPillPaddingVertical,
+                horizontal = 12.dp,
+                vertical = 10.dp,
             ),
         verticalArrangement = Arrangement.spacedBy(Dimens.StateTextGap / 2),
     ) {
-        Text(text = label, style = ChipLabel)
+        Text(
+            text = label,
+            style = ChipLabel,
+            color = if (selected) TextPrimary else TextSecondary,
+        )
         Text(text = description, style = CardSubtitle)
     }
 }
@@ -282,21 +306,26 @@ private fun OptionPillRow(
                     val index = rowIndex * 2 + columnIndex
                     val isSelected = index == selectedIndex
                     val shape = RoundedCornerShape(Dimens.RadiusSmall)
+                    val borderColor = if (isSelected) NavActiveText.copy(alpha = 0.7f) else CardBorder
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(Dimens.FilterPillHeight)
+                            .heightIn(min = 42.dp)
                             .clip(shape)
                             .background(
                                 if (isSelected) FilterActiveFill else FilterInactiveFill,
                                 shape,
                             )
-                            .border(Dimens.BorderThin, CardBorder, shape)
+                            .border(Dimens.BorderThin, borderColor, shape)
                             .clickable(role = Role.RadioButton) { onSelect(index) }
                             .semantics { selected = isSelected },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(text = label, style = ChipLabel)
+                        Text(
+                            text = label,
+                            style = ChipLabel,
+                            color = if (isSelected) TextPrimary else TextSecondary,
+                        )
                     }
                 }
                 // Keeps the last odd pill at half width instead of stretching it.
@@ -330,10 +359,10 @@ private fun FilterDialogAction(
     val shape = RoundedCornerShape(Dimens.RadiusSmall)
     Box(
         modifier = modifier
-            .height(Dimens.ModalActionHeight)
+            .height(42.dp)
             .clip(shape)
             .background(if (primary) WizardConfirmActionFill else Color.Transparent, shape)
-            .border(Dimens.BorderMedium, EmergencyCtaBorder, shape)
+            .border(Dimens.BorderMedium, BorderLight, shape)
             .clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

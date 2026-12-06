@@ -47,7 +47,8 @@ import id.web.quakealert.R
 import id.web.quakealert.data.UnitSystem
 import id.web.quakealert.domain.DisplayLanguage
 import id.web.quakealert.ui.common.MapFocus
-import id.web.quakealert.ui.common.ModalBottomTabBar
+import id.web.quakealert.ui.common.ModalPagerIndicator
+import id.web.quakealert.ui.common.ModalTabBar
 import id.web.quakealert.ui.common.QuakeMap
 import id.web.quakealert.ui.common.QuakeModalHeader
 import id.web.quakealert.ui.theme.AlertActionBorder
@@ -475,6 +476,14 @@ fun RecentSeismicActivityCard(
     ) {
         QuakeModalHeader(onDismiss = onDismiss, title = strings.cardTitle, lang = strings.lang)
 
+        ModalTabBar(
+            tabs = listOf(strings.tabActivity, strings.tabProtection),
+            selectedIndex = pagerState.currentPage,
+            onSelect = { index ->
+                scope.launch { pagerState.animateScrollToPage(index) }
+            },
+        )
+
         HorizontalPager(
             state = pagerState,
             beyondViewportPageCount = 1,
@@ -570,12 +579,9 @@ fun RecentSeismicActivityCard(
             }
         }
 
-        ModalBottomTabBar(
-            tabs = listOf(strings.tabActivity, strings.tabProtection),
-            selectedIndex = pagerState.currentPage,
-            onSelect = { index ->
-                scope.launch { pagerState.animateScrollToPage(index) }
-            },
+        ModalPagerIndicator(
+            pageCount = 2,
+            currentPage = pagerState.currentPage,
         )
     }
 }
