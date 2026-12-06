@@ -11,20 +11,24 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,6 +46,7 @@ import id.web.quakealert.R
 import id.web.quakealert.data.UnitSystem
 import id.web.quakealert.domain.DisplayLanguage
 import id.web.quakealert.ui.common.MapFocus
+import id.web.quakealert.ui.common.ModalBottomTabBar
 import id.web.quakealert.ui.common.QuakeMap
 import id.web.quakealert.ui.common.QuakeModalHeader
 import id.web.quakealert.ui.theme.AlertActionBorder
@@ -72,6 +77,7 @@ import id.web.quakealert.ui.theme.PrepIconBorder
 import id.web.quakealert.ui.theme.QuakeAlertTheme
 import id.web.quakealert.ui.theme.TextPrimary
 import id.web.quakealert.ui.theme.WarningDividerColor
+import kotlinx.coroutines.launch
 
 /**
  * Warning banner (Figma nodes 124:1297 / 124:1426): a fixed-height stadium card
@@ -93,11 +99,12 @@ import id.web.quakealert.ui.theme.WarningDividerColor
 fun AlertBanner(
     banner: WarningBanner,
     onSeeDetails: () -> Unit,
-    onProtectionStatus: () -> Unit,
+    onProtectionStatus: () -> Unit = {},
     modifier: Modifier = Modifier,
     strings: WarningStrings = warningStrings(DisplayLanguage.EN),
 ) {
     val shape = RoundedCornerShape(Dimens.AlertBannerRadius)
+    val actionShape = RoundedCornerShape(Dimens.AlertActionRadius)
     val (gradient, glyph) = when (banner) {
         is ActiveQuakeBanner -> AlertBannerGradient to R.drawable.ic_recording_02
         is SeismicActivityBanner -> PossibilityBannerGradient to R.drawable.ic_globe_04
@@ -107,86 +114,65 @@ fun AlertBanner(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = Dimens.AlertBannerHeight)
+            .height(IntrinsicSize.Min)
             .clip(shape)
             .background(gradient, shape)
             .border(Dimens.BorderThin, CardBorder, shape)
             .padding(Dimens.AlertBannerPadding),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(Dimens.AlertBannerTitleGap),
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight(),
+            verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(Dimens.AlertBannerInfoGap),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(Dimens.AlertBannerTitleGap)) {
                 Text(
                     text = banner.title,
                     style = BannerTitle,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
                 )
-                // minimumInteractiveComponentSize rather than a padded box: the glyph
-                // is drawn at its design size and only its touch target grows to the
-                // 48dp minimum, so the banner's text block keeps its rhythm.
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_info_circle),
-                    contentDescription = if (strings.lang == DisplayLanguage.ID) {
-                        "Cara kerja peringatan"
-                    } else {
-                        "How alerts work"
-                    },
-                    tint = TextPrimary,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .size(Dimens.AlertBannerInfoIconSize)
-                        .clickable(role = Role.Button, onClick = onProtectionStatus),
-                )
-            }
-            when (banner) {
-                is ActiveQuakeBanner -> {
-                    Text(
-                        text = banner.timeAgo,
-                        style = BannerMeta,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = banner.intensityLabel,
+                when (banner) {
+                    is ActiveQuakeBanner -> {
+                        Text(
+                            text = banner.timeAgo,
+                            style = BannerMeta,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = banner.intensityLabel,
+                            style = BannerValue,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+
+                    // Two lines, unlike its sibling: this variant's line is a sentence
+                    // ("Sync your location to see nearby activity"), not a label/value
+                    // pair, and clipping it to one line truncated exactly the half that
+                    // said what to do. The banner's height is a minimum, so it grows.
+                    is SeismicActivityBanner -> Text(
+                        text = banner.activityLabel,
                         style = BannerValue,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-
-                // Two lines, unlike its sibling: this variant's line is a sentence
-                // ("Sync your location to see nearby activity"), not a label/value
-                // pair, and clipping it to one line truncated exactly the half that
-                // said what to do. The banner's height is a minimum, so it grows.
-                is SeismicActivityBanner -> Text(
-                    text = banner.activityLabel,
-                    style = BannerValue,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
             }
 
-            // "SEE DETAILS" capsule (Figma fill_a7745cf9): translucent stroke only.
-            // minimumInteractiveComponentSize lifts the ~32dp capsule's touch box to
-            // the 48dp minimum without touching its drawn geometry, and the tap
-            // carries the standard ripple (previously suppressed).
+            // "SEE DETAILS" capsule anchored cleanly to the bottom of the card.
             Box(
                 modifier = Modifier
-                    .padding(top = 6.dp)
-                    .minimumInteractiveComponentSize()
-                    .clip(RoundedCornerShape(Dimens.AlertActionRadius))
+                    .padding(top = 12.dp)
+                    .clip(actionShape)
                     .border(
                         Dimens.BorderMedium,
                         AlertActionBorder,
-                        RoundedCornerShape(Dimens.AlertActionRadius),
+                        actionShape,
                     )
                     .clickable(role = Role.Button, onClick = onSeeDetails)
                     .padding(
@@ -404,6 +390,9 @@ fun RecentSeismicActivityModal(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     lang: DisplayLanguage = DisplayLanguage.EN,
+    alertsEnabled: Boolean = true,
+    notificationsPermitted: Boolean = true,
+    alertRadiusLabel: String = "",
 ) {
     Dialog(
         onDismissRequest = onDismiss,
@@ -414,6 +403,9 @@ fun RecentSeismicActivityModal(
             unitSystem = unitSystem,
             onDismiss = onDismiss,
             lang = lang,
+            alertsEnabled = alertsEnabled,
+            notificationsPermitted = notificationsPermitted,
+            alertRadiusLabel = alertRadiusLabel,
             modifier = modifier.padding(Dimens.ScreenHorizontalPadding),
         )
     }
@@ -449,6 +441,9 @@ fun RecentSeismicActivityCard(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     lang: DisplayLanguage = DisplayLanguage.EN,
+    alertsEnabled: Boolean = true,
+    notificationsPermitted: Boolean = true,
+    alertRadiusLabel: String = "",
 ) {
     val strings = remember(lang) { warningStrings(lang) }
     val shape = remember { RoundedCornerShape(Dimens.RadiusCard) }
@@ -463,89 +458,122 @@ fun RecentSeismicActivityCard(
         }
     }
     val radiusLabel = unitSystem.formatDistance(activity.radiusKm)
+    val effectiveAlertRadius = alertRadiusLabel.ifBlank { radiusLabel }
+    val pagerState = rememberPagerState(pageCount = { 2 })
+    val scope = rememberCoroutineScope()
 
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .heightIn(max = 620.dp)
             .clip(shape)
             .background(PossibilityModalGradient, shape)
             .border(Dimens.BorderThin, CardBorder, shape)
-            .verticalScroll(rememberScrollState())
             .padding(Dimens.ModalPadding),
         verticalArrangement = Arrangement.spacedBy(Dimens.EventDetailSectionGap),
     ) {
         QuakeModalHeader(onDismiss = onDismiss, title = strings.cardTitle, lang = strings.lang)
 
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(Dimens.EventDetailMmiColumnGap),
-        ) {
-            Text(
-                text = activity.locationLabel,
-                style = EventDetailLocation,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            // The query, stated rather than implied. Every number below is scoped by
-            // it, and a count without its radius and window is not a fact.
-            Text(
-                text = strings.within(radiusLabel, activity.windowDays),
-                style = EventDetailMeta,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-
-        QuakeMap(
-            focus = focus,
-            // D-024: one dot per counted event, from the same page as the count.
-            markers = activity.dots,
-            // Top-start: the stats panel below owns the bottom edge, and the top
-            // edge sits furthest from it.
-            attributionAlignment = Alignment.TopStart,
-            // Clipped, not outlined, for the same reason as the event detail map:
-            // the tiles are the card's edge.
+        HorizontalPager(
+            state = pagerState,
+            beyondViewportPageCount = 1,
+            verticalAlignment = Alignment.Top,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(Dimens.EventDetailMapHeight)
-                .clip(shape),
-        )
+                .weight(1f, fill = false),
+        ) { page ->
+            if (page == 0) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.EventDetailSectionGap),
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(Dimens.EventDetailMmiColumnGap),
+                    ) {
+                        Text(
+                            text = activity.locationLabel,
+                            style = EventDetailLocation,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = strings.within(radiusLabel, activity.windowDays),
+                            style = EventDetailMeta,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
 
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(statsShape)
-                .background(MetricPanelFill, statsShape)
-                .border(Dimens.BorderMedium, BorderLight, statsShape)
-                .padding(Dimens.EventDetailInfoPadding),
-            verticalArrangement = Arrangement.spacedBy(Dimens.EventDetailInfoGap),
-        ) {
-            ActivityStatRow(
-                label = strings.confirmedEvents,
-                value = activity.countValue(lang),
-            )
+                    QuakeMap(
+                        focus = focus,
+                        markers = activity.dots,
+                        attributionAlignment = Alignment.TopStart,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(Dimens.EventDetailMapHeight)
+                            .clip(shape),
+                    )
 
-            ActivityStatDivider()
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(statsShape)
+                            .background(MetricPanelFill, statsShape)
+                            .border(Dimens.BorderMedium, BorderLight, statsShape)
+                            .padding(Dimens.EventDetailInfoPadding),
+                        verticalArrangement = Arrangement.spacedBy(Dimens.EventDetailInfoGap),
+                    ) {
+                        ActivityStatRow(
+                            label = strings.confirmedEvents,
+                            value = activity.countValue(lang),
+                        )
 
-            ActivityStatRow(
-                label = strings.mostRecent,
-                value = activity.mostRecentValue(lang),
-            )
+                        ActivityStatDivider()
 
-            ActivityStatDivider()
+                        ActivityStatRow(
+                            label = strings.mostRecent,
+                            value = activity.mostRecentValue(lang),
+                        )
 
-            // "The last one" and "the worst one" are different questions, and in a
-            // month of records they are usually different events.
-            ActivityStatRow(
-                label = strings.strongest,
-                value = activity.strongestValue(lang),
-            )
+                        ActivityStatDivider()
+
+                        ActivityStatRow(
+                            label = strings.strongest,
+                            value = activity.strongestValue(lang),
+                        )
+                    }
+
+                    Text(
+                        text = strings.disclaimer,
+                        style = PossibilityDisclaimer,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    ProtectionStatusContent(
+                        alertsEnabled = alertsEnabled,
+                        notificationsPermitted = notificationsPermitted,
+                        radiusLabel = effectiveAlertRadius,
+                        strings = strings,
+                    )
+                }
+            }
         }
 
-        Text(
-            text = strings.disclaimer,
-            style = PossibilityDisclaimer,
-            modifier = Modifier.fillMaxWidth(),
+        ModalBottomTabBar(
+            tabs = listOf(strings.tabActivity, strings.tabProtection),
+            selectedIndex = pagerState.currentPage,
+            onSelect = { index ->
+                scope.launch { pagerState.animateScrollToPage(index) }
+            },
         )
     }
 }

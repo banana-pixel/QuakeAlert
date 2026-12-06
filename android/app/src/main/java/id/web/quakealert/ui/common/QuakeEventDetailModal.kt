@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
@@ -44,9 +45,11 @@ import id.web.quakealert.ui.history.MmiSeverity
 import id.web.quakealert.ui.history.QuakeHistoryItem
 import id.web.quakealert.ui.history.distanceLabel
 import id.web.quakealert.ui.history.label
+import id.web.quakealert.ui.history.mmiImpactDescription
 import id.web.quakealert.ui.history.timestampLabel
 import id.web.quakealert.ui.theme.BorderLight
 import id.web.quakealert.ui.theme.CardBorder
+import id.web.quakealert.ui.theme.CardSubtitle
 import id.web.quakealert.ui.theme.ChipLabel
 import id.web.quakealert.ui.theme.Dimens
 import id.web.quakealert.ui.theme.EventDetailDividerColor
@@ -68,6 +71,7 @@ import id.web.quakealert.ui.theme.MmiOrangeContainer
 import id.web.quakealert.ui.theme.MmiRed
 import id.web.quakealert.ui.theme.MmiRedContainer
 import id.web.quakealert.ui.theme.QuakeAlertTheme
+import id.web.quakealert.ui.theme.TextSecondary
 
 /**
  * The Earthquake Details overlay hosted in its own [Dialog] window (Figma node
@@ -143,18 +147,12 @@ fun QuakeEventDetailModal(
     lang: DisplayLanguage = DisplayLanguage.EN,
 ) {
     val shape = remember { RoundedCornerShape(Dimens.RadiusCard) }
-    // Same severity → accent mapping the History card uses, so the overlay opens
-    // in the colour of the row that raised it. The gradient follows the same
-    // severity: bronze (123:1002) for moderate, dark red (124:1192) for severe.
-    val accent = if (event.severity == MmiSeverity.SEVERE) MmiRed else MmiOrange
-    val badgeContainer =
-        if (event.severity == MmiSeverity.SEVERE) MmiRedContainer else MmiOrangeContainer
-    val gradient =
-        if (event.severity == MmiSeverity.SEVERE) {
-            EventDetailModalGradientSevere
-        } else {
-            EventDetailModalGradient
-        }
+    val accent = severityAccent(event.severity)
+    val badgeContainer = severityBadgeContainer(event.severity)
+    val gradient = severityModalGradient(event.severity)
+    val impactDescription = remember(event.intensity, lang) {
+        mmiImpactDescription(event.intensity, lang)
+    }
 
     Column(
         modifier = modifier
@@ -174,6 +172,15 @@ fun QuakeEventDetailModal(
             badgeContainer = badgeContainer,
         )
 
+        if (impactDescription != null) {
+            Text(
+                text = impactDescription,
+                style = CardSubtitle,
+                color = TextSecondary,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
         EventDetailMap(
             accent = accent,
             focus = MapFocus(
@@ -189,6 +196,16 @@ fun QuakeEventDetailModal(
 
         ShareAction(onClick = onShare, lang = lang)
     }
+}
+
+internal fun severityAccent(severity: MmiSeverity): Color = if (severity == MmiSeverity.SEVERE) MmiRed else MmiOrange
+
+internal fun severityBadgeContainer(severity: MmiSeverity): Color = if (severity == MmiSeverity.SEVERE) MmiRedContainer else MmiOrangeContainer
+
+internal fun severityModalGradient(severity: MmiSeverity): Brush = if (severity == MmiSeverity.SEVERE) {
+    EventDetailModalGradientSevere
+} else {
+    EventDetailModalGradient
 }
 
 /**
@@ -245,7 +262,7 @@ private fun EventDetailBanner(
  * — and only steps the numeral up to [MmiBadgeValue]'s 16sp, matching Figma.
  */
 @Composable
-private fun MmiBadgeColumn(
+internal fun MmiBadgeColumn(
     intensity: String,
     accent: Color,
     container: Color,
@@ -316,40 +333,55 @@ private fun EventDetailMap(
             .height(Dimens.EventDetailMapHeight)
             .clip(shape),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(Dimens.EventDetailMapPadding)
-                .drawBehind {
-                    val center = Offset(x = size.width / 2f, y = size.height / 2f)
-                    val maxRadius = minOf(size.width, size.height) / 2f
-                    val ringStroke = Stroke(width = Dimens.BorderThin.toPx())
-
-                    // Outermost → innermost, so each ring's wash layers over the
-                    // one before it and the focus reads as a gradient of alpha.
-                    PulseRings.forEach { (fraction, alpha) ->
-                        val radius = maxRadius * fraction
-                        drawCircle(
-                            color = accent.copy(alpha = alpha),
-                            radius = radius,
-                            center = center,
-                        )
-                        drawCircle(
-                            color = accent,
-                            radius = radius,
-                            center = center,
-                            style = ringStroke,
-                        )
-                    }
-
-                    drawCircle(
-                        color = accent,
-                        radius = Dimens.EventDetailMapCentroidSize.toPx() / 2f,
-                        center = center,
-                    )
-                },
+        EventDetailPulseOverlay(
+            accent = accent,
+            modifier = Modifier.fillMaxSize(),
         )
     }
+}
+
+/**
+ * Shared epicentre pulse rings + centroid dot overlay, reused by both
+ * [EventDetailMap] and the 1:1 PNG Share Card so the epicentre marker is
+ * visually identical everywhere.
+ */
+@Composable
+internal fun EventDetailPulseOverlay(
+    accent: Color,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .padding(Dimens.EventDetailMapPadding)
+            .drawBehind {
+                val center = Offset(x = size.width / 2f, y = size.height / 2f)
+                val maxRadius = minOf(size.width, size.height) / 2f
+                val ringStroke = Stroke(width = Dimens.BorderThin.toPx())
+
+                // Outermost → innermost, so each ring's wash layers over the
+                // one before it and the focus reads as a gradient of alpha.
+                PulseRings.forEach { (fraction, alpha) ->
+                    val radius = maxRadius * fraction
+                    drawCircle(
+                        color = accent.copy(alpha = alpha),
+                        radius = radius,
+                        center = center,
+                    )
+                    drawCircle(
+                        color = accent,
+                        radius = radius,
+                        center = center,
+                        style = ringStroke,
+                    )
+                }
+
+                drawCircle(
+                    color = accent,
+                    radius = Dimens.EventDetailMapCentroidSize.toPx() / 2f,
+                    center = center,
+                )
+            },
+    )
 }
 
 /**
@@ -359,7 +391,7 @@ private fun EventDetailMap(
  * badge colour above it.
  */
 @Composable
-private fun SeismicMetricsRow(
+internal fun SeismicMetricsRow(
     event: QuakeHistoryItem,
     lang: DisplayLanguage = DisplayLanguage.EN,
     modifier: Modifier = Modifier,
@@ -394,7 +426,7 @@ private fun SeismicMetricsRow(
  * because the spatial info rows below reuse the very same two styles start-aligned.
  */
 @Composable
-private fun MetricCell(
+internal fun MetricCell(
     label: String,
     value: String,
     modifier: Modifier = Modifier,

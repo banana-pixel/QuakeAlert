@@ -31,6 +31,7 @@ import id.web.quakealert.ui.theme.CardSubtitle
 import id.web.quakealert.ui.theme.CardTitle
 import id.web.quakealert.ui.theme.ChipLabel
 import id.web.quakealert.ui.theme.Dimens
+import id.web.quakealert.ui.theme.MicroCaption
 import id.web.quakealert.ui.theme.PossibilityModalGradient
 import id.web.quakealert.ui.theme.QuakeAlertTheme
 import id.web.quakealert.ui.theme.TextPrimary
@@ -119,6 +120,27 @@ fun ProtectionStatusModal(
     ) {
         QuakeModalHeader(onDismiss = onDismiss, title = strings.statusTitle, lang = strings.lang)
 
+        ProtectionStatusContent(
+            radiusLabel = radiusLabel,
+            alertsEnabled = alertsEnabled,
+            notificationsPermitted = notificationsPermitted,
+            strings = strings,
+        )
+    }
+}
+
+/**
+ * Reusable body for Protection Status, shared between [ProtectionStatusModal]
+ * and the "Protection" tab inside [RecentSeismicActivityCard].
+ */
+@Composable
+internal fun ProtectionStatusContent(
+    radiusLabel: String,
+    alertsEnabled: Boolean,
+    notificationsPermitted: Boolean,
+    strings: WarningStrings,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(Dimens.SettingCardContentGap)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -143,18 +165,16 @@ fun ProtectionStatusModal(
                 title = if (alertsEnabled) {
                     strings.cannotDeliver
                 } else {
-                    // The badge already says "Turned off"; the row is the fix, not an
-                    // echo of the fact.
                     strings.reEnable
                 },
                 detail = if (alertsEnabled) {
-                    // Permission blocked: the app wants to warn, the OS will not post.
                     strings.cannotDeliverDetail
                 } else {
-                    // User switch off: point at where it lives.
                     strings.reEnableDetail
                 },
             )
+        } else {
+            Text(text = strings.protectionPauseNote, style = MicroCaption, color = TextSecondary)
         }
     }
 }

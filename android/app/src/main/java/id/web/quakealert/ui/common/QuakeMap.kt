@@ -4,6 +4,8 @@
 
 package id.web.quakealert.ui.common
 
+import android.content.Context
+import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -38,11 +40,16 @@ import id.web.quakealert.ui.theme.MmiOrange
 import id.web.quakealert.ui.theme.StatusOfflineDot
 import id.web.quakealert.ui.theme.StatusOnlineDot
 import id.web.quakealert.ui.theme.TextPrimary
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
+import org.maplibre.android.snapshotter.MapSnapshotter
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.PropertyFactory
@@ -50,6 +57,7 @@ import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.Point
+import kotlin.coroutines.resume
 
 /**
  * Where a map card is pointed: a WGS84 coordinate plus the zoom that frames it.
@@ -419,7 +427,7 @@ private fun rememberMapView(): MapView {
  * visible wherever the map is.
  */
 @Composable
-private fun MapAttribution(modifier: Modifier = Modifier) {
+internal fun MapAttribution(modifier: Modifier = Modifier) {
     val shape = remember { RoundedCornerShape(Dimens.RadiusSmall) }
     Box(
         modifier = modifier
@@ -440,8 +448,68 @@ private fun MapAttribution(modifier: Modifier = Modifier) {
  * near-black palette also lands close enough to the app's own background that the
  * cards do not turn into bright rectangles in a dark UI.
  */
-private const val BASEMAP_STYLE_URL =
+internal const val BASEMAP_STYLE_URL =
     "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json"
+
+/**
+ * Renders a static off-screen [Bitmap] snapshot of [BASEMAP_STYLE_URL] at [focus]
+ * using MapLibre's [MapSnapshotter], sharing the app's local tile cache and
+ * requiring no API key. Returns null on invalid coordinates, timeout, or offline
+ * failure so callers fall back cleanly to [MapSurfaceFallback].
+ */
+internal suspend fun snapshotBasemap(
+    context: Context,
+    focus: MapFocus,
+    widthDp: Int,
+    heightDp: Int,
+    pixelRatio: Float = 3f,
+    timeoutMs: Long = 4000L,
+): Bitmap? {
+    if (!focus.latitude.isFinite() ||
+        !focus.longitude.isFinite() ||
+        (focus.latitude == 0.0 && focus.longitude == 0.0)
+    ) {
+        return null
+    }
+    return runCatching {
+        withContext(Dispatchers.Main.immediate) {
+            MapLibre.getInstance(context)
+            val options = MapSnapshotter.Options(widthDp, heightDp)
+                .withStyle(BASEMAP_STYLE_URL)
+                .withCameraPosition(
+                    CameraPosition.Builder()
+                        .target(LatLng(focus.latitude, focus.longitude))
+                        .zoom(focus.zoom)
+                        .build(),
+                )
+                .withPixelRatio(pixelRatio)
+                .withLogo(false)
+                .withAttribution(false)
+
+            val snapshotter = MapSnapshotter(context, options)
+            withTimeoutOrNull(timeoutMs) {
+                suspendCancellableCoroutine { cont ->
+                    cont.invokeOnCancellation {
+                        runCatching { snapshotter.cancel() }
+                    }
+                    snapshotter.start(
+                        { snapshot ->
+                            if (cont.isActive) {
+                                val bmp = snapshot.bitmap.copy(Bitmap.Config.ARGB_8888, false)
+                                cont.resume(bmp)
+                            }
+                        },
+                        { _ ->
+                            if (cont.isActive) {
+                                cont.resume(null)
+                            }
+                        },
+                    )
+                }
+            }
+        }
+    }.getOrNull()
+}
 
 /** The notice [MapAttribution] renders. Wording fixed by the two licences. */
 private const val BASEMAP_ATTRIBUTION = "© OpenStreetMap · © CARTO"

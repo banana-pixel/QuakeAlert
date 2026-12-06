@@ -11,24 +11,31 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import id.web.quakealert.domain.DisplayLanguage
 import id.web.quakealert.domain.EmergencyContacts
 import id.web.quakealert.domain.EmergencyNumber
+import id.web.quakealert.ui.common.ModalBottomTabBar
 import id.web.quakealert.ui.common.QuakeModalHeader
 import id.web.quakealert.ui.theme.CardBorder
 import id.web.quakealert.ui.theme.CardSubtitle
@@ -41,6 +48,7 @@ import id.web.quakealert.ui.theme.PossibilityModalGradient
 import id.web.quakealert.ui.theme.QuakeAlertTheme
 import id.web.quakealert.ui.theme.TextPrimary
 import id.web.quakealert.ui.theme.TextSecondary
+import kotlinx.coroutines.launch
 
 /**
  * "Emergency Steps & Contacts" as an overlay on the Warning screen, in its own
@@ -100,58 +108,93 @@ fun EmergencyInfoModal(
 ) {
     val shape = RoundedCornerShape(Dimens.RadiusCard)
     val strings = emergencyStrings(lang)
+    val pagerState = rememberPagerState(pageCount = { 2 })
+    val scope = rememberCoroutineScope()
 
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .heightIn(max = 620.dp)
             .clip(shape)
             .background(PossibilityModalGradient, shape)
             .border(Dimens.BorderThin, CardBorder, shape)
-            .verticalScroll(rememberScrollState())
             .padding(Dimens.ModalPadding),
         verticalArrangement = Arrangement.spacedBy(Dimens.SettingCardContentGap),
     ) {
         QuakeModalHeader(onDismiss = onDismiss, title = strings.title, lang = lang)
 
-        SectionTitle(strings.duringTitle)
-        EmergencyStep(
-            title = strings.dropTitle,
-            detail = strings.dropDetail,
-        )
-        EmergencyStep(
-            title = strings.coverTitle,
-            detail = strings.coverDetail,
-        )
-        EmergencyStep(
-            title = strings.holdTitle,
-            detail = strings.holdDetail,
-        )
+        HorizontalPager(
+            state = pagerState,
+            beyondViewportPageCount = 1,
+            verticalAlignment = Alignment.Top,
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f, fill = false),
+        ) { page ->
+            if (page == 0) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.SettingCardContentGap),
+                ) {
+                    EmergencyStep(
+                        title = strings.dropTitle,
+                        detail = strings.dropDetail,
+                    )
+                    EmergencyStep(
+                        title = strings.coverTitle,
+                        detail = strings.coverDetail,
+                    )
+                    EmergencyStep(
+                        title = strings.holdTitle,
+                        detail = strings.holdDetail,
+                    )
 
-        SectionTitle(strings.afterTitle)
-        Text(text = strings.aftershocks, style = CardSubtitle, color = TextSecondary)
-        Text(text = strings.gas, style = CardSubtitle, color = TextSecondary)
-        Text(text = strings.exit, style = CardSubtitle, color = TextSecondary)
-        Text(text = strings.injuries, style = CardSubtitle, color = TextSecondary)
+                    HorizontalDivider(color = CardBorder)
 
-        SectionTitle(strings.contactsTitle)
-        info.numbers.forEach { number ->
-            EmergencyNumberRow(number = number, onDial = onDial, dialAction = strings.dialAction)
-        }
-        Text(text = strings.contactsNote, style = MicroCaption, color = TextSecondary)
+                    SectionTitle(strings.contactsTitle)
+                    info.numbers.forEach { number ->
+                        EmergencyNumberRow(number = number, onDial = onDial, dialAction = strings.dialAction)
+                    }
+                    Text(text = strings.contactsNote, style = MicroCaption, color = TextSecondary)
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.SettingCardContentGap),
+                ) {
+                    Text(text = strings.aftershocks, style = CardSubtitle, color = TextSecondary)
+                    Text(text = strings.gas, style = CardSubtitle, color = TextSecondary)
+                    Text(text = strings.exit, style = CardSubtitle, color = TextSecondary)
+                    Text(text = strings.injuries, style = CardSubtitle, color = TextSecondary)
 
-        SectionTitle(strings.positionTitle)
-        if (info.coordinatesLabel != null) {
-            // Selectable so the coordinates can be copied into a message when they
-            // cannot be read out loud; the rest of the card is not.
-            SelectionContainer {
-                Text(text = info.coordinatesLabel, style = CardTitle, color = TextPrimary)
+                    HorizontalDivider(color = CardBorder)
+
+                    SectionTitle(strings.positionTitle)
+                    if (info.coordinatesLabel != null) {
+                        SelectionContainer {
+                            Text(text = info.coordinatesLabel, style = CardTitle, color = TextPrimary)
+                        }
+                        Text(text = strings.positionNote, style = MicroCaption, color = TextSecondary)
+                    } else {
+                        Text(text = strings.positionUnknown, style = CardSubtitle, color = TextSecondary)
+                    }
+
+                    Text(text = strings.offlineNote, style = MicroCaption, color = TextSecondary)
+                }
             }
-            Text(text = strings.positionNote, style = MicroCaption, color = TextSecondary)
-        } else {
-            Text(text = strings.positionUnknown, style = CardSubtitle, color = TextSecondary)
         }
 
-        Text(text = strings.offlineNote, style = MicroCaption, color = TextSecondary)
+        ModalBottomTabBar(
+            tabs = listOf(strings.tabDuring, strings.tabAfter),
+            selectedIndex = pagerState.currentPage,
+            onSelect = { index ->
+                scope.launch { pagerState.animateScrollToPage(index) }
+            },
+        )
     }
 }
 

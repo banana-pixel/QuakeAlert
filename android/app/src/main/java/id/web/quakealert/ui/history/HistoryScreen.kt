@@ -4,7 +4,6 @@
 
 package id.web.quakealert.ui.history
 
-import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,10 +28,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -98,22 +97,11 @@ fun HistoryRoute(
         onPauseOrDispose { }
     }
 
-    val context = LocalContext.current
-    val shareEvent: (QuakeHistoryItem) -> Unit = remember(context, lang, uiState.unitSystem) {
-        { item ->
-            // startActivity throws when no app on the device can receive the
-            // intent. Swallow it so a missing target leaves the screen (and any
-            // open overlay) exactly as it was instead of crashing the app.
-            runCatching {
-                val send = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_SUBJECT, "QuakeAlert: ${item.location}")
-                    putExtra(Intent.EXTRA_TEXT, item.toShareText(uiState.unitSystem, lang))
-                }
-                context.startActivity(Intent.createChooser(send, strings.shareChooser))
-            }
-        }
-    }
+    val shareState = rememberQuakeEventShareState(
+        lang = lang,
+        chooserTitle = strings.shareChooser,
+    )
+    QuakeShareCardHost(state = shareState)
 
     HistoryScreen(
         uiState = uiState,
@@ -125,7 +113,7 @@ fun HistoryRoute(
         onModeSelected = filterViewModel::onModeSelected,
         onFilterSheetClicked = filterViewModel::onSheetOpened,
         onFiltersReset = filterViewModel::onFiltersReset,
-        onShareClicked = shareEvent,
+        onShareClicked = shareState::share,
         onSeeMoreClicked = viewModel::onSeeMoreClicked,
         onDetailDismissed = viewModel::onDetailDismissed,
         onRetry = viewModel::onRetry,

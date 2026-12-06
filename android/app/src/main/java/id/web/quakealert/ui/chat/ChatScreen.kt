@@ -49,11 +49,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import id.web.quakealert.R
 import id.web.quakealert.data.network.ServerHealth
 import id.web.quakealert.domain.DisplayLanguage
+import id.web.quakealert.ui.common.ChatSkeletonList
 import id.web.quakealert.ui.common.GenericErrorCopy
 import id.web.quakealert.ui.common.QuakeAppBar
 import id.web.quakealert.ui.common.QuakeEmptyState
 import id.web.quakealert.ui.common.QuakeErrorState
-import id.web.quakealert.ui.common.QuakeLoadingState
 import id.web.quakealert.ui.common.fadingEdges
 import id.web.quakealert.ui.theme.CardBorder
 import id.web.quakealert.ui.theme.CardSubtitle
@@ -204,7 +204,7 @@ fun ChatScreen(
 
         when {
             uiState.isLoading && uiState.items.isEmpty() ->
-                QuakeLoadingState(modifier = bodyModifier, message = strings.loading)
+                ChatSkeletonList(loadingLabel = strings.loading, modifier = bodyModifier)
 
             uiState.isError -> QuakeErrorState(
                 copy = uiState.errorCopy ?: GenericErrorCopy,

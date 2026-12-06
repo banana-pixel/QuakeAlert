@@ -113,12 +113,12 @@ object WarningNotifier {
     ): ActiveAlertBoard.StandDownResult = QuakeNetwork.from(context).lifecycleCoordinator.standDown(standDownEventId)
 
     /**
-     * Fallback audible siren when `USE_FULL_SCREEN_INTENT` is denied (e.g. after a sideload
-     * update on Android 14+): the heads-up notification cannot auto-launch [WarningActivity],
-     * so without this the 90 s `USAGE_ALARM` siren would never sound while locked/silent.
+     * Starts the `USAGE_ALARM` siren whenever an alert is posted off-Activity
+     * (including unlocked heads-up notifications and Android 14+ denied-FSI
+     * devices) so alerts pierce silent/DND modes even while the screen is on.
      */
     fun startFallbackSirenIfNeeded(context: Context, eventId: String) {
-        if (eventId.isBlank() || canUseFullScreen(context)) return
+        if (eventId.isBlank()) return
         val appContext = context.applicationContext
         val network = QuakeNetwork.from(appContext)
         if (network.isWarningActivityActive) return

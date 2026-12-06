@@ -20,8 +20,10 @@ data class SettingsStrings(
     val sectionLocation: String,
     val syncNow: String,
     val autoSync: String,
+    val autoSyncDetail: String = "Updates your position automatically when you move significantly",
     val sectionAlert: String,
     val alerts: String,
+    val alertsDetail: String = "Receives real-time sirens and notifications for nearby earthquakes",
     val blockedPill: String,
     val testNotification: String,
     val testNotificationDetail: String,
@@ -46,7 +48,7 @@ data class SettingsStrings(
     val units: String,
     val language: String,
     val sectionAbout: String,
-    val     disableTitle: String,
+    val disableTitle: String,
     val disableBody: String,
     val turnOff: String,
     val cancel: String,
@@ -67,7 +69,7 @@ data class SettingsStrings(
     val checkForUpdates: String,
     val checkingForUpdates: String,
     val updateAvailable: (versionName: String) -> String,
-    val downloadUpdate: String
+    val downloadUpdate: String,
 )
 
 private fun settingsStringsEn(): SettingsStrings = SettingsStrings(
@@ -75,8 +77,10 @@ private fun settingsStringsEn(): SettingsStrings = SettingsStrings(
     sectionLocation = "Location & Coverage",
     syncNow = "Sync Location Now",
     autoSync = "Auto Sync Location",
+    autoSyncDetail = "Updates your position automatically when you move significantly",
     sectionAlert = "Alert & Notification",
     alerts = "Earthquake Alerts",
+    alertsDetail = "Receives real-time sirens and notifications for nearby earthquakes",
     blockedPill = "Blocked by system settings",
     testNotification = "Test Earthquake Alert",
     testNotificationDetail = "Simulates a full alert: notification, full-screen warning, siren, and vibration",
@@ -126,7 +130,7 @@ private fun settingsStringsEn(): SettingsStrings = SettingsStrings(
     checkForUpdates = "Check for Updates",
     checkingForUpdates = "Checking...",
     updateAvailable = { v -> "Update available: v$v" },
-    downloadUpdate = "Download Update"
+    downloadUpdate = "Download Update",
 )
 
 // Indonesian (B2). Acuan: string sistem Android + pedoman BPBD.
@@ -135,8 +139,10 @@ private fun settingsStringsId(): SettingsStrings = SettingsStrings(
     sectionLocation = "Lokasi & Cakupan",
     syncNow = "Sinkronkan Lokasi Sekarang",
     autoSync = "Sinkron Lokasi Otomatis",
+    autoSyncDetail = "Memperbarui posisi otomatis saat Anda berpindah lokasi jauh",
     sectionAlert = "Peringatan & Notifikasi",
     alerts = "Peringatan Gempa Bumi",
+    alertsDetail = "Menerima sirene dan notifikasi real-time untuk gempa di sekitar Anda",
     blockedPill = "Diblokir oleh pengaturan sistem",
     testNotification = "Uji Peringatan Gempa",
     testNotificationDetail = "Simulasi penuh: notifikasi sistem, layar peringatan penuh, sirene, dan getar",
@@ -186,8 +192,7 @@ private fun settingsStringsId(): SettingsStrings = SettingsStrings(
     checkForUpdates = "Periksa Pembaruan",
     checkingForUpdates = "Memeriksa...",
     updateAvailable = { v -> "Pembaruan tersedia: v$v" },
-    downloadUpdate = "Unduh Pembaruan"
+    downloadUpdate = "Unduh Pembaruan",
 )
 
-internal fun settingsStrings(lang: DisplayLanguage): SettingsStrings =
-    if (lang == DisplayLanguage.ID) settingsStringsId() else settingsStringsEn()
+internal fun settingsStrings(lang: DisplayLanguage): SettingsStrings = if (lang == DisplayLanguage.ID) settingsStringsId() else settingsStringsEn()

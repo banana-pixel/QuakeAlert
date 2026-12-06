@@ -11,12 +11,16 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,6 +35,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import id.web.quakealert.ui.theme.CardBorder
 import id.web.quakealert.ui.theme.Dimens
 import id.web.quakealert.ui.theme.QuakeAlertTheme
 import id.web.quakealert.ui.theme.SkeletonBase
@@ -57,7 +62,7 @@ import id.web.quakealert.ui.theme.SkeletonHighlight
  */
 fun Modifier.shimmer(
     shape: RoundedCornerShape = RoundedCornerShape(Dimens.SkeletonRadius),
-    durationMillis: Int = SHIMMER_DURATION_MS
+    durationMillis: Int = SHIMMER_DURATION_MS,
 ): Modifier = composed {
     // In a @Preview or a layout inspector there is no frame clock driving an
     // infinite animation to a stable state, so the tooling would render forever.
@@ -72,9 +77,9 @@ fun Modifier.shimmer(
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = durationMillis, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
+            repeatMode = RepeatMode.Restart,
         ),
-        label = "shimmerProgress"
+        label = "shimmerProgress",
     )
 
     clip(shape).drawWithCache {
@@ -83,7 +88,7 @@ fun Modifier.shimmer(
         val brush = Brush.linearGradient(
             colors = listOf(SkeletonBase, SkeletonHighlight, SkeletonBase),
             start = Offset(start, 0f),
-            end = Offset(start + sweep, size.height)
+            end = Offset(start + sweep, size.height),
         )
         onDrawBehind { drawRect(brush = brush) }
     }
@@ -97,13 +102,13 @@ fun Modifier.shimmer(
 fun SkeletonLine(
     modifier: Modifier = Modifier,
     widthFraction: Float = 1f,
-    height: Dp = Dimens.SkeletonLineHeight
+    height: Dp = Dimens.SkeletonLineHeight,
 ) {
     Box(
         modifier = modifier
             .fillMaxWidth(widthFraction)
             .height(height)
-            .shimmer()
+            .shimmer(),
     )
 }
 
@@ -125,9 +130,9 @@ fun QuakeSkeletonCard(modifier: Modifier = Modifier) {
                 start = Dimens.CardPaddingStart,
                 top = Dimens.CardPaddingTop,
                 end = Dimens.CardPaddingEnd,
-                bottom = Dimens.CardPaddingBottom
+                bottom = Dimens.CardPaddingBottom,
             ),
-        verticalArrangement = Arrangement.spacedBy(Dimens.SkeletonLineGap)
+        verticalArrangement = Arrangement.spacedBy(Dimens.SkeletonLineGap),
     ) {
         SkeletonLine(widthFraction = 0.45f)
         SkeletonLine(widthFraction = 0.8f)
@@ -149,15 +154,86 @@ fun QuakeSkeletonCard(modifier: Modifier = Modifier) {
 fun QuakeSkeletonList(
     loadingLabel: String,
     modifier: Modifier = Modifier,
-    count: Int = Dimens.SkeletonCardCount
+    count: Int = Dimens.SkeletonCardCount,
 ) {
     Column(
         modifier = modifier
             .fillMaxWidth()
             .semantics(mergeDescendants = true) { contentDescription = loadingLabel },
-        verticalArrangement = Arrangement.spacedBy(Dimens.CardListSpacing)
+        verticalArrangement = Arrangement.spacedBy(Dimens.CardListSpacing),
     ) {
         repeat(count) { QuakeSkeletonCard() }
+    }
+}
+
+/**
+ * Neutral shimmer placeholder matching [id.web.quakealert.ui.warning.AlertBanner]
+ * while the initial seismic status request is in flight.
+ */
+@Composable
+fun AlertBannerSkeleton(
+    loadingLabel: String,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(Dimens.AlertBannerRadius)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = Dimens.AlertBannerHeight)
+            .clip(shape)
+            .background(SkeletonBase)
+            .border(Dimens.BorderThin, CardBorder, shape)
+            .padding(Dimens.AlertBannerPadding)
+            .semantics(mergeDescendants = true) { contentDescription = loadingLabel },
+        verticalArrangement = Arrangement.spacedBy(Dimens.SkeletonLineGap),
+    ) {
+        SkeletonLine(widthFraction = 0.52f)
+        SkeletonLine(widthFraction = 0.72f)
+        SkeletonLine(widthFraction = 0.34f)
+    }
+}
+
+/**
+ * Alternating left/right bubble shimmer placeholders shown while the chat
+ * history is loading for the first time.
+ */
+@Composable
+fun ChatSkeletonList(
+    loadingLabel: String,
+    modifier: Modifier = Modifier,
+    count: Int = 4,
+) {
+    val bubbleShape = RoundedCornerShape(Dimens.RadiusCard)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = Dimens.CardListSpacing)
+            .semantics(mergeDescendants = true) { contentDescription = loadingLabel },
+        verticalArrangement = Arrangement.spacedBy(Dimens.CardListSpacing),
+    ) {
+        repeat(count) { index ->
+            val isRight = index % 2 == 1
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = if (isRight) Arrangement.End else Arrangement.Start,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .width(if (isRight) Dimens.CardHeight * 1.6f else Dimens.CardHeight * 2.0f)
+                        .clip(bubbleShape)
+                        .background(SkeletonBase)
+                        .border(Dimens.BorderThin, CardBorder, bubbleShape)
+                        .padding(Dimens.CardPaddingStart),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.SkeletonLineGap),
+                ) {
+                    if (!isRight) {
+                        SkeletonLine(widthFraction = 0.4f)
+                    }
+                    SkeletonLine(widthFraction = 0.9f)
+                    SkeletonLine(widthFraction = 0.65f)
+                }
+            }
+        }
     }
 }
 
@@ -174,7 +250,7 @@ private fun QuakeSkeletonListPreview() {
         QuakeSkeletonList(
             loadingLabel = "Loading earthquake history",
             count = 2,
-            modifier = Modifier.padding(Dimens.ScreenHorizontalPadding)
+            modifier = Modifier.padding(Dimens.ScreenHorizontalPadding),
         )
     }
 }
