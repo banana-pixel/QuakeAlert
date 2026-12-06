@@ -55,14 +55,17 @@ class HistoryShareTest {
         assertTrue(textId.contains("MMI VI"))
         assertTrue(textId.contains("Bandung, West Java, ID"))
         assertTrue(textId.contains("42.5 gal"))
-        assertTrue(textId.contains("5 sensors"))
+        assertTrue(textId.contains("Stasiun: 5 sensors"))
         assertTrue(textId.contains("https://maps.google.com/?q=-6.9175,107.6191"))
+        assertTrue(textId.contains("https://quakealert.web.id"))
         assertTrue(textId.contains("Semua merasakan"))
+        assertFalse("Share text must not contain em-dash", textId.contains('\u2014'))
         assertFalse("Share text must not leak private distance", textId.contains("18 km"))
         assertFalse("Share text must not leak private distance", textId.contains("dari Anda"))
 
         val textEn = item.toShareText(UnitSystem.IMPERIAL, DisplayLanguage.EN)
         assertEquals(true, textEn.contains("Felt by all"))
+        assertFalse("Share text must not contain em-dash", textEn.contains('\u2014'))
         assertFalse("Share text must not leak private distance", textEn.contains("Away"))
         assertFalse("Share text must not leak private distance", textEn.contains("18"))
     }

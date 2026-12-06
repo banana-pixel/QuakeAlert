@@ -49,6 +49,7 @@ import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
 import org.maplibre.android.snapshotter.MapSnapshotter
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.CircleLayer
@@ -475,7 +476,7 @@ internal suspend fun snapshotBasemap(
         withContext(Dispatchers.Main.immediate) {
             MapLibre.getInstance(context)
             val options = MapSnapshotter.Options(widthDp, heightDp)
-                .withStyle(BASEMAP_STYLE_URL)
+                .withStyleBuilder(Style.Builder().fromUri(BASEMAP_STYLE_URL))
                 .withCameraPosition(
                     CameraPosition.Builder()
                         .target(LatLng(focus.latitude, focus.longitude))

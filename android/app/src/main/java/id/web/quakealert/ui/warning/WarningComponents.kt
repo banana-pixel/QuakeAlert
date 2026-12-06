@@ -4,6 +4,7 @@
 
 package id.web.quakealert.ui.warning
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -480,6 +481,7 @@ fun RecentSeismicActivityCard(
             verticalAlignment = Alignment.Top,
             modifier = Modifier
                 .fillMaxWidth()
+                .animateContentSize()
                 .weight(1f, fill = false),
         ) { page ->
             if (page == 0) {

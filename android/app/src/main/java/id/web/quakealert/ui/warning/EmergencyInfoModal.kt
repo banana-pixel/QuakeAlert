@@ -4,6 +4,7 @@
 
 package id.web.quakealert.ui.warning
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -129,6 +130,7 @@ fun EmergencyInfoModal(
             verticalAlignment = Alignment.Top,
             modifier = Modifier
                 .fillMaxWidth()
+                .animateContentSize()
                 .weight(1f, fill = false),
         ) { page ->
             if (page == 0) {

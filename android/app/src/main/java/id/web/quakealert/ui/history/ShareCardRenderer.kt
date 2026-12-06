@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -53,9 +54,11 @@ import androidx.core.content.FileProvider
 import id.web.quakealert.R
 import id.web.quakealert.domain.DisplayLanguage
 import id.web.quakealert.ui.common.EventDetailPulseOverlay
+import id.web.quakealert.ui.common.LocalQuakeToast
 import id.web.quakealert.ui.common.MapAttribution
 import id.web.quakealert.ui.common.MapFocus
 import id.web.quakealert.ui.common.MmiBadgeColumn
+import id.web.quakealert.ui.common.QuakeToastState
 import id.web.quakealert.ui.common.SeismicMetricsRow
 import id.web.quakealert.ui.common.severityAccent
 import id.web.quakealert.ui.common.severityBadgeContainer
@@ -100,30 +103,42 @@ class QuakeEventShareState internal constructor(
     private val scope: CoroutineScope,
     internal val lang: DisplayLanguage,
     private val chooserTitle: String,
+    private val toastState: QuakeToastState,
 ) {
     internal var pending by mutableStateOf<PendingShare?>(null)
         private set
+    private var isPreparing by mutableStateOf(false)
 
     fun share(item: QuakeHistoryItem) {
-        if (pending != null) return
+        if (isPreparing || pending != null) return
+        isPreparing = true
+        toastState.show(
+            if (lang == DisplayLanguage.ID) "Menyiapkan gambar..." else "Preparing image...",
+        )
         scope.launch {
-            val mapBitmap = snapshotBasemap(
-                context = context,
-                focus = MapFocus(
-                    latitude = item.latitude,
-                    longitude = item.longitude,
-                    zoom = MapFocus.ZOOM_EVENT,
-                ),
-                widthDp = SHARE_MAP_WIDTH_DP,
-                heightDp = SHARE_MAP_HEIGHT_DP,
-                pixelRatio = SHARE_CARD_PIXEL_RATIO,
-            )
-            pending = PendingShare(item = item, mapBitmap = mapBitmap)
+            try {
+                val mapBitmap = snapshotBasemap(
+                    context = context,
+                    focus = MapFocus(
+                        latitude = item.latitude,
+                        longitude = item.longitude,
+                        zoom = MapFocus.ZOOM_EVENT,
+                    ),
+                    widthDp = SHARE_MAP_WIDTH_DP,
+                    heightDp = SHARE_MAP_HEIGHT_DP,
+                    pixelRatio = SHARE_CARD_PIXEL_RATIO,
+                )
+                pending = PendingShare(item = item, mapBitmap = mapBitmap)
+            } catch (t: Throwable) {
+                isPreparing = false
+                throw t
+            }
         }
     }
 
     internal fun clearPending() {
         pending = null
+        isPreparing = false
     }
 
     internal fun launchShareChooser(item: QuakeHistoryItem, imageUri: android.net.Uri?) {
@@ -151,12 +166,14 @@ fun rememberQuakeEventShareState(
 ): QuakeEventShareState {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    return remember(context, scope, lang, chooserTitle) {
+    val toastState = LocalQuakeToast.current
+    return remember(context, scope, lang, chooserTitle, toastState) {
         QuakeEventShareState(
             context = context,
             scope = scope,
             lang = lang,
             chooserTitle = chooserTitle,
+            toastState = toastState,
         )
     }
 }
@@ -205,6 +222,12 @@ fun QuakeShareCardHost(
                     modifier = Modifier.fillMaxSize(),
                 )
             }
+        }
+    }
+
+    DisposableEffect(pending) {
+        onDispose {
+            pending.mapBitmap?.recycle()
         }
     }
 

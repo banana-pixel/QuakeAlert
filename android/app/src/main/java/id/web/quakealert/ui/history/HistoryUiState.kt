@@ -174,24 +174,26 @@ fun QuakeHistoryItem.toShareText(
     val impact = mmiImpactDescription(intensity, lang)
     val mapsUrl = "https://maps.google.com/?q=$latitude,$longitude"
     if (lang == DisplayLanguage.ID) {
-        appendLine("*QuakeAlert — Laporan Gempa*")
+        appendLine("*QuakeAlert - Laporan Gempa*")
         appendLine("Lokasi: $location")
         append("Intensitas: MMI $intensity (${severity.label(DisplayLanguage.ID)})")
-        if (impact != null) append(" — $impact")
+        if (impact != null) append(" - $impact")
         appendLine()
         appendLine("Waktu: $timestampLabel")
-        appendLine("PGA (Maks): $pgaLabel | Pelapor: $reportingNodesLabel")
-        append("Peta: $mapsUrl")
+        appendLine("PGA (Maks): $pgaLabel | Stasiun: $reportingNodesLabel")
+        appendLine("Peta: $mapsUrl")
+        append("Unduh QuakeAlert: https://quakealert.web.id")
         return@buildString
     }
-    appendLine("*QuakeAlert — Earthquake Report*")
+    appendLine("*QuakeAlert - Earthquake Report*")
     appendLine("Location: $location")
     append("Intensity: MMI $intensity (${severity.label(DisplayLanguage.EN)})")
-    if (impact != null) append(" — $impact")
+    if (impact != null) append(" - $impact")
     appendLine()
     appendLine("Time: $timestampLabel")
     appendLine("PGA (Max): $pgaLabel | Stations: $reportingNodesLabel")
-    append("Map: $mapsUrl")
+    appendLine("Map: $mapsUrl")
+    append("Get QuakeAlert: https://quakealert.web.id")
 }
 
 /**
