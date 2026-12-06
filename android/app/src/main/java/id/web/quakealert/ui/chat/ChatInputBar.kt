@@ -72,7 +72,7 @@ fun ChatInputBar(
     onSend: () -> Unit,
     canSend: Boolean,
     modifier: Modifier = Modifier,
-    placeholder: String = "Message the mesh...",
+    placeholder: String = "Write a message...",
     sendDescription: String = "Send message",
 ) {
     Row(

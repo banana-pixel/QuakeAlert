@@ -472,9 +472,10 @@ internal suspend fun snapshotBasemap(
     ) {
         return null
     }
+    val appContext = context.applicationContext
     return runCatching {
         withContext(Dispatchers.Main.immediate) {
-            MapLibre.getInstance(context)
+            MapLibre.getInstance(appContext)
             val options = MapSnapshotter.Options(widthDp, heightDp)
                 .withStyleBuilder(Style.Builder().fromUri(BASEMAP_STYLE_URL))
                 .withCameraPosition(
@@ -487,7 +488,7 @@ internal suspend fun snapshotBasemap(
                 .withLogo(false)
                 .withAttribution(false)
 
-            val snapshotter = MapSnapshotter(context, options)
+            val snapshotter = MapSnapshotter(appContext, options)
             withTimeoutOrNull(timeoutMs) {
                 suspendCancellableCoroutine { cont ->
                     cont.invokeOnCancellation {

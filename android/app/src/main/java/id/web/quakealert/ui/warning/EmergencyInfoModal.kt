@@ -4,11 +4,15 @@
 
 package id.web.quakealert.ui.warning
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,15 +22,20 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -48,11 +57,15 @@ import id.web.quakealert.ui.theme.CardSurface
 import id.web.quakealert.ui.theme.CardTitle
 import id.web.quakealert.ui.theme.ChipLabel
 import id.web.quakealert.ui.theme.Dimens
+import id.web.quakealert.ui.theme.FilterActiveFill
 import id.web.quakealert.ui.theme.MicroCaption
 import id.web.quakealert.ui.theme.PossibilityModalGradient
 import id.web.quakealert.ui.theme.QuakeAlertTheme
+import id.web.quakealert.ui.theme.SuccessGreen
+import id.web.quakealert.ui.theme.SuccessGreenTranslucent
 import id.web.quakealert.ui.theme.TextPrimary
 import id.web.quakealert.ui.theme.TextSecondary
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -191,10 +204,12 @@ fun EmergencyInfoModal(
 
                     SectionTitle(strings.positionTitle)
                     if (info.coordinatesLabel != null) {
-                        SelectionContainer {
-                            Text(text = info.coordinatesLabel, style = CardTitle, color = TextPrimary)
-                        }
-                        Text(text = strings.positionNote, style = MicroCaption, color = TextSecondary)
+                        EmergencyCoordinatesCard(
+                            coordinates = info.coordinatesLabel,
+                            hint = strings.positionNote,
+                            copyLabel = strings.copyAction,
+                            copiedLabel = strings.copiedAction,
+                        )
                     } else {
                         Text(text = strings.positionUnknown, style = CardSubtitle, color = TextSecondary)
                     }
@@ -319,6 +334,68 @@ private fun EmergencyNumberTile(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+@Composable
+private fun EmergencyCoordinatesCard(
+    coordinates: String,
+    hint: String,
+    copyLabel: String,
+    copiedLabel: String,
+) {
+    val context = LocalContext.current
+    val shape = RoundedCornerShape(Dimens.RadiusSmall)
+    var copied by remember(coordinates) { mutableStateOf(false) }
+
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(2000L)
+            copied = false
+        }
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(CardSurface, shape)
+            .border(Dimens.BorderThin, CardBorder, shape)
+            .clickable(role = Role.Button, onClickLabel = copyLabel) {
+                runCatching {
+                    val clipboard =
+                        context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText("Coordinates", coordinates))
+                    copied = true
+                }
+            }
+            .padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(text = coordinates, style = CardTitle, color = TextPrimary)
+            Text(text = hint, style = MicroCaption, color = TextSecondary)
+        }
+
+        Box(
+            modifier = Modifier
+                .clip(shape)
+                .background(if (copied) SuccessGreenTranslucent else FilterActiveFill, shape)
+                .border(Dimens.BorderThin, if (copied) SuccessGreen else BorderLight, shape)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = if (copied) copiedLabel else copyLabel,
+                style = ChipLabel,
+                color = TextPrimary,
+                maxLines = 1,
+            )
+        }
     }
 }
 

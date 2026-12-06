@@ -41,6 +41,8 @@ data class EmergencyStrings(
     val positionTitle: String,
     val positionNote: String,
     val positionUnknown: String,
+    val copyAction: String,
+    val copiedAction: String,
     val offlineNote: String,
 )
 
@@ -64,8 +66,10 @@ private fun emergencyStringsEn(): EmergencyStrings = EmergencyStrings(
     contactsNote = "112 works on any GSM network (with or without a SIM).",
     dialAction = { number -> "Dial $number" },
     positionTitle = "Your last known position",
-    positionNote = "Long-press to copy coordinates if you need to send them in a message.",
+    positionNote = "Tap to copy coordinates if you need to share your location.",
     positionUnknown = "No position synced yet. Share a nearby landmark or street name instead.",
+    copyAction = "Copy",
+    copiedAction = "Copied",
     offlineNote = "Stored offline on your phone; works without internet.",
 )
 
@@ -89,8 +93,10 @@ private fun emergencyStringsId(): EmergencyStrings = EmergencyStrings(
     contactsNote = "112 berfungsi di semua jaringan GSM (dengan atau tanpa kartu SIM).",
     dialAction = { number -> "Hubungi $number" },
     positionTitle = "Posisi terakhir Anda",
-    positionNote = "Tekan tahan untuk menyalin koordinat bila perlu dikirim lewat pesan.",
+    positionNote = "Ketuk untuk menyalin koordinat jika perlu membagikan lokasi Anda.",
     positionUnknown = "Belum ada posisi tersimpan. Sebutkan patokan atau nama jalan terdekat.",
+    copyAction = "Salin",
+    copiedAction = "Tersalin",
     offlineNote = "Tersimpan offline di ponsel, tetap dapat dibuka tanpa internet.",
 )
 

@@ -123,9 +123,11 @@ object WarningNotifier {
         val network = QuakeNetwork.from(appContext)
         if (network.isWarningActivityActive) return
         val snap = network.lifecycleCoordinator.currentSnapshot()
-        if (snap.boardState.isMuted(eventId)) return
+        if (snap.isMuted(eventId)) return
         runOnMainThread {
-            if (!network.isWarningActivityActive) {
+            if (!network.isWarningActivityActive &&
+                !network.lifecycleCoordinator.currentSnapshot().isMuted(eventId)
+            ) {
                 network.alertSiren.start()
             }
         }

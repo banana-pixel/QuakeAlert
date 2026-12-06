@@ -6,7 +6,9 @@ package id.web.quakealert.ui.history
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.os.Build
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -23,7 +25,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -43,12 +44,16 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFontFamilyResolver
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import id.web.quakealert.R
@@ -191,6 +196,18 @@ fun QuakeShareCardHost(
 ) {
     val pending = state.pending ?: return
     val context = LocalContext.current
+    val fallbackFontResolver = LocalFontFamilyResolver.current
+    val fixedFontFamilyResolver = remember(context, fallbackFontResolver) {
+        runCatching {
+            val fixedConfig = Configuration(context.resources.configuration).apply {
+                fontScale = 1f
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    fontWeightAdjustment = 0
+                }
+            }
+            createFontFamilyResolver(context.createConfigurationContext(fixedConfig))
+        }.getOrDefault(fallbackFontResolver)
+    }
     val graphicsLayer = rememberGraphicsLayer()
 
     Box(
@@ -205,34 +222,32 @@ fun QuakeShareCardHost(
     ) {
         CompositionLocalProvider(
             LocalDensity provides Density(SHARE_CARD_PIXEL_RATIO, fontScale = 1f),
+            LocalLayoutDirection provides LayoutDirection.Ltr,
+            LocalFontFamilyResolver provides fixedFontFamilyResolver,
         ) {
-            Box(
-                modifier = Modifier
-                    .requiredSize(
-                        width = SHARE_CARD_WIDTH_DP.dp,
-                        height = SHARE_CARD_HEIGHT_DP.dp,
+            QuakeAlertTheme {
+                Box(
+                    modifier = Modifier
+                        .requiredSize(
+                            width = SHARE_CARD_WIDTH_DP.dp,
+                            height = SHARE_CARD_HEIGHT_DP.dp,
+                        )
+                        .drawWithContent {
+                            graphicsLayer.record(
+                                size = IntSize(SHARE_CARD_WIDTH_PX, SHARE_CARD_HEIGHT_PX),
+                            ) {
+                                this@drawWithContent.drawContent()
+                            }
+                        },
+                ) {
+                    QuakeShareCard(
+                        event = pending.item,
+                        lang = state.lang,
+                        mapBitmap = pending.mapBitmap,
+                        modifier = Modifier.fillMaxSize(),
                     )
-                    .drawWithContent {
-                        graphicsLayer.record(
-                            size = IntSize(SHARE_CARD_WIDTH_PX, SHARE_CARD_HEIGHT_PX),
-                        ) {
-                            this@drawWithContent.drawContent()
-                        }
-                    },
-            ) {
-                QuakeShareCard(
-                    event = pending.item,
-                    lang = state.lang,
-                    mapBitmap = pending.mapBitmap,
-                    modifier = Modifier.fillMaxSize(),
-                )
+                }
             }
-        }
-    }
-
-    DisposableEffect(pending) {
-        onDispose {
-            pending.mapBitmap?.recycle()
         }
     }
 
@@ -263,7 +278,6 @@ fun QuakeShareCardHost(
             }
             state.launchShareChooser(pending.item, imageUri)
         } finally {
-            pending.mapBitmap?.recycle()
             state.clearPending()
         }
     }
