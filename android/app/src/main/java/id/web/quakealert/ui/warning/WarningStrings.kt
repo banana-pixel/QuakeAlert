@@ -51,16 +51,13 @@ data class WarningStrings(
     val ruleSevereDetail: (pgaGal: Int) -> String,
     val cannotDeliver: String,
     val reEnable: String,
-    val cannotDeliverDetail: String,
+    val     cannotDeliverDetail: String,
     val reEnableDetail: String,
     val detailTitle: String,
     val checkingNetwork: String,
     val noGuidance: String,
     val noGuidanceSub: String,
-    val resetFilters: String,
-    val tabActivity: String = "Activity",
-    val tabProtection: String = "Protection",
-    val protectionPauseNote: String = "Alerts can be temporarily turned off in Settings.",
+    val resetFilters: String
 )
 
 private fun warningStringsEn(): WarningStrings = WarningStrings(
@@ -75,8 +72,8 @@ private fun warningStringsEn(): WarningStrings = WarningStrings(
     confirmedEvents = "Confirmed Events",
     mostRecent = "Most Recent",
     strongest = "Strongest Shaking",
-    disclaimer = "Data comes from QuakeAlert community sensors and reflects recorded " +
-        "shaking, not a forecast.",
+    disclaimer = "Counts come from QuakeAlert's own stations and depend on how many are near you. " +
+        "They describe shaking already recorded. They are not a forecast of what comes next.",
     drillBadge = "TEST - DRILL, NOT A REAL EARTHQUAKE",
     localWarningTitle = "Local Warning",
     localWarningBadge = "LOCAL WARNING - SINGLE STATION REPORT",
@@ -97,10 +94,15 @@ private fun warningStringsEn(): WarningStrings = WarningStrings(
     badgeOff = "Turned off",
     badgeActive = "Active",
     ruleRadiusTitle = { radius -> "Alerts within $radius" },
-    ruleRadiusDetail = "Your alarm sounds automatically when an earthquake is detected near your location.",
-    ruleSevereTitle = "Strong earthquakes always alert",
-    ruleSevereDetail = { _ ->
-        "For strong shaking (MMI VII or higher), the alarm sounds even if the center is far away."
+    ruleRadiusDetail = "Any earthquake whose estimated centroid falls inside this " +
+        "distance sounds the alarm. The radius is set by the system, the " +
+        "same value the server uses to choose who to notify.",
+    ruleSevereTitle = "Severe quakes ignore distance",
+    ruleSevereDetail = { pgaGal ->
+        "MMI VII and above, or peak ground acceleration of " +
+            "$pgaGal gal or more, alarms " +
+            "wherever you are. At that size there is no distance at which you " +
+            "did not need to know."
     },
     cannotDeliver = "Warnings cannot be delivered",
     reEnable = "Re-enable earthquake warnings in Settings.",
@@ -112,7 +114,7 @@ private fun warningStringsEn(): WarningStrings = WarningStrings(
     checkingNetwork = "Checking the alert network...",
     noGuidance = "No Guidance Available",
     noGuidanceSub = "Preparedness guidance for your area will appear here.",
-    resetFilters = "Reset Filters",
+    resetFilters = "Reset Filters"
 )
 
 private fun warningStringsId(): WarningStrings = WarningStrings(
@@ -127,8 +129,8 @@ private fun warningStringsId(): WarningStrings = WarningStrings(
     confirmedEvents = "Kejadian Terkonfirmasi",
     mostRecent = "Terbaru",
     strongest = "Guncangan Terkuat",
-    disclaimer = "Data berasal dari sensor komunitas QuakeAlert dan menggambarkan " +
-        "guncangan yang tercatat, bukan prediksi kejadian berikutnya.",
+    disclaimer = "Data berasal dari stasiun QuakeAlert sendiri dan bergantung pada berapa banyak yang dekat dengan Anda. " +
+        "Data tersebut menggambarkan guncangan yang sudah tercatat. Bukan prediksi kejadian berikutnya.",
     drillBadge = "UJI - LATIHAN, BUKAN GEMPA SEBENARNYA",
     localWarningTitle = "Peringatan Lokal",
     localWarningBadge = "PERINGATAN LOKAL - LAPORAN SATU STASIUN",
@@ -149,10 +151,14 @@ private fun warningStringsId(): WarningStrings = WarningStrings(
     badgeOff = "Dimatikan",
     badgeActive = "Aktif",
     ruleRadiusTitle = { radius -> "Peringatan dalam $radius" },
-    ruleRadiusDetail = "Alarm berbunyi otomatis jika gempa terdeteksi di dekat lokasi Anda.",
-    ruleSevereTitle = "Gempa kuat tetap diperingatkan",
-    ruleSevereDetail = { _ ->
-        "Untuk guncangan kuat (MMI VII ke atas), alarm tetap berbunyi meski pusatnya jauh."
+    ruleRadiusDetail = "Setiap gempa yang centroid estimasinya jatuh di dalam jarak " +
+        "ini akan membunyikan alarm. Radius diatur oleh sistem, nilai yang sama dipakai " +
+        "server untuk memilih siapa yang diberi tahu.",
+    ruleSevereTitle = "Gempa kuat mengabaikan jarak",
+    ruleSevereDetail = { pgaGal ->
+        "MMI VII ke atas, atau percepatan tanah puncak sebesar " +
+            "$pgaGal gal atau lebih, alarm akan berbunyi di " +
+            "mana pun Anda berada. Pada kekuatan sebesar itu, Anda perlu tahu di mana pun Anda berada."
     },
     cannotDeliver = "Peringatan tidak bisa ditampilkan",
     reEnable = "Nyalakan lagi peringatan gempa di Pengaturan.",
@@ -164,10 +170,8 @@ private fun warningStringsId(): WarningStrings = WarningStrings(
     checkingNetwork = "Memeriksa jaringan peringatan...",
     noGuidance = "Belum Ada Panduan",
     noGuidanceSub = "Panduan kesiapsiagaan untuk daerah Anda akan muncul di sini.",
-    resetFilters = "Atur Ulang Filter",
-    tabActivity = "Aktivitas",
-    tabProtection = "Perlindungan",
-    protectionPauseNote = "Peringatan dapat dimatikan sementara melalui menu Pengaturan.",
+    resetFilters = "Atur Ulang Filter"
 )
 
-internal fun warningStrings(lang: DisplayLanguage): WarningStrings = if (lang == DisplayLanguage.ID) warningStringsId() else warningStringsEn()
+internal fun warningStrings(lang: DisplayLanguage): WarningStrings =
+    if (lang == DisplayLanguage.ID) warningStringsId() else warningStringsEn()

@@ -97,7 +97,7 @@ data class QuakeHistoryItem(
     val reportingNodesLabel: String,
     val coordinates: String,
     val latitude: Double,
-    val longitude: Double,
+    val longitude: Double
 )
 
 /**
@@ -108,11 +108,12 @@ data class QuakeHistoryItem(
  */
 fun QuakeHistoryItem.distanceLabel(
     unitSystem: UnitSystem,
-    lang: DisplayLanguage = DisplayLanguage.EN,
-): String = distanceKm?.let {
-    val away = if (lang == DisplayLanguage.ID) distanceAwayId() else "Away"
-    "${unitSystem.formatDistance(it)} $away"
-} ?: if (lang == DisplayLanguage.ID) distanceUnknownId() else "Distance unknown"
+    lang: DisplayLanguage = DisplayLanguage.EN
+): String =
+    distanceKm?.let {
+        val away = if (lang == DisplayLanguage.ID) distanceAwayId() else "Away"
+        "${unitSystem.formatDistance(it)} $away"
+    } ?: if (lang == DisplayLanguage.ID) distanceUnknownId() else "Distance unknown"
 
 // Indonesian branches (B2).
 private fun distanceAwayId(): String = "dari Anda"
@@ -126,72 +127,37 @@ val QuakeHistoryItem.timestampLabel: String
     get() = "$date  •  $time"
 
 /**
- * Standard BMKG (ID) / USGS (EN) impact description for a Roman-numeral MMI
- * intensity level. Shared between the Event Detail modal and the 1:1 Share Card.
- */
-fun mmiImpactDescription(
-    mmi: String,
-    lang: DisplayLanguage = DisplayLanguage.EN,
-): String? {
-    val normalized = mmi.trim().uppercase()
-    if (lang == DisplayLanguage.ID) {
-        return when (normalized) {
-            "I" -> "Tidak dirasakan, kecuali dalam keadaan luar biasa"
-            "II" -> "Dirasakan sebagian orang, benda ringan bergoyang"
-            "III" -> "Terasa nyata di dalam rumah, seperti truk lewat"
-            "IV" -> "Dirasakan banyak orang, jendela dan perabot berderik"
-            "V" -> "Dirasakan hampir semua orang, barang bergeser"
-            "VI" -> "Semua merasakan, plester dinding dapat retak ringan"
-            "VII" -> "Kerusakan ringan hingga sedang pada bangunan"
-            "VIII" -> "Kerusakan cukup berat, dinding dapat retak atau roboh"
-            "IX", "X", "XI", "XII" -> "Kerusakan berat pada bangunan dan infrastruktur"
-            else -> null
-        }
-    }
-    return when (normalized) {
-        "I" -> "Not felt except by a very few under special conditions"
-        "II" -> "Felt by a few people at rest; hanging objects swing"
-        "III" -> "Felt quite noticeably indoors, like a passing truck"
-        "IV" -> "Felt by many indoors; dishes and windows rattle"
-        "V" -> "Felt by nearly everyone; unstable objects overturned"
-        "VI" -> "Felt by all; slight damage to plaster and walls"
-        "VII" -> "Negligible to moderate damage in buildings"
-        "VIII" -> "Considerable damage in ordinary structures"
-        "IX", "X", "XI", "XII" -> "Severe structural damage to buildings"
-        else -> null
-    }
-}
-
-/**
- * Plain-text summary shared by `Intent.ACTION_SEND` (as caption alongside the
- * 1:1 PNG card, or standalone fallback) from both History and Warning screens.
- * Omits private user distance so shared posts never leak the sender's location.
+ * Plain-text summary shared by `Intent.ACTION_SEND` from both the list card's
+ * share button and the detail overlay's "Share" action. Lives beside the model so
+ * both entry points emit byte-identical text.
  */
 fun QuakeHistoryItem.toShareText(
-    @Suppress("UNUSED_PARAMETER") unitSystem: UnitSystem = UnitSystem.METRIC,
-    lang: DisplayLanguage = DisplayLanguage.EN,
+    unitSystem: UnitSystem,
+    lang: DisplayLanguage = DisplayLanguage.EN
 ): String = buildString {
-    val impact = mmiImpactDescription(intensity, lang)
-    val mapsUrl = "https://maps.google.com/?q=$latitude,$longitude"
     if (lang == DisplayLanguage.ID) {
-        appendLine("*QuakeAlert — Laporan Gempa*")
-        appendLine("Lokasi: $location")
-        append("Intensitas: MMI $intensity (${severity.label(DisplayLanguage.ID)})")
-        if (impact != null) append(" — $impact")
-        appendLine()
-        appendLine("Waktu: $timestampLabel")
-        appendLine("PGA (Maks): $pgaLabel | Pelapor: $reportingNodesLabel")
-        append("Peta: $mapsUrl")
+        append(shareTextId(unitSystem))
         return@buildString
     }
-    appendLine("*QuakeAlert — Earthquake Report*")
-    appendLine("Location: $location")
-    append("Intensity: MMI $intensity (${severity.label(DisplayLanguage.EN)})")
-    if (impact != null) append(" — $impact")
-    appendLine()
-    appendLine("Time: $timestampLabel")
-    appendLine("PGA (Max): $pgaLabel | Stations: $reportingNodesLabel")
-    append("Map: $mapsUrl")
+    appendLine("Earthquake: $location")
+    appendLine("MMI $intensity (${severity.label})")
+    appendLine(timestampLabel)
+    appendLine("PGA (Max): $pgaLabel")
+    appendLine("Reporting stations: $reportingNodesLabel")
+    appendLine("Distance from me: ${distanceKm?.let { unitSystem.formatDistance(it) } ?: "unknown"}")
+    append("Centroid: $coordinates")
+}
+
+// Indonesian branch (B2). Urutan baris sama dengan cabang Inggris agar dua
+// teks bagikan yang diteruskan keluar app dapat dibandingkan.
+private fun QuakeHistoryItem.shareTextId(unitSystem: UnitSystem): String = buildString {
+    appendLine("Gempa bumi: $location")
+    appendLine("MMI $intensity (${severity.label(DisplayLanguage.ID)})")
+    appendLine(timestampLabel)
+    appendLine("PGA (Maks): $pgaLabel")
+    appendLine("Stasiun pelapor: $reportingNodesLabel")
+    appendLine("Jarak dari saya: ${distanceKm?.let { unitSystem.formatDistance(it) } ?: "tidak diketahui"}")
+    append("Centroid: $coordinates")
 }
 
 /**
@@ -247,5 +213,5 @@ data class HistoryUiState(
     val isLoadingMore: Boolean = false,
     val isRefreshing: Boolean = false,
     val hasMore: Boolean = false,
-    val selectedEvent: QuakeHistoryItem? = null,
+    val selectedEvent: QuakeHistoryItem? = null
 )

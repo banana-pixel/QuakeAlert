@@ -44,7 +44,6 @@ import id.web.quakealert.ui.history.MmiSeverity
 import id.web.quakealert.ui.history.QuakeHistoryItem
 import id.web.quakealert.ui.history.distanceLabel
 import id.web.quakealert.ui.history.label
-import id.web.quakealert.ui.history.mmiImpactDescription
 import id.web.quakealert.ui.history.timestampLabel
 import id.web.quakealert.ui.theme.BorderLight
 import id.web.quakealert.ui.theme.CardBorder
@@ -174,14 +173,6 @@ fun QuakeEventDetailModal(
             accent = accent,
             badgeContainer = badgeContainer,
         )
-
-        mmiImpactDescription(event.intensity, lang)?.let { impact ->
-            Text(
-                text = impact,
-                style = EventDetailMeta,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
 
         EventDetailMap(
             accent = accent,

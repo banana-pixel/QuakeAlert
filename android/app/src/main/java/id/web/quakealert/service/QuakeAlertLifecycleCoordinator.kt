@@ -694,17 +694,7 @@ class QuakeAlertLifecycleCoordinator(
         if (eventId.isBlank()) return@synchronized false
         val currentSnap = _snapshot.value
         val currentMuted = currentSnap.isMuted(eventId) || board.isMuted(eventId)
-        setMutedLocked(eventId, !currentMuted)
-    }
-
-    /** Idempotently mutes [eventId] from an off-Activity notification action. */
-    fun mute(eventId: String): Boolean = synchronized(coordinatorLock) {
-        if (eventId.isBlank()) return@synchronized false
-        setMutedLocked(eventId, true)
-    }
-
-    private fun setMutedLocked(eventId: String, nextMuted: Boolean): Boolean {
-        val currentSnap = _snapshot.value
+        val nextMuted = !currentMuted
         board.setMuted(eventId, nextMuted)
 
         val updatedSlots = currentSnap.boardState.fullEntries.toMutableMap()
@@ -724,7 +714,7 @@ class QuakeAlertLifecycleCoordinator(
             boardState = nextBoardState,
             mutedEventIds = nextMutedSet,
         )
-        return nextMuted
+        nextMuted
     }
 
     /**
@@ -1884,12 +1874,6 @@ class QuakeAlertLifecycleCoordinator(
         if (!preview.isUpdate && canUseFullScreen) {
             builder.setFullScreenIntent(fullPi, true)
         }
-        AlertMuteReceiver.createMutePendingIntent(context, message.eventId, preview.notificationId)
-            ?.let { mutePi ->
-                val muteLabel = if (lang == DisplayLanguage.ID) "Matikan Suara" else "Mute"
-                builder.addAction(0, muteLabel, mutePi)
-                builder.setDeleteIntent(mutePi)
-            }
         return builder
     }
 
@@ -1914,11 +1898,6 @@ class QuakeAlertLifecycleCoordinator(
         if (!preview.isUpdate && canUseFullScreen) {
             builder.setFullScreenIntent(minPi, true)
         }
-        AlertMuteReceiver.createMutePendingIntent(context, message.eventId, preview.notificationId)
-            ?.let { mutePi ->
-                builder.addAction(0, "Mute", mutePi)
-                builder.setDeleteIntent(mutePi)
-            }
         return builder
     }
 

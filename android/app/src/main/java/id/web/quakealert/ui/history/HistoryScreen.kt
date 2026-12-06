@@ -4,6 +4,7 @@
 
 package id.web.quakealert.ui.history
 
+import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,14 +26,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -59,7 +59,6 @@ import id.web.quakealert.ui.common.stateStrings
 import id.web.quakealert.ui.theme.Dimens
 import id.web.quakealert.ui.theme.QuakeAlertTheme
 import id.web.quakealert.ui.theme.TextPrimary
-import kotlinx.coroutines.launch
 
 /**
  * Stateful entry point that connects [HistoryViewModel] to the stateless
@@ -100,16 +99,18 @@ fun HistoryRoute(
     }
 
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val shareEvent: (QuakeHistoryItem) -> Unit = remember(context, lang, strings.shareChooser, scope) {
+    val shareEvent: (QuakeHistoryItem) -> Unit = remember(context, lang, uiState.unitSystem) {
         { item ->
-            scope.launch {
-                shareQuakeEvent(
-                    context = context,
-                    item = item,
-                    lang = lang,
-                    chooserTitle = strings.shareChooser,
-                )
+            // startActivity throws when no app on the device can receive the
+            // intent. Swallow it so a missing target leaves the screen (and any
+            // open overlay) exactly as it was instead of crashing the app.
+            runCatching {
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, "QuakeAlert: ${item.location}")
+                    putExtra(Intent.EXTRA_TEXT, item.toShareText(uiState.unitSystem, lang))
+                }
+                context.startActivity(Intent.createChooser(send, strings.shareChooser))
             }
         }
     }

@@ -16,14 +16,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,7 +29,6 @@ import androidx.compose.ui.window.DialogProperties
 import id.web.quakealert.domain.DisplayLanguage
 import id.web.quakealert.domain.EmergencyContacts
 import id.web.quakealert.domain.EmergencyNumber
-import id.web.quakealert.ui.common.ModalTabSwitcher
 import id.web.quakealert.ui.common.QuakeModalHeader
 import id.web.quakealert.ui.theme.CardBorder
 import id.web.quakealert.ui.theme.CardSubtitle
@@ -106,7 +100,6 @@ fun EmergencyInfoModal(
 ) {
     val shape = RoundedCornerShape(Dimens.RadiusCard)
     val strings = emergencyStrings(lang)
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
 
     Column(
         modifier = modifier
@@ -120,55 +113,42 @@ fun EmergencyInfoModal(
     ) {
         QuakeModalHeader(onDismiss = onDismiss, title = strings.title, lang = lang)
 
-        ModalTabSwitcher(
-            tabs = listOf(strings.tabDuring, strings.tabAfter),
-            selectedIndex = selectedTab,
-            onSelect = { selectedTab = it },
+        SectionTitle(strings.duringTitle)
+        EmergencyStep(
+            title = strings.dropTitle,
+            detail = strings.dropDetail,
+        )
+        EmergencyStep(
+            title = strings.coverTitle,
+            detail = strings.coverDetail,
+        )
+        EmergencyStep(
+            title = strings.holdTitle,
+            detail = strings.holdDetail,
         )
 
-        if (selectedTab == 0) {
-            EmergencyStep(
-                title = strings.dropTitle,
-                detail = strings.dropDetail,
-            )
-            EmergencyStep(
-                title = strings.coverTitle,
-                detail = strings.coverDetail,
-            )
-            EmergencyStep(
-                title = strings.holdTitle,
-                detail = strings.holdDetail,
-            )
+        SectionTitle(strings.afterTitle)
+        Text(text = strings.aftershocks, style = CardSubtitle, color = TextSecondary)
+        Text(text = strings.gas, style = CardSubtitle, color = TextSecondary)
+        Text(text = strings.exit, style = CardSubtitle, color = TextSecondary)
+        Text(text = strings.injuries, style = CardSubtitle, color = TextSecondary)
 
-            HorizontalDivider(color = CardBorder, thickness = Dimens.BorderThin)
+        SectionTitle(strings.contactsTitle)
+        info.numbers.forEach { number ->
+            EmergencyNumberRow(number = number, onDial = onDial, dialAction = strings.dialAction)
+        }
+        Text(text = strings.contactsNote, style = MicroCaption, color = TextSecondary)
 
-            SectionTitle(strings.contactsTitle)
-            info.numbers.forEach { number ->
-                EmergencyNumberRow(number = number, onDial = onDial, dialAction = strings.dialAction)
+        SectionTitle(strings.positionTitle)
+        if (info.coordinatesLabel != null) {
+            // Selectable so the coordinates can be copied into a message when they
+            // cannot be read out loud; the rest of the card is not.
+            SelectionContainer {
+                Text(text = info.coordinatesLabel, style = CardTitle, color = TextPrimary)
             }
-            Text(text = strings.contactsNote, style = MicroCaption, color = TextSecondary)
-
-            HorizontalDivider(color = CardBorder, thickness = Dimens.BorderThin)
-
-            SectionTitle(strings.positionTitle)
-            if (info.coordinatesLabel != null) {
-                SelectionContainer {
-                    Text(text = info.coordinatesLabel, style = CardTitle, color = TextPrimary)
-                }
-                Text(text = strings.positionNote, style = MicroCaption, color = TextSecondary)
-            } else {
-                Text(text = strings.positionUnknown, style = CardSubtitle, color = TextSecondary)
-            }
+            Text(text = strings.positionNote, style = MicroCaption, color = TextSecondary)
         } else {
-            SectionTitle(strings.afterTitle)
-            listOf(
-                strings.aftershocks,
-                strings.gas,
-                strings.exit,
-                strings.injuries,
-            ).forEach { tip ->
-                Text(text = "•  $tip", style = CardSubtitle, color = TextSecondary)
-            }
+            Text(text = strings.positionUnknown, style = CardSubtitle, color = TextSecondary)
         }
 
         Text(text = strings.offlineNote, style = MicroCaption, color = TextSecondary)

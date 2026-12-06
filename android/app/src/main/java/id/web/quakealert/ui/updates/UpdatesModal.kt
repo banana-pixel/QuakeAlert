@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -30,9 +32,9 @@ import id.web.quakealert.R
 import id.web.quakealert.domain.DisplayLanguage
 import id.web.quakealert.ui.common.QuakeEmptyState
 import id.web.quakealert.ui.common.QuakeErrorState
+import id.web.quakealert.ui.common.QuakeLoadingState
 import id.web.quakealert.ui.common.QuakeModalHeader
 import id.web.quakealert.ui.common.QuakePill
-import id.web.quakealert.ui.common.QuakeSkeletonList
 import id.web.quakealert.ui.theme.AboutModalGradient
 import id.web.quakealert.ui.theme.CardBorder
 import id.web.quakealert.ui.theme.CardSubtitle
@@ -54,21 +56,21 @@ import id.web.quakealert.ui.theme.TextSecondary
 @Composable
 fun UpdatesModalDialog(
     onDismiss: () -> Unit,
-    viewModel: UpdatesViewModel = viewModel(),
+    viewModel: UpdatesViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lang by viewModel.displayLang.collectAsStateWithLifecycle()
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         UpdatesModal(
             uiState = uiState,
             strings = updatesStrings(lang),
             onDismiss = onDismiss,
             onRetry = viewModel::refresh,
-            modifier = Modifier.padding(Dimens.ScreenHorizontalPadding),
+            modifier = Modifier.padding(Dimens.ScreenHorizontalPadding)
         )
     }
 }
@@ -94,7 +96,7 @@ fun UpdatesModal(
     onDismiss: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
-    strings: UpdatesStrings = updatesStrings(DisplayLanguage.EN),
+    strings: UpdatesStrings = updatesStrings(DisplayLanguage.EN)
 ) {
     val shape = RoundedCornerShape(Dimens.RadiusCard)
 
@@ -105,14 +107,14 @@ fun UpdatesModal(
             .background(AboutModalGradient, shape)
             .border(Dimens.BorderThin, CardBorder, shape)
             .padding(Dimens.ModalPadding),
-        verticalArrangement = Arrangement.spacedBy(Dimens.UpdatesModalSectionGap),
+        verticalArrangement = Arrangement.spacedBy(Dimens.UpdatesModalSectionGap)
     ) {
         QuakeModalHeader(onDismiss = onDismiss, title = strings.title)
 
         when {
-            uiState.isLoading && uiState.updates.isEmpty() -> QuakeSkeletonList(
-                loadingLabel = strings.loading,
-                count = 3,
+            uiState.isLoading && uiState.updates.isEmpty() -> QuakeLoadingState(
+                modifier = Modifier.height(Dimens.UpdatesModalStateHeight),
+                message = strings.loading
             )
 
             uiState.error != null -> QuakeErrorState(
@@ -121,24 +123,24 @@ fun UpdatesModal(
                 retryLabel = strings.retry,
                 resetFiltersLabel = strings.resetFilters,
                 // Dialog wraps content: no viewport to fill (see StateBlock).
-                fillViewport = false,
+                fillViewport = false
             )
 
             uiState.isEmpty -> QuakeEmptyState(
                 icon = R.drawable.ic_info_circle,
                 message = strings.emptyTitle,
                 subtitle = strings.emptySubtitle,
-                fillViewport = false,
+                fillViewport = false
             )
 
             else -> LazyColumn(
                 modifier = Modifier.heightIn(max = Dimens.UpdatesModalListMaxHeight),
-                verticalArrangement = Arrangement.spacedBy(Dimens.UpdatesModalItemGap),
+                verticalArrangement = Arrangement.spacedBy(Dimens.UpdatesModalItemGap)
             ) {
                 items(items = uiState.updates, key = { it.id }) { item ->
                     OperatorUpdateCard(
                         item = item,
-                        modifier = Modifier.animateItem(),
+                        modifier = Modifier.animateItem()
                     )
                 }
             }
@@ -156,7 +158,7 @@ fun UpdatesModal(
 @Composable
 private fun OperatorUpdateCard(
     item: OperatorUpdateItem,
-    modifier: Modifier = Modifier,
+    modifier: Modifier = Modifier
 ) {
     val shape = RoundedCornerShape(Dimens.SettingCardRadius)
 
@@ -167,7 +169,7 @@ private fun OperatorUpdateCard(
             .background(CardSurface, shape)
             .border(Dimens.BorderThin, CardBorder, shape)
             .padding(Dimens.SettingCardPaddingHorizontal),
-        verticalArrangement = Arrangement.spacedBy(Dimens.SettingCardTitleGap),
+        verticalArrangement = Arrangement.spacedBy(Dimens.SettingCardTitleGap)
     ) {
         Text(text = item.title, style = CardTitle)
         Text(text = item.body, style = CardSubtitle, color = TextSecondary)
@@ -175,7 +177,7 @@ private fun OperatorUpdateCard(
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(Dimens.SettingCardContentGap),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             QuakePill(text = item.scope)
             Text(text = item.published, style = CardSubtitle, color = TextSecondary)
@@ -196,19 +198,19 @@ private fun UpdatesModalPreview() {
                         body = "Sensor data may lag by a few minutes tonight between " +
                             "01:00 and 02:00 WIB.",
                         scope = "Global",
-                        published = "2 hours ago",
+                        published = "2 hours ago"
                     ),
                     OperatorUpdateItem(
                         id = "2",
                         title = "Drill on Friday",
                         body = "A regional preparedness drill runs on Friday morning.",
                         scope = "Jawa Barat",
-                        published = "1 day ago",
-                    ),
-                ),
+                        published = "1 day ago"
+                    )
+                )
             ),
             onDismiss = {},
-            onRetry = {},
+            onRetry = {}
         )
     }
 }

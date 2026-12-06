@@ -25,7 +25,7 @@ data class AddSensorStrings(
     val processing: String,
     val configuredPending: String,
     val online: String,
-    val stationId: String,
+    val     stationId: String,
     val secretsTitle: String,
     val checkNow: String,
     val rateLimitedBody: String,
@@ -45,7 +45,7 @@ data class AddSensorStrings(
     val enterPassword: String,
     val chosen: String,
     val choose: String,
-    val discardTitle: String,
+    val     discardTitle: String,
     val discardRevoke: String,
     val discardPlain: String,
     val discard: String,
@@ -53,7 +53,7 @@ data class AddSensorStrings(
     val findingLocation: String,
     val tapSyncHint: String,
     val syncingLocation: String,
-    val syncLocationNow: String,
+    val syncLocationNow: String
 )
 
 private fun addSensorStringsEn(): AddSensorStrings = AddSensorStrings(
@@ -82,20 +82,20 @@ private fun addSensorStringsEn(): AddSensorStrings = AddSensorStrings(
     rateLimitedBody = "You have added sensors as often as the network allows for now. " +
         "Try again in a few hours.",
     welcomeTitle = "Welcome to QuakeAlert Sensor Wizard!",
-    welcomeBody = "You are about to add a new device to the QuakeAlert Network. For " +
-        "more information, visit the Sensor Guide.\n\nWhen you are ready, start " +
-        "the setup process with the button below.",
-    detectedCity = "Detected City:",
+    welcomeBody = "You are going to add a new device to the QuakeAlert Network, for " +
+        "further info you can visit Sensor Guide.\n\nWhen you are ready, start " +
+        "the sensor addition process with the button below.",
+    detectedCity = "Detected City Name :",
     tapToEnter = "Tap to enter a place name",
-    yourCoords = "Current Coordinates:",
+    yourCoords = "Your Current Coordinates :",
     notAvailable = "Not available",
     showSecret = "Show secret",
     copy = "Copy",
     copied = "Copied",
-    networksDetected = "Networks Detected by Sensor:",
+    networksDetected = "Networks Detected by Sensor :",
     noneFound = "None found yet. Rescan once the sensor has finished starting up.",
     rescan = "Rescan",
-    wlanPassword = "WLAN Password (leave blank if open):",
+    wlanPassword = "WLAN Password (empty if open network) :",
     enterPassword = "Enter password...",
     chosen = "Chosen",
     choose = "Choose",
@@ -109,7 +109,7 @@ private fun addSensorStringsEn(): AddSensorStrings = AddSensorStrings(
     findingLocation = "Finding your location...",
     tapSyncHint = "Tap sync to put your location on the map.",
     syncingLocation = "Syncing location",
-    syncLocationNow = "Sync location now",
+    syncLocationNow = "Sync location now"
 )
 
 private fun addSensorStringsId(): AddSensorStrings = AddSensorStrings(
@@ -138,34 +138,35 @@ private fun addSensorStringsId(): AddSensorStrings = AddSensorStrings(
     rateLimitedBody = "Anda sudah menambah sensor sesering yang diizinkan jaringan untuk saat ini. " +
         "Coba lagi dalam beberapa jam.",
     welcomeTitle = "Selamat datang di Penyiapan Sensor QuakeAlert!",
-    welcomeBody = "Anda akan menambahkan perangkat baru ke jaringan QuakeAlert. Untuk " +
-        "info lebih lanjut, buka Panduan Sensor.\n\nSetelah siap, mulai proses " +
-        "penyiapan dengan tombol di bawah.",
-    detectedCity = "Kota Terdeteksi:",
+    welcomeBody = "Anda akan menambahkan perangkat baru ke jaringan QuakeAlert, untuk " +
+        "info lebih lanjut Anda dapat mengunjungi Panduan Sensor.\n\nSetelah siap, " +
+        "mulai proses penambahan sensor dengan tombol di bawah.",
+    detectedCity = "Nama Kota Terdeteksi :",
     tapToEnter = "Ketuk untuk memasukkan nama tempat",
-    yourCoords = "Koordinat Saat Ini:",
+    yourCoords = "Koordinat Anda Saat Ini :",
     notAvailable = "Tidak tersedia",
-    showSecret = "Tampilkan kunci",
+    showSecret = "Tampilkan secret",
     copy = "Salin",
     copied = "Tersalin",
-    networksDetected = "Jaringan Terdeteksi oleh Sensor:",
+    networksDetected = "Jaringan Terdeteksi oleh Sensor :",
     noneFound = "Belum ada yang ditemukan. Pindai lagi setelah sensor selesai menyala.",
     rescan = "Pindai Ulang",
-    wlanPassword = "Kata Sandi WLAN (kosongkan jika terbuka):",
+    wlanPassword = "Kata Sandi WLAN (kosongkan bila jaringan terbuka) :",
     enterPassword = "Masukkan kata sandi...",
     chosen = "Dipilih",
     choose = "Pilih",
     discardTitle = "Buang penyiapan sensor?",
-    discardRevoke = "Keluar sekarang akan membatalkan pendaftaran sensor ini dan menghapus " +
-        "kredensial di layar, yang tidak dapat ditampilkan lagi.",
-    discardPlain = "Penyiapan ini belum selesai. Keluar sekarang akan membuangnya, dan " +
+    discardRevoke = "Pergi sekarang membatalkan pendaftaran sensor ini dan membuang " +
+        "kredensial di layar, yang tidak pernah dapat ditampilkan lagi.",
+    discardPlain = "Penyiapan ini belum selesai. Pergi sekarang membuangnya, dan " +
         "kredensial di layar tidak dapat ditampilkan lagi.",
     discard = "Buang",
     keepGoing = "Lanjutkan",
     findingLocation = "Mencari lokasi Anda...",
-    tapSyncHint = "Ketuk sinkronkan untuk menampilkan lokasi Anda di peta.",
+    tapSyncHint = "Ketuk sinkron untuk menaruh lokasi Anda di peta.",
     syncingLocation = "Menyinkronkan lokasi",
-    syncLocationNow = "Sinkronkan lokasi sekarang",
+    syncLocationNow = "Sinkronkan lokasi sekarang"
 )
 
-internal fun addSensorStrings(lang: DisplayLanguage): AddSensorStrings = if (lang == DisplayLanguage.ID) addSensorStringsId() else addSensorStringsEn()
+internal fun addSensorStrings(lang: DisplayLanguage): AddSensorStrings =
+    if (lang == DisplayLanguage.ID) addSensorStringsId() else addSensorStringsEn()

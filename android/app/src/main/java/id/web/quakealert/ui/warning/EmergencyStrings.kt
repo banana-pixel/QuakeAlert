@@ -21,8 +21,6 @@ import id.web.quakealert.domain.DisplayLanguage
  */
 data class EmergencyStrings(
     val title: String,
-    val tabDuring: String,
-    val tabAfter: String,
     val duringTitle: String,
     val dropTitle: String,
     val dropDetail: String,
@@ -41,57 +39,75 @@ data class EmergencyStrings(
     val positionTitle: String,
     val positionNote: String,
     val positionUnknown: String,
-    val offlineNote: String,
+    val offlineNote: String
 )
 
 private fun emergencyStringsEn(): EmergencyStrings = EmergencyStrings(
     title = "Emergency Steps & Contacts",
-    tabDuring = "During Quake",
-    tabAfter = "After Quake",
     duringTitle = "While the ground is shaking",
     dropTitle = "1. Drop",
-    dropDetail = "Drop to your hands and knees. Stay put and do not run outside.",
+    dropDetail = "Get down on your hands and knees before the shaking knocks you down. " +
+        "Stay where you are. Most injuries happen to people moving between rooms or running outside.",
     coverTitle = "2. Cover",
-    coverDetail = "Cover your head and neck under a sturdy table, away from glass.",
+    coverDetail = "Cover your head and neck with one arm. Get under a sturdy table if one is " +
+        "within reach, or against an interior wall away from windows, mirrors and anything tall.",
     holdTitle = "3. Hold on",
-    holdDetail = "Hold on to your shelter until the shaking stops.",
+    holdDetail = "Hold on to your shelter and stay put until the shaking stops. If you are in " +
+        "bed, stay there and cover your head with a pillow.",
     afterTitle = "Once the shaking stops",
-    aftershocks = "Expect aftershocks; stay clear of cracked or damaged buildings.",
-    gas = "Check for gas or electrical damage; do not touch switches if you smell gas.",
-    exit = "Use stairs (never a lift) once it is safe to leave.",
-    injuries = "Help anyone nearby who cannot move on their own.",
+    aftershocks = "Expect aftershocks. The next one can arrive within seconds and can be strong " +
+        "enough to finish what the first one started, so keep clear of anything already damaged.",
+    gas = "Check for gas, water and electrical damage. If you smell gas, shut the valve, open " +
+        "a window and do not touch light switches.",
+    exit = "Leave only when it is safe to move, using stairs and never a lift. Check your exit " +
+        "route before you commit to it.",
+    injuries = "Help anyone near you who cannot move themselves before you leave the building.",
     contactsTitle = "Emergency numbers",
-    contactsNote = "112 works on any GSM network (with or without a SIM).",
+    contactsNote = "112 works on any GSM network, with or without a SIM card, and is routed to " +
+        "the local emergency service. The numbers below it are the ones for the country this " +
+        "phone is currently connected to.",
     dialAction = { number -> "Dial $number" },
     positionTitle = "Your last known position",
-    positionNote = "Long-press to copy coordinates if you need to send them in a message.",
-    positionUnknown = "No position synced yet. Share a nearby landmark or street name instead.",
-    offlineNote = "Stored offline on your phone; works without internet.",
+    positionNote = "Read these coordinates out to a dispatcher if you cannot describe where you are.",
+    positionUnknown = "No position has synced yet, so there are no coordinates to read out. " +
+        "Describe a landmark or a street instead.",
+    offlineNote = "Everything on this screen is stored on the phone and needs no connection."
 )
 
 private fun emergencyStringsId(): EmergencyStrings = EmergencyStrings(
     title = "Langkah Darurat & Kontak",
-    tabDuring = "Saat Gempa",
-    tabAfter = "Setelah Gempa",
     duringTitle = "Saat tanah berguncang",
     dropTitle = "1. Menunduk",
-    dropDetail = "Turun ke lantai dengan tangan dan lutut; jangan berlari keluar.",
+    dropDetail = "Segera menunduk ke lantai sebelum guncangan menjatuhkan Anda. Tetap di tempat. " +
+        "Kebanyakan cedera terjadi pada orang yang berpindah ruangan atau lari ke luar.",
     coverTitle = "2. Lindungi Kepala",
-    coverDetail = "Berlindung di bawah meja kokoh, jauh dari kaca dan lemari.",
+    coverDetail = "Lindungi kepala dan leher dengan satu lengan. Berlindung di bawah meja yang " +
+        "kokoh bila terjangkau, atau di dekat dinding dalam yang jauh dari jendela, cermin, " +
+        "dan benda tinggi.",
     holdTitle = "3. Berpegangan",
-    holdDetail = "Pegang tempat berlindung sampai guncangan berhenti.",
+    holdDetail = "Berpeganglah pada tempat berlindung dan tetap di sana sampai guncangan berhenti. " +
+        "Jika Anda di tempat tidur, tetap di sana dan lindungi kepala dengan bantal.",
     afterTitle = "Setelah guncangan berhenti",
-    aftershocks = "Waspadai gempa susulan; jauhi bangunan yang retak atau rusak.",
-    gas = "Cek kebocoran gas/listrik; jangan sentuh saklar jika tercium bau gas.",
-    exit = "Keluar lewat tangga (jangan lift) setelah situasi aman.",
-    injuries = "Bantu orang di dekat Anda yang kesulitan bergerak.",
+    aftershocks = "Waspadai gempa susulan. Gempa berikutnya bisa tiba dalam hitungan detik dan " +
+        "cukup kuat untuk merobohkan yang sudah rusak, jadi jauhi apa pun yang sudah rusak.",
+    gas = "Periksa kerusakan gas, air, dan listrik. Jika mencium bau gas, tutup katup, buka " +
+        "jendela, dan jangan sentuh saklar lampu.",
+    exit = "Keluar hanya bila sudah aman bergerak, lewat tangga dan jangan gunakan lift. " +
+        "Periksa rute keluar sebelum Anda melewatinya.",
+    injuries = "Bantu siapa pun di dekat Anda yang tidak bisa bergerak sendiri sebelum Anda " +
+        "meninggalkan gedung.",
     contactsTitle = "Nomor darurat",
-    contactsNote = "112 berfungsi di semua jaringan GSM (dengan atau tanpa kartu SIM).",
+    contactsNote = "112 berfungsi di semua jaringan GSM, dengan atau tanpa kartu SIM, dan " +
+        "diteruskan ke layanan darurat setempat. Nomor di bawahnya adalah nomor untuk negara " +
+        "tempat ponsel ini terhubung.",
     dialAction = { number -> "Hubungi $number" },
     positionTitle = "Posisi terakhir Anda",
-    positionNote = "Tekan tahan untuk menyalin koordinat bila perlu dikirim lewat pesan.",
-    positionUnknown = "Belum ada posisi tersimpan. Sebutkan patokan atau nama jalan terdekat.",
-    offlineNote = "Tersimpan offline di ponsel, tetap dapat dibuka tanpa internet.",
+    positionNote = "Bacakan koordinat ini kepada petugas bila Anda tidak bisa menjelaskan di mana " +
+        "Anda berada.",
+    positionUnknown = "Belum ada posisi yang tersinkronkan, jadi tidak ada koordinat untuk dibacakan. " +
+        "Sebutkan patokan atau nama jalan sebagai gantinya.",
+    offlineNote = "Semua di layar ini tersimpan di ponsel dan tidak butuh koneksi."
 )
 
-internal fun emergencyStrings(lang: DisplayLanguage): EmergencyStrings = if (lang == DisplayLanguage.ID) emergencyStringsId() else emergencyStringsEn()
+internal fun emergencyStrings(lang: DisplayLanguage): EmergencyStrings =
+    if (lang == DisplayLanguage.ID) emergencyStringsId() else emergencyStringsEn()

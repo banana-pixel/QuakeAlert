@@ -66,7 +66,6 @@ class QuakeNetwork private constructor(context: Context) {
             .connectTimeout(CONNECT_TIMEOUT_S, TimeUnit.SECONDS)
             .readTimeout(READ_TIMEOUT_S, TimeUnit.SECONDS)
             .writeTimeout(WRITE_TIMEOUT_S, TimeUnit.SECONDS)
-            .callTimeout(CALL_TIMEOUT_S, TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
             .addInterceptor(AuthInterceptor(authRepository))
             .build()
@@ -77,14 +76,9 @@ class QuakeNetwork private constructor(context: Context) {
      * connection killed by a NAT or a sleeping radio is detected instead of looking
      * healthy forever. Kept below the server's 30 s pong deadline
      * (server/internal/dispatch/ws.go).
-     *
-     * Explicitly clears [readTimeout] and [callTimeout] inherited from [httpClient]
-     * so a quiet long-lived socket is never torn down by REST deadlines.
      */
     private val webSocketHttpClient: OkHttpClient by lazy {
         httpClient.newBuilder()
-            .readTimeout(0L, TimeUnit.SECONDS)
-            .callTimeout(0L, TimeUnit.SECONDS)
             .pingInterval(WS_PING_INTERVAL_S, TimeUnit.SECONDS)
             .build()
     }
@@ -268,7 +262,6 @@ class QuakeNetwork private constructor(context: Context) {
         private const val CONNECT_TIMEOUT_S = 10L
         private const val READ_TIMEOUT_S = 20L
         private const val WRITE_TIMEOUT_S = 10L
-        private const val CALL_TIMEOUT_S = 30L
         private const val WS_PING_INTERVAL_S = 20L
 
         private const val HEALTH_CONNECT_TIMEOUT_S = 3L

@@ -20,14 +20,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,7 +42,6 @@ import id.web.quakealert.R
 import id.web.quakealert.data.UnitSystem
 import id.web.quakealert.domain.DisplayLanguage
 import id.web.quakealert.ui.common.MapFocus
-import id.web.quakealert.ui.common.ModalTabSwitcher
 import id.web.quakealert.ui.common.QuakeMap
 import id.web.quakealert.ui.common.QuakeModalHeader
 import id.web.quakealert.ui.theme.AlertActionBorder
@@ -97,7 +93,7 @@ import id.web.quakealert.ui.theme.WarningDividerColor
 fun AlertBanner(
     banner: WarningBanner,
     onSeeDetails: () -> Unit,
-    onProtectionStatus: () -> Unit = {},
+    onProtectionStatus: () -> Unit,
     modifier: Modifier = Modifier,
     strings: WarningStrings = warningStrings(DisplayLanguage.EN),
 ) {
@@ -122,12 +118,34 @@ fun AlertBanner(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(Dimens.AlertBannerTitleGap),
         ) {
-            Text(
-                text = banner.title,
-                style = BannerTitle,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(Dimens.AlertBannerInfoGap),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = banner.title,
+                    style = BannerTitle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                // minimumInteractiveComponentSize rather than a padded box: the glyph
+                // is drawn at its design size and only its touch target grows to the
+                // 48dp minimum, so the banner's text block keeps its rhythm.
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_info_circle),
+                    contentDescription = if (strings.lang == DisplayLanguage.ID) {
+                        "Cara kerja peringatan"
+                    } else {
+                        "How alerts work"
+                    },
+                    tint = TextPrimary,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .size(Dimens.AlertBannerInfoIconSize)
+                        .clickable(role = Role.Button, onClick = onProtectionStatus),
+                )
+            }
             when (banner) {
                 is ActiveQuakeBanner -> {
                     Text(
@@ -386,9 +404,6 @@ fun RecentSeismicActivityModal(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     lang: DisplayLanguage = DisplayLanguage.EN,
-    alertsEnabled: Boolean = true,
-    notificationsPermitted: Boolean = true,
-    alertRadiusLabel: String = unitSystem.formatDistance(activity.radiusKm),
 ) {
     Dialog(
         onDismissRequest = onDismiss,
@@ -399,9 +414,6 @@ fun RecentSeismicActivityModal(
             unitSystem = unitSystem,
             onDismiss = onDismiss,
             lang = lang,
-            alertsEnabled = alertsEnabled,
-            notificationsPermitted = notificationsPermitted,
-            alertRadiusLabel = alertRadiusLabel,
             modifier = modifier.padding(Dimens.ScreenHorizontalPadding),
         )
     }
@@ -437,14 +449,10 @@ fun RecentSeismicActivityCard(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     lang: DisplayLanguage = DisplayLanguage.EN,
-    alertsEnabled: Boolean = true,
-    notificationsPermitted: Boolean = true,
-    alertRadiusLabel: String = unitSystem.formatDistance(activity.radiusKm),
 ) {
     val strings = remember(lang) { warningStrings(lang) }
     val shape = remember { RoundedCornerShape(Dimens.RadiusCard) }
     val statsShape = remember { RoundedCornerShape(Dimens.RadiusSmall) }
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     val focus = remember(activity.latitude, activity.longitude) {
         val latitude = activity.latitude
         val longitude = activity.longitude
@@ -468,83 +476,77 @@ fun RecentSeismicActivityCard(
     ) {
         QuakeModalHeader(onDismiss = onDismiss, title = strings.cardTitle, lang = strings.lang)
 
-        ModalTabSwitcher(
-            tabs = listOf(strings.tabActivity, strings.tabProtection),
-            selectedIndex = selectedTab,
-            onSelect = { selectedTab = it },
-        )
-
-        if (selectedTab == 0) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(Dimens.EventDetailMmiColumnGap),
-            ) {
-                Text(
-                    text = activity.locationLabel,
-                    style = EventDetailLocation,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = strings.within(radiusLabel, activity.windowDays),
-                    style = EventDetailMeta,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-
-            QuakeMap(
-                focus = focus,
-                markers = activity.dots,
-                attributionAlignment = Alignment.TopStart,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(Dimens.EventDetailMapHeight)
-                    .clip(shape),
-            )
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(statsShape)
-                    .background(MetricPanelFill, statsShape)
-                    .border(Dimens.BorderMedium, BorderLight, statsShape)
-                    .padding(Dimens.EventDetailInfoPadding),
-                verticalArrangement = Arrangement.spacedBy(Dimens.EventDetailInfoGap),
-            ) {
-                ActivityStatRow(
-                    label = strings.confirmedEvents,
-                    value = activity.countValue(lang),
-                )
-
-                ActivityStatDivider()
-
-                ActivityStatRow(
-                    label = strings.mostRecent,
-                    value = activity.mostRecentValue(lang),
-                )
-
-                ActivityStatDivider()
-
-                ActivityStatRow(
-                    label = strings.strongest,
-                    value = activity.strongestValue(lang),
-                )
-            }
-
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(Dimens.EventDetailMmiColumnGap),
+        ) {
             Text(
-                text = strings.disclaimer,
-                style = PossibilityDisclaimer,
-                modifier = Modifier.fillMaxWidth(),
+                text = activity.locationLabel,
+                style = EventDetailLocation,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-        } else {
-            ProtectionStatusContent(
-                radiusLabel = alertRadiusLabel,
-                alertsEnabled = alertsEnabled,
-                notificationsPermitted = notificationsPermitted,
-                strings = strings,
+            // The query, stated rather than implied. Every number below is scoped by
+            // it, and a count without its radius and window is not a fact.
+            Text(
+                text = strings.within(radiusLabel, activity.windowDays),
+                style = EventDetailMeta,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
+
+        QuakeMap(
+            focus = focus,
+            // D-024: one dot per counted event, from the same page as the count.
+            markers = activity.dots,
+            // Top-start: the stats panel below owns the bottom edge, and the top
+            // edge sits furthest from it.
+            attributionAlignment = Alignment.TopStart,
+            // Clipped, not outlined, for the same reason as the event detail map:
+            // the tiles are the card's edge.
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(Dimens.EventDetailMapHeight)
+                .clip(shape),
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(statsShape)
+                .background(MetricPanelFill, statsShape)
+                .border(Dimens.BorderMedium, BorderLight, statsShape)
+                .padding(Dimens.EventDetailInfoPadding),
+            verticalArrangement = Arrangement.spacedBy(Dimens.EventDetailInfoGap),
+        ) {
+            ActivityStatRow(
+                label = strings.confirmedEvents,
+                value = activity.countValue(lang),
+            )
+
+            ActivityStatDivider()
+
+            ActivityStatRow(
+                label = strings.mostRecent,
+                value = activity.mostRecentValue(lang),
+            )
+
+            ActivityStatDivider()
+
+            // "The last one" and "the worst one" are different questions, and in a
+            // month of records they are usually different events.
+            ActivityStatRow(
+                label = strings.strongest,
+                value = activity.strongestValue(lang),
+            )
+        }
+
+        Text(
+            text = strings.disclaimer,
+            style = PossibilityDisclaimer,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 

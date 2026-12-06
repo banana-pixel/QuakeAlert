@@ -9,6 +9,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import android.os.Bundle
 import androidx.core.app.NotificationCompat
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
@@ -16,10 +17,12 @@ import androidx.datastore.preferences.core.Preferences
 import id.web.quakealert.data.local.TerminalLedgerStorage
 import id.web.quakealert.data.local.createTerminalLedgerCorruptionHandler
 import id.web.quakealert.domain.AcceptedAlert
+import id.web.quakealert.domain.ActiveAlertBoard
 import id.web.quakealert.domain.AlertDecision
 import id.web.quakealert.domain.AlertDedup
 import id.web.quakealert.domain.AlertGateReason
 import id.web.quakealert.domain.AlertType
+import id.web.quakealert.domain.DeadlineRecord
 import id.web.quakealert.domain.DisplayLanguage
 import id.web.quakealert.domain.EventState
 import id.web.quakealert.domain.FakeClock
@@ -30,6 +33,9 @@ import id.web.quakealert.domain.WsAlertMessage
 import id.web.quakealert.ui.warning.EntryGenerationGate
 import id.web.quakealert.ui.warning.WarningActivity
 import id.web.quakealert.ui.warning.WarningUiState
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -38,16 +44,20 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.TestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -56,9 +66,6 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.File
-import java.io.IOException
-import java.util.concurrent.atomic.AtomicInteger
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class QuakeAlertLifecycleCoordinatorTest {
@@ -86,7 +93,6 @@ class QuakeAlertLifecycleCoordinatorTest {
         var throwInNotifyIpc: RuntimeException? = null
         var throwInNotifyIpcRemaining: Int = 0
         var throwInCancelIpc: RuntimeException? = null
-
         // -1 = throw on every attempt while [throwInCancelIpc] is set; >= 0 = throw only
         // that many times, then allow the call through (used to prove a retained CANCEL
         // retried after a wake that arrived during the retry window).
@@ -336,7 +342,7 @@ class QuakeAlertLifecycleCoordinatorTest {
                 decision = alarmDecision(),
                 lang = DisplayLanguage.EN,
                 onCountingProbe = probe,
-            ),
+            )
         )
         assertEquals(1, observedPrepAttempts)
         assertEquals(1, observedPiCalls)
@@ -654,7 +660,7 @@ class QuakeAlertLifecycleCoordinatorTest {
                 message = testMessage("e_normal_dedup", revision = 2),
                 decision = alarmDecision(),
                 lang = DisplayLanguage.EN,
-            ),
+            )
         )
         val snapAfterNormal = coordinator.currentSnapshot()
         val normalDedupEntry = snapAfterNormal.dedupEntries["${AlertType.EARTHQUAKE_ALERT.name}:e_normal_dedup"]
@@ -818,7 +824,7 @@ class QuakeAlertLifecycleCoordinatorTest {
                 message = testMessage("e_board_remove", revision = 1),
                 decision = alarmDecision(),
                 lang = DisplayLanguage.EN,
-            ),
+            )
         )
         assertTrue(coordinator.currentSnapshot().boardState.fullEntries.containsKey("e_board_remove"))
         assertTrue(coordinator.currentSnapshot().activeAlerts.containsKey("e_board_remove"))
@@ -866,7 +872,7 @@ class QuakeAlertLifecycleCoordinatorTest {
                 message = testMessage("e_second", revision = 1),
                 decision = alarmDecision(),
                 lang = DisplayLanguage.EN,
-            ),
+            )
         )
 
         val currentUiState = WarningUiState.ActiveAlert(
@@ -1097,7 +1103,9 @@ class QuakeAlertLifecycleCoordinatorTest {
         val failingDs = object : DataStore<Preferences> {
             override val data: Flow<Preferences>
                 get() = kotlinx.coroutines.flow.flow { throw IOException("Disk read failure") }
-            override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences = throw IOException("Disk write failure")
+            override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences {
+                throw IOException("Disk write failure")
+            }
         }
         val scope3 = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val degradedStorage = TerminalLedgerStorage(
@@ -1184,7 +1192,7 @@ class QuakeAlertLifecycleCoordinatorTest {
                 message = testMessage("e_cold_auth", revision = 1, state = EventState.UNCONFIRMED),
                 decision = alarmDecision(),
                 lang = DisplayLanguage.EN,
-            ),
+            )
         )
         assertFalse(
             "Stale revision 2 rejected after revision 3 cold-start",
@@ -1192,7 +1200,7 @@ class QuakeAlertLifecycleCoordinatorTest {
                 message = testMessage("e_cold_auth", revision = 2, state = EventState.CONFIRMED),
                 decision = alarmDecision(),
                 lang = DisplayLanguage.EN,
-            ),
+            )
         )
         assertFalse(
             "Same revision 3 with lower semantic rank (UNCONFIRMED < CONFIRMED) rejected",
@@ -1200,7 +1208,7 @@ class QuakeAlertLifecycleCoordinatorTest {
                 message = testMessage("e_cold_auth", revision = 3, state = EventState.UNCONFIRMED),
                 decision = alarmDecision(),
                 lang = DisplayLanguage.EN,
-            ),
+            )
         )
         assertEquals(3, coordinator.currentSnapshot().activeAlerts["e_cold_auth"]?.eventRevision)
         assertEquals(confirmedRank, coordinator.currentSnapshot().activeAlerts["e_cold_auth"]?.semanticRank)
@@ -1212,7 +1220,7 @@ class QuakeAlertLifecycleCoordinatorTest {
                 message = testMessage("e_cold_auth", revision = 4, state = EventState.CONFIRMED),
                 decision = alarmDecision(),
                 lang = DisplayLanguage.EN,
-            ),
+            )
         )
         assertEquals(4, coordinator.currentSnapshot().activeAlerts["e_cold_auth"]?.eventRevision)
 
@@ -1232,7 +1240,7 @@ class QuakeAlertLifecycleCoordinatorTest {
                     lang = DisplayLanguage.EN,
                 ),
                 sounded = true,
-            ),
+            )
         )
         assertEquals(4, coordinator.currentSnapshot().activeAlerts["e_cold_auth"]?.eventRevision)
 
@@ -1261,7 +1269,7 @@ class QuakeAlertLifecycleCoordinatorTest {
                 message = testMessage("e_cold_unknown", revision = 1, state = EventState.UNCONFIRMED),
                 decision = alarmDecision(),
                 lang = DisplayLanguage.EN,
-            ),
+            )
         )
         assertEquals(1, coordinator.currentSnapshot().activeAlerts["e_cold_unknown"]?.eventRevision)
     }
@@ -1289,7 +1297,7 @@ class QuakeAlertLifecycleCoordinatorTest {
                     message = testMessage("e_c3_cancel", revision = 1),
                     decision = alarmDecision(),
                     lang = DisplayLanguage.EN,
-                ),
+                )
             )
             testScheduler.runCurrent()
             assertTrue("Notification 4301 is posted", fakeFramework.postedNotifications.containsKey(4301))
@@ -1391,7 +1399,7 @@ class QuakeAlertLifecycleCoordinatorTest {
                     message = testMessage("e_disk_term_1", revision = 1),
                     decision = alarmDecision(),
                     lang = DisplayLanguage.EN,
-                ),
+                )
             )
             // Stage "e_disk_term_2" in B2-A pendingFallbackAlerts while degraded
             fakeFramework.throwInPendingIntent = RuntimeException("Intent parcel failure")
@@ -1400,7 +1408,7 @@ class QuakeAlertLifecycleCoordinatorTest {
                     message = testMessage("e_disk_term_2", revision = 1),
                     decision = alarmDecision(),
                     lang = DisplayLanguage.EN,
-                ),
+                )
             )
             fakeFramework.throwInPendingIntent = null
 
@@ -1474,7 +1482,7 @@ class QuakeAlertLifecycleCoordinatorTest {
                 message = testMessage("e_ws_resolved", revision = 1),
                 decision = alarmDecision(),
                 lang = DisplayLanguage.EN,
-            ),
+            )
         )
         // Stand down via coordinator.standDown (the WS stand-down path) without calling storage1.syncLedgerWithDataStore() directly
         coord1.standDown("e_ws_resolved", EventState.RESOLVED)
@@ -1517,7 +1525,7 @@ class QuakeAlertLifecycleCoordinatorTest {
                 message = testMessage("e_ws_resolved", revision = 2),
                 decision = alarmDecision(),
                 lang = DisplayLanguage.EN,
-            ),
+            )
         )
         assertTrue(coord2.isTerminalFastLookup("e_ws_resolved"))
         scope2.cancel()
@@ -1545,7 +1553,7 @@ class QuakeAlertLifecycleCoordinatorTest {
                     message = testMessage("e_d1_window", revision = 1),
                     decision = alarmDecision(),
                     lang = DisplayLanguage.EN,
-                ),
+                )
             )
             testScheduler.runCurrent()
             assertTrue(fakeFramework.postedNotifications.containsKey(4301))
@@ -1681,7 +1689,7 @@ class QuakeAlertLifecycleCoordinatorTest {
                 message = testMessage(eventId, revision = 1),
                 decision = alarmDecision(),
                 lang = DisplayLanguage.EN,
-            ),
+            )
         )
         testScheduler.runCurrent()
         assertTrue(
@@ -1711,7 +1719,7 @@ class QuakeAlertLifecycleCoordinatorTest {
                 message = testMessage(eventId, revision = 1),
                 decision = alarmDecision(),
                 lang = DisplayLanguage.EN,
-            ),
+            )
         )
         assertTrue(eventId in coordinator.currentSnapshot().classificationProvenance)
 
@@ -1843,30 +1851,6 @@ class QuakeAlertLifecycleCoordinatorTest {
             "Only the newest entry may acknowledge/present/test the siren",
             listOf(2),
             presented,
-        )
-    }
-
-    @Test
-    fun `mute sets isMuted true and stays true on repeated calls`() {
-        assertTrue(
-            coordinator.admitAndPrepareAlert(
-                message = testMessage("e_mute_id", revision = 1),
-                decision = alarmDecision(),
-                lang = DisplayLanguage.EN,
-            ),
-        )
-
-        assertTrue(coordinator.mute("e_mute_id"))
-        assertTrue(
-            "Expected event to be muted after mute()",
-            coordinator.currentSnapshot().isMuted("e_mute_id"),
-        )
-
-        // Calling mute() again must keep isMuted = true rather than toggling back to false.
-        assertTrue(coordinator.mute("e_mute_id"))
-        assertTrue(
-            "Expected repeated mute() to keep isMuted = true",
-            coordinator.currentSnapshot().isMuted("e_mute_id"),
         )
     }
 }
