@@ -5,6 +5,9 @@
 package id.web.quakealert.data.local
 
 import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.doublePreferencesKey
@@ -14,9 +17,78 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import id.web.quakealert.domain.PlaceLabel
 import id.web.quakealert.domain.UserLocation
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+
+/**
+ * Abstraction over token encryption so [SessionStore] can use Android Keystore
+ * in production and a deterministic cipher in JVM unit tests.
+ */
+interface TokenCipher {
+    fun encrypt(plaintext: String): String
+    fun decrypt(ciphertext: String): String
+}
+
+/**
+ * AES-256-GCM cipher backed by Android Keystore (API 28+).
+ */
+class AndroidKeystoreTokenCipher(
+    private val keyAlias: String = DEFAULT_KEY_ALIAS
+) : TokenCipher {
+
+    override fun encrypt(plaintext: String): String {
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        val iv = cipher.iv
+        val encrypted = cipher.doFinal(plaintext.toByteArray(Charsets.UTF_8))
+        val combined = ByteArray(iv.size + encrypted.size)
+        System.arraycopy(iv, 0, combined, 0, iv.size)
+        System.arraycopy(encrypted, 0, combined, iv.size, encrypted.size)
+        return Base64.encodeToString(combined, Base64.NO_WRAP)
+    }
+
+    override fun decrypt(ciphertext: String): String {
+        val combined = Base64.decode(ciphertext, Base64.NO_WRAP)
+        require(combined.size > GCM_IV_LENGTH_BYTES) { "Ciphertext terlalu pendek" }
+        val iv = combined.copyOfRange(0, GCM_IV_LENGTH_BYTES)
+        val encrypted = combined.copyOfRange(GCM_IV_LENGTH_BYTES, combined.size)
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv))
+        return String(cipher.doFinal(encrypted), Charsets.UTF_8)
+    }
+
+    private fun getOrCreateKey(): SecretKey {
+        val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+        val existing = keyStore.getKey(keyAlias, null) as? SecretKey
+        if (existing != null) return existing
+
+        val keyGenerator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
+        val spec = KeyGenParameterSpec.Builder(
+            keyAlias,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+        )
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
+            .build()
+        keyGenerator.init(spec)
+        return keyGenerator.generateKey()
+    }
+
+    private companion object {
+        const val ANDROID_KEYSTORE = "AndroidKeyStore"
+        const val DEFAULT_KEY_ALIAS = "quakealert_session_token_v1"
+        const val TRANSFORMATION = "AES/GCM/NoPadding"
+        const val GCM_IV_LENGTH_BYTES = 12
+        const val GCM_TAG_LENGTH_BITS = 128
+    }
+}
 
 /**
  * The app's single DataStore file. Declared as a top-level extension property so
@@ -54,9 +126,15 @@ data class StoredSession(
  * without waiting for a GPS fix, and it is the client-side half of the Haversine
  * gating in .clinerules/20 rule 2.
  */
-class SessionStore(context: Context) {
+class SessionStore internal constructor(
+    private val dataStore: DataStore<Preferences>,
+    private val tokenCipher: TokenCipher
+) {
 
-    private val dataStore = context.applicationContext.sessionDataStore
+    constructor(
+        context: Context,
+        tokenCipher: TokenCipher = AndroidKeystoreTokenCipher()
+    ) : this(context.applicationContext.sessionDataStore, tokenCipher)
 
     /** Emits the stored session, or null when there is none yet (fresh install). */
     val session: Flow<StoredSession?> = dataStore.data.map { prefs -> prefs.toSession() }
@@ -64,16 +142,33 @@ class SessionStore(context: Context) {
     /** Emits the last known user position, or null when it has never been set. */
     val userLocation: Flow<UserLocation?> = dataStore.data.map { prefs -> prefs.toUserLocation() }
 
-    /** One-shot read of the stored session. */
-    suspend fun readSession(): StoredSession? = dataStore.data.first().toSession()
+    /**
+     * One-shot read of the stored session.
+     *
+     * If a legacy plaintext token is found, migrates it in-place to encrypted form.
+     */
+    suspend fun readSession(): StoredSession? {
+        val prefs = dataStore.data.first()
+        val rawToken = prefs[KEY_TOKEN]?.takeIf { it.isNotBlank() } ?: return null
+        val session = prefs.toSession() ?: return null
+        if (!rawToken.startsWith(ENCRYPTED_PREFIX)) {
+            dataStore.edit { mutable ->
+                if (mutable[KEY_TOKEN] == rawToken) {
+                    mutable[KEY_TOKEN] = ENCRYPTED_PREFIX + tokenCipher.encrypt(session.token)
+                }
+            }
+        }
+        return session
+    }
 
     /** One-shot read of the last known user position. */
     suspend fun readUserLocation(): UserLocation? = dataStore.data.first().toUserLocation()
 
     /** Replaces the stored identity with a freshly issued one. */
     suspend fun saveSession(session: StoredSession) {
+        val encryptedToken = ENCRYPTED_PREFIX + tokenCipher.encrypt(session.token)
         dataStore.edit { prefs ->
-            prefs[KEY_TOKEN] = session.token
+            prefs[KEY_TOKEN] = encryptedToken
             prefs[KEY_USER_ID] = session.userId
             prefs[KEY_PSEUDONYM] = session.pseudonym
             val expiry = session.expiresAtMs
@@ -158,7 +253,15 @@ class SessionStore(context: Context) {
     suspend fun readPlaceLabel(): PlaceLabel? = dataStore.data.first().toPlaceLabel()
 
     private fun Preferences.toSession(): StoredSession? {
-        val token = this[KEY_TOKEN]?.takeIf { it.isNotBlank() } ?: return null
+        val rawToken = this[KEY_TOKEN]?.takeIf { it.isNotBlank() } ?: return null
+        val token = if (rawToken.startsWith(ENCRYPTED_PREFIX)) {
+            runCatching { tokenCipher.decrypt(rawToken.removePrefix(ENCRYPTED_PREFIX)) }
+                .getOrNull()
+                ?.takeIf { it.isNotBlank() }
+                ?: return null
+        } else {
+            rawToken
+        }
         return StoredSession(
             token = token,
             userId = this[KEY_USER_ID].orEmpty(),
@@ -183,6 +286,7 @@ class SessionStore(context: Context) {
     }
 
     private companion object {
+        const val ENCRYPTED_PREFIX = "enc:v1:"
         val KEY_TOKEN = stringPreferencesKey("auth_token")
         val KEY_USER_ID = stringPreferencesKey("auth_user_id")
         val KEY_PSEUDONYM = stringPreferencesKey("auth_pseudonym")
