@@ -12,10 +12,8 @@
  *   - Node reboot sendiri setelah /config sukses (rebootRequestReceived).
  *
  * Lokasi:
- *   - HTML5 navigator.geolocation pada portal + BeaconDB BSSID triangulation,
- *     dengan IP-geolocation (HTTPClient) hanya sebagai fallback kota.
- *   - Koordinat disimpan penuh di NVS dan memori; payload MQTT dimasking
- *     2 desimal (~1.1 km anonymity box).
+ *   - Koordinat node dikelola oleh server saat registrasi/provisioning
+ *     dari aplikasi; firmware tidak lagi melakukan auto-geolocation.
  */
 
 #include "network.h"
@@ -33,7 +31,6 @@
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
-#include <HTTPClient.h>
 #include "secrets.h"
 
 // ============================================================
@@ -41,55 +38,8 @@
 // ============================================================
 namespace {
 
-// ------------------------------------------------------------------
-// Coordinate masking
-// Truncates a coordinate to 2 decimal places using pure arithmetic
-// (no heap allocation).  Equivalent to String(coord, 2).toFloat()
-// but avoids the Arduino String allocator entirely.
-//   e.g.  -6.83312f  →  -6.83f
-//          106.78901f →  106.79f
-// ------------------------------------------------------------------
-float maskCoord(float coord) {
-    return roundf(coord * 100.0f) / 100.0f;
-}
-
 // Validasi station_id dan hmac_key (FW-005 + prefix sec_) hidup di
 // portal_validation.cpp agar dapat diuji langsung lewat host test g++.
-
-// ------------------------------------------------------------------
-// Thread-safe location state writers
-// ------------------------------------------------------------------
-void setLocationCoordinates(float latitude, float longitude) {
-    if (stateMutex != nullptr) {
-        xSemaphoreTake(stateMutex, portMAX_DELAY);
-    }
-
-    stationLat = latitude;
-    stationLon = longitude;
-
-    if (stateMutex != nullptr) {
-        xSemaphoreGive(stateMutex);
-    }
-}
-
-void setLocationTextAndCoordinates(const char* lokasi,
-                                   float latitude,
-                                   float longitude) {
-    setLokasiAlat(lokasi);
-    setLocationCoordinates(latitude, longitude);
-
-    if (stateMutex != nullptr) {
-        xSemaphoreTake(stateMutex, portMAX_DELAY);
-        locationResolved = true;
-        xSemaphoreGive(stateMutex);
-    } else {
-        locationResolved = true;
-    }
-}
-
-void clearLocationCoordinates() {
-    setLocationCoordinates(0.0f, 0.0f);
-}
 
 }  // namespace
 
@@ -317,13 +267,6 @@ void initWifi() {
                 p.putString("ssid", doc["ssid"] | "");
                 p.putString("password", doc["password"] | "");
 
-                float lat = doc["lat"] | 0.0f;
-                float lon = doc["lon"] | 0.0f;
-                if (lat != 0.0f || lon != 0.0f) {
-                    p.putFloat("lat", lat);
-                    p.putFloat("lon", lon);
-                }
-
                 // HMAC secret per-node (contracts/mqtt + ADR-0003). Disimpan di
                 // NVS key NVS_KEY_HMAC; dipakai publishTrigger untuk menandatangani
                 // payload byte-identik dengan server Go. Hanya di-set bila dikirim
@@ -353,7 +296,16 @@ void initWifi() {
                     }
                 }
                 if (doc["mqtt_tls"].is<bool>()) {
-                    p.putBool(NVS_KEY_MQTT_TLS, doc["mqtt_tls"] | true);
+                    const bool requestedTls = doc["mqtt_tls"] | true;
+#ifndef ALLOW_INSECURE_MQTT_TLS
+                    if (!requestedTls) {
+                        Serial.println("WARNING: mqtt_use_tls=false ditolak pada build produksi.");
+                    } else {
+                        p.putBool(NVS_KEY_MQTT_TLS, true);
+                    }
+#else
+                    p.putBool(NVS_KEY_MQTT_TLS, requestedTls);
+#endif
                 }
 
                 // Identitas efektif dikirim balik: wizard tidak perlu menebak
@@ -443,6 +395,7 @@ bool maintainWifiConnection() {
             wifiFailCount    = 0;
             lastNtpAttempt   = 0;
         }
+        setLokasiAlat("Community Node");
         return true;
     }
 
@@ -480,7 +433,6 @@ bool maintainWifiConnection() {
     }
 
     setLocationStatusWifiDisconnected();
-    clearLocationCoordinates();
     return false;
 }
 
@@ -531,166 +483,6 @@ void checkNtpSync() {
 }
 
 // ============================================================
-// resolveLocationFromIP — IP-based fallback (city-level, ~1-5 km)
-//
-// Used when WiFi BSSID triangulation returns no results (e.g. the local
-// area has not yet been crowdsourced into BeaconDB).  For a fixed seismic
-// sensor, city-level accuracy is perfectly acceptable.
-// Returns true on success and saves coordinates to NVS.
-// ============================================================
-static bool resolveLocationFromIP(Preferences& prefs, float& lat, float& lon) {
-    HTTPClient http;
-    // https://ipinfo.io/json — completely free, no key required, rate limit 50k/month
-    http.begin("https://ipinfo.io/json");
-    http.setTimeout(HTTP_TIMEOUT_MS);  // FW-003/004: batasi tiap upaya jaringan
-    http.addHeader("Accept", "application/json");
-
-    Serial.println("BSSID triangulation failed. Falling back to IP geolocation...");
-    int code = http.GET();
-
-    if (code == 200) {
-        String body = http.getString();
-        DynamicJsonDocument resp(1024);
-        if (!deserializeJson(resp, body)) {
-            // ipinfo returns "loc" as "lat,lng" string, e.g. "-6.2146,106.8451"
-            const char* locStr = resp["loc"];
-            if (locStr != nullptr) {
-                char buf[32];
-                strncpy(buf, locStr, sizeof(buf) - 1);
-                buf[sizeof(buf) - 1] = '\0';
-
-                char* comma = strchr(buf, ',');
-                if (comma != nullptr) {
-                    *comma = '\0';
-                    lat = strtof(buf,     nullptr);
-                    lon = strtof(comma+1, nullptr);
-
-                    prefs.putFloat("lat", lat);
-                    prefs.putFloat("lon", lon);
-
-                    Serial.printf("IP Geolocation Successful: %.6f, %.6f\n", lat, lon);
-                    http.end();
-                    return true;
-                }
-            }
-        }
-    }
-
-    Serial.printf("IP Geolocation failed: HTTP %d\n", code);
-    http.end();
-    return false;
-}
-
-// ============================================================
-// refreshLocation — Two-stage Auto-Geolocation
-//
-// Stage 1: BeaconDB BSSID triangulation (precise, no key needed).
-//          Falls through to Stage 2 if the region has no coverage yet.
-// Stage 2: ipinfo.io IP geolocation (city-level, always works).
-// Coordinates are cached to NVS so neither API is hit again until
-// the device is factory-reset.
-// ============================================================
-bool refreshLocation() {
-    Preferences prefs;
-    prefs.begin("quake-app", false);
-
-    float lat = prefs.getFloat("lat", 0.0f);
-    float lon = prefs.getFloat("lon", 0.0f);
-
-    // Use cached NVS coordinates to avoid spamming remote APIs
-    if (!(lat == 0.0f && lon == 0.0f)) {
-        setLocationTextAndCoordinates("Community Node", lat, lon);
-        Serial.printf("Location loaded from NVS cache: %.6f, %.6f\n", lat, lon);
-        prefs.end();
-        return true;
-    }
-
-    // ---- Pembatas laju tahap jaringan (FW-003) ----
-    // refreshLocation() dipanggil setiap NETWORK_MAINTENANCE_INTERVAL_MS
-    // (250 ms) selama locationResolved false. Tanpa pembatas, setiap iterasi
-    // melakukan WiFi.scanNetworks + HTTPS — ~4 Hz spam ke BeaconDB dan
-    // ipinfo.io yang juga menahan tugas pemeliharaan Wi-Fi/NTP.
-    // lastLocRetry == 0 berarti upaya jaringan pertama sejak boot: langsung
-    // jalan (perilaku lama); sesudahnya dibatasi LOCATION_RETRY_INTERVAL_MS.
-    // Pengurangan unsigned aman terhadap millis() wrap. Cache NVS di atas
-    // sengaja tidak dibatasi (murah, <1 ms, tanpa I/O jaringan) sehingga
-    // boot/reconnect dengan cache tetap pulih seketika seperti sebelumnya.
-    // lastLocRetry hanya dibaca/ditulis di jalur ini (satu task), jadi tidak
-    // ada pola berbagi-antar-task baru (lih. FW-002).
-    const unsigned long now = millis();
-    if (lastLocRetry != 0 && now - lastLocRetry < LOCATION_RETRY_INTERVAL_MS) {
-        prefs.end();
-        return false;
-    }
-    lastLocRetry = now;
-
-    // ---- Stage 1: BSSID Triangulation via BeaconDB ----
-    Serial.println("No location in NVS. Scanning WiFi for BSSID triangulation...");
-    int numNetworks = WiFi.scanNetworks(false, true);
-
-    if (numNetworks >= 2) {
-        DynamicJsonDocument doc(4096);
-        doc["considerIp"] = false;
-        JsonArray aps = doc.createNestedArray("wifiAccessPoints");
-
-        int maxNets = (numNetworks > 15) ? 15 : numNetworks;
-        for (int i = 0; i < maxNets; i++) {
-            JsonObject ap = aps.createNestedObject();
-            ap["macAddress"]    = WiFi.BSSIDstr(i);
-            ap["signalStrength"] = WiFi.RSSI(i);
-        }
-        WiFi.scanDelete();
-
-        String payload;
-        serializeJson(doc, payload);
-
-        HTTPClient http;
-        http.begin("https://beacondb.net/v1/geolocate");
-        http.setTimeout(HTTP_TIMEOUT_MS);  // FW-003/004: batasi tiap upaya jaringan
-        http.addHeader("Content-Type", "application/json");
-
-        Serial.println("Requesting coordinates from BeaconDB...");
-        int code = http.POST(payload);
-
-        if (code == 200) {
-            String body = http.getString();
-            DynamicJsonDocument resp(1024);
-            if (!deserializeJson(resp, body)) {
-                lat = resp["location"]["lat"];
-                lon = resp["location"]["lng"];
-
-                if (!(lat == 0.0f && lon == 0.0f)) {
-                    prefs.putFloat("lat", lat);
-                    prefs.putFloat("lon", lon);
-                    setLocationTextAndCoordinates("Community Node", lat, lon);
-                    Serial.printf("BeaconDB Geolocation OK: %.6f, %.6f\n", lat, lon);
-                    prefs.end();
-                    http.end();
-                    return true;
-                }
-            }
-        } else {
-            Serial.printf("BeaconDB API returned %d (no local coverage, trying IP fallback)\n", code);
-        }
-        http.end();
-    } else {
-        WiFi.scanDelete();
-        Serial.println("Not enough nearby networks for BSSID triangulation.");
-    }
-
-    // ---- Stage 2: IP-based fallback via ipinfo.io ----
-    if (resolveLocationFromIP(prefs, lat, lon)) {
-        setLocationTextAndCoordinates("Community Node", lat, lon);
-        prefs.end();
-        return true;
-    }
-
-    setLocationStatusUnknown();
-    prefs.end();
-    return false;
-}
-
-// ============================================================
 // networkMaintenanceTask — pinned to Core 1
 // ============================================================
 void networkMaintenanceTask(void* pvParameters) {
@@ -707,17 +499,6 @@ void networkMaintenanceTask(void* pvParameters) {
 
         if (wifiConnected) {
             checkNtpSync();
-
-            // Akuisisi lokasi berjalan di sini, di luar task sensor, dan hanya
-            // selama locationResolved false. refreshLocation() melayani cache
-            // NVS seketika (<1 ms, tanpa pembatas) dan membatasi HANYA tahap
-            // jaringannya ke LOCATION_RETRY_INTERVAL_MS (FW-003) dengan
-            // HTTP_TIMEOUT_MS per upaya (FW-004, separuh timeout). Setelah
-            // koordinat ada, flag tetap true sampai WiFi drop berikutnya
-            // (clearLocationCoordinates + setLocationStatusWifiDisconnected).
-            if (!locationResolved) {
-                refreshLocation();
-            }
         }
 
         vTaskDelay(pdMS_TO_TICKS(NETWORK_MAINTENANCE_INTERVAL_MS));

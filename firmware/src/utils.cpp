@@ -107,44 +107,14 @@ void setLokasiAlat(const char* lokasi) {
     }
 
     copyStringLocked(lokasiAlat, sizeof(lokasiAlat), lokasi);
-    locationResolved = (lokasi != nullptr && lokasi[0] != '\0');
 
     if (stateMutex != nullptr) {
         xSemaphoreGive(stateMutex);
-    }
-}
-
-void setLocationStatusUnknown() {
-    setLokasiAlat("Lokasi Tidak Diketahui (API Error)");
-    if (stateMutex != nullptr) {
-        xSemaphoreTake(stateMutex, portMAX_DELAY);
-        locationResolved = false;
-        xSemaphoreGive(stateMutex);
-    } else {
-        locationResolved = false;
-    }
-}
-
-void setLocationStatusSearching() {
-    setLokasiAlat("Mencari lokasi...");
-    if (stateMutex != nullptr) {
-        xSemaphoreTake(stateMutex, portMAX_DELAY);
-        locationResolved = false;
-        xSemaphoreGive(stateMutex);
-    } else {
-        locationResolved = false;
     }
 }
 
 void setLocationStatusWifiDisconnected() {
     setLokasiAlat("WiFi terputus");
-    if (stateMutex != nullptr) {
-        xSemaphoreTake(stateMutex, portMAX_DELAY);
-        locationResolved = false;
-        xSemaphoreGive(stateMutex);
-    } else {
-        locationResolved = false;
-    }
 }
 
 void setLastEventTime(const char* waktu) {

@@ -18,8 +18,6 @@ void monitorHeap();
 bool copyStringSafe(char* destination, size_t destinationSize, const char* source);
 bool formatStringSafe(char* destination, size_t destinationSize, const char* format, ...);
 void setLokasiAlat(const char* lokasi);
-void setLocationStatusUnknown();
-void setLocationStatusSearching();
 void setLocationStatusWifiDisconnected();
 void setLastEventTime(const char* waktu);
 void setLastPga(const char* pgaText);

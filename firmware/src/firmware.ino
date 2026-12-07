@@ -82,7 +82,7 @@ VectorInt16 aaReal;
 VectorFloat gravity;
 
 char StationID[STATION_ID_BUFFER_SIZE] = "SEIS-01";
-char lokasiAlat[LOCATION_TEXT_BUFFER_SIZE] = "Mencari lokasi...";
+char lokasiAlat[LOCATION_TEXT_BUFFER_SIZE] = "Community Node";
 bool potentialEvent = false;
 bool eventInProgress = false;
 bool alertSent = false;
@@ -90,7 +90,6 @@ float pga = 0.0f;
 bool ledState = false;
 bool isNtpSynced = false;
 bool startupMessageSent = false;
-bool locationResolved = false;
 
 unsigned long potentialEventTime = 0;
 unsigned long eventStartTime = 0;
@@ -115,11 +114,7 @@ Preferences preferences;
 char lastPgaStr[16] = "N/A";
 char lastEventTime[TIME_TEXT_BUFFER_SIZE] = "N/A";
 
-float stationLat = 0.0f;
-float stationLon = 0.0f;
-
 uint32_t wifiFailCount = 0;
-unsigned long lastLocRetry = 0;
 
 // ========================================
 // INTERNAL HELPERS
@@ -185,7 +180,7 @@ static void loadBrokerConfig() {
 }
 
 static void initPersistentState() {
-    setLocationStatusSearching();
+    setLokasiAlat("Community Node");
     setLastEventTime("N/A");
     setLastPga("N/A");
 

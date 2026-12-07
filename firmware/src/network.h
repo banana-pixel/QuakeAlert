@@ -13,7 +13,6 @@
 void initWifi();
 bool maintainWifiConnection();
 void checkNtpSync();
-bool refreshLocation();
 void networkMaintenanceTask(void* pvParameters);
 void handleProvisioningLoop();
 void resetWifiCredentialsOnly();

@@ -115,7 +115,6 @@ extern float pga;
 extern bool ledState;
 extern bool isNtpSynced;
 extern bool startupMessageSent;
-extern bool locationResolved;
 
 // ========================================
 // TIMERS
@@ -152,15 +151,8 @@ extern char lastPgaStr[16];
 extern char lastEventTime[TIME_TEXT_BUFFER_SIZE];
 
 // ========================================
-// GEO
-// ========================================
-extern float stationLat;
-extern float stationLon;
-
-// ========================================
 // NETWORK MAINTENANCE STATE
 // ========================================
 extern uint32_t wifiFailCount;
-extern unsigned long lastLocRetry;
 
 #endif  // STATE_H
