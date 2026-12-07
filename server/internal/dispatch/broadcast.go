@@ -192,16 +192,21 @@ func (d *Dispatcher) sendBroadcastToTokens(
 	var failed atomic.Int64
 
 	for _, token := range tokens {
+		if ctx.Err() != nil {
+			break
+		}
 		wg.Add(1)
 		sem <- struct{}{}
 		go func(token string) {
 			defer wg.Done()
 			defer func() { <-sem }()
-			err := d.fcm.Send(ctx, &FCMMessage{
+			rctx, rcancel := context.WithTimeout(ctx, fcmPerReqTimeout)
+			err := d.fcm.Send(rctx, &FCMMessage{
 				Token:    token,
 				Data:     data,
 				Priority: "NORMAL",
 			})
+			rcancel()
 			if err != nil {
 				failed.Add(1)
 				// Token tidak ikut dicatat: itu identifier perangkat.

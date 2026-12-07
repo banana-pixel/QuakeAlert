@@ -178,13 +178,19 @@ func cellKey(c Centroid) string {
 	return fmt.Sprintf("%.0f:%.0f", math.Round(c.Lat), math.Round(c.Lon))
 }
 
-// pruneLocked membuang reading yang lebih tua dari window. Harus dipanggil
-// dengan mu terkunci.
+// pruneLocked membuang reading yang lebih tua dari window serta entri cooldown
+// sel yang sudah kedaluwarsa. Harus dipanggil dengan mu terkunci.
 func (e *Engine) pruneLocked(nowMs int64) {
 	cutoff := nowMs - e.window.Milliseconds()
 	for id, r := range e.readings {
 		if r.TS < cutoff {
 			delete(e.readings, id)
+		}
+	}
+	cooldownMs := e.cooldown.Milliseconds()
+	for cell, st := range e.emit {
+		if nowMs >= st.lastEmitMs+cooldownMs {
+			delete(e.emit, cell)
 		}
 	}
 }

@@ -202,6 +202,40 @@ func (s *Store) GetNodeLocation(ctx context.Context, stationID string) (*NodeLoc
 	return &n, nil
 }
 
+// GetNodeLocations mengambil koordinat banyak node sekaligus dalam satu query
+// untuk menghindari pola N+1 saat rekonsiliasi startup.
+func (s *Store) GetNodeLocations(ctx context.Context, stationIDs []string) (map[string]*NodeLocation, error) {
+	out := make(map[string]*NodeLocation, len(stationIDs))
+	if len(stationIDs) == 0 {
+		return out, nil
+	}
+
+	const q = `
+		SELECT station_id,
+		       ST_Y(location::geometry) AS lat,
+		       ST_X(location::geometry) AS lon,
+		       location_name
+		FROM iot_nodes
+		WHERE station_id = ANY($1)`
+	rows, err := s.pool.Query(ctx, q, stationIDs)
+	if err != nil {
+		return nil, fmt.Errorf("query node locations: %w", err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var n NodeLocation
+		if err := rows.Scan(&n.StationID, &n.Lat, &n.Lon, &n.LocationName); err != nil {
+			return nil, fmt.Errorf("scan node location: %w", err)
+		}
+		out[n.StationID] = &n
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate node locations: %w", err)
+	}
+	return out, nil
+}
+
 // EarthquakeEvent adalah satu baris earthquake_events.
 //
 // Enam field terakhir adalah kolom lifecycle Fase 3 (migrasi 000008). Semuanya

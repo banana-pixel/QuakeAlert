@@ -216,6 +216,10 @@ func (t *Tracker) rebuild(ctx context.Context, src nodeSource, row *store.Earthq
 // itu. Event yang hidup harus dinilai dengan parameter biner yang menilainya, dan
 // algo_ver ada untuk menjelaskan keputusan LAMPAU, bukan untuk menghidupkannya
 // kembali.
+type batchNodeLocator interface {
+	GetNodeLocations(ctx context.Context, stationIDs []string) (map[string]*store.NodeLocation, error)
+}
+
 func (t *Tracker) restoreContributors(ctx context.Context, src nodeSource, e *Event, row *store.EarthquakeEvent) {
 	if len(row.LatestEvidence) == 0 {
 		return
@@ -228,14 +232,42 @@ func (t *Tracker) restoreContributors(ctx context.Context, src nodeSource, e *Ev
 		return
 	}
 
-	for _, c := range ev.Contributors {
-		nl, err := src.GetNodeLocation(ctx, c.NodeID)
+	var locByID map[string]*store.NodeLocation
+	if batchSrc, ok := src.(batchNodeLocator); ok && len(ev.Contributors) > 0 {
+		ids := make([]string, 0, len(ev.Contributors))
+		seen := make(map[string]struct{}, len(ev.Contributors))
+		for _, c := range ev.Contributors {
+			if _, dup := seen[c.NodeID]; !dup {
+				seen[c.NodeID] = struct{}{}
+				ids = append(ids, c.NodeID)
+			}
+		}
+		var err error
+		locByID, err = batchSrc.GetNodeLocations(ctx, ids)
 		if err != nil {
+			t.log.Warn("event: gagal batch-load lokasi kontributor saat rekonsiliasi, fallback per-node",
+				"event_id", row.EventID, "err", err)
+			locByID = nil
+		}
+	}
+
+	for _, c := range ev.Contributors {
+		var nl *store.NodeLocation
+		if locByID != nil {
+			nl = locByID[c.NodeID]
+		} else {
+			var err error
+			nl, err = src.GetNodeLocation(ctx, c.NodeID)
+			if err != nil {
+				nl = nil
+			}
+		}
+		if nl == nil {
 			// Gagal tertutup, sama seperti Ingest: kontributor tanpa koordinat tidak
 			// dapat menyumbang ke geometri apa pun. Event tetap dimuat — kehilangan satu
 			// suara jauh lebih ringan daripada kehilangan identitas event.
 			t.log.Warn("event: lokasi kontributor tak ditemukan saat rekonsiliasi",
-				"event_id", row.EventID, "node_id", c.NodeID, "err", err)
+				"event_id", row.EventID, "node_id", c.NodeID)
 			continue
 		}
 		obsSeq := c.ObsSeq
