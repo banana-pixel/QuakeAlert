@@ -38,8 +38,7 @@ CERT_DIR=mosquitto/certs
 STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE"' EXIT
 
-# Path penyimpanan Caddy. Direktori acme-* diglob karena namanya memuat
-# direktori ACME yang dipakai (produksi vs staging Let's Encrypt).
+# Path penyimpanan sertifikat Caddy untuk direktori ACME produksi Let's Encrypt.
 REMOTE="/data/caddy/certificates/acme-v02.api.letsencrypt.org-directory/${MQTT_DOMAIN}"
 
 echo "[certsync] menarik sertifikat untuk ${MQTT_DOMAIN} dari volume caddy"

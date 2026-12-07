@@ -3,7 +3,7 @@
 #
 # Caddy dipilih ketimbang Nginx karena satu alasan operasional: sertifikat ACME
 # diterbitkan dan diperpanjang sendiri tanpa cron, certbot, atau reload manual.
-# Pada VPS 1 vCPU yang mengangkut jalur life-safety, sertifikat kedaluwarsa yang
+# Pada VPS produksi yang mengangkut jalur life-safety, sertifikat kedaluwarsa yang
 # tidak diperhatikan adalah mode kegagalan yang paling mungkin terjadi.
 #
 # Semua nilai {$VAR} dibaca dari environment container (lihat .env.prod).

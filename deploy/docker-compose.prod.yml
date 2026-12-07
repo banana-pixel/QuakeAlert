@@ -1,5 +1,5 @@
 # =============================================================================
-# QuakeAlert — PRODUKSI (VPS 1 vCPU / 1 GB, ADR-0001)
+# QuakeAlert — PRODUKSI (alokasi total mem_limit 4096m / 4 GiB RAM)
 #
 #   docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 #
@@ -90,7 +90,7 @@ services:
       GOMEMLIMIT: "1200MiB"
       HTTP_ADDR: ":8080"
       DATABASE_URL: "postgres://quakealert:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD wajib}@postgis:5432/quakealert?sslmode=disable"
-      REDIS_URL: "redis://redis:6379/0"
+      REDIS_URL: "redis://:${REDIS_PASSWORD:?REDIS_PASSWORD wajib}@redis:6379/0"
 
       # Koneksi server -> broker memakai TLS meski keduanya di host yang sama:
       # listener 8883 adalah satu-satunya yang ada, dan menyediakan listener
@@ -191,6 +191,14 @@ services:
     container_name: quakealert-postgis
     restart: unless-stopped
     mem_limit: 1536m
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
     security_opt:
       - no-new-privileges:true
     logging: *default_logging
@@ -240,11 +248,20 @@ services:
     container_name: quakealert-redis
     restart: unless-stopped
     mem_limit: 256m
+    cap_drop:
+      - ALL
+    cap_add:
+      - SETGID
+      - SETUID
     security_opt:
       - no-new-privileges:true
     logging: *default_logging
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?REDIS_PASSWORD wajib}
     command:
       - "redis-server"
+      - "--requirepass"
+      - "${REDIS_PASSWORD:?REDIS_PASSWORD wajib}"
       - "--maxmemory"
       - "192mb"
       - "--maxmemory-policy"
@@ -263,6 +280,13 @@ services:
     container_name: quakealert-mosquitto
     restart: unless-stopped
     mem_limit: 256m
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - SETGID
+      - SETUID
     security_opt:
       - no-new-privileges:true
     logging: *default_logging

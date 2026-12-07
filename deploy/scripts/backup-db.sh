@@ -19,16 +19,30 @@ mkdir -p "$BACKUP_DIR"
 PGPASS=$(grep -E '^POSTGRES_PASSWORD=' "$ENV_FILE" | tail -n1 | cut -d= -f2- | tr -d '"'"'"'')
 : "${PGPASS:?POSTGRES_PASSWORD belum di-set di $ENV_FILE}"
 
+if [ -z "${BACKUP_ENCRYPTION_KEY:-}" ] && [ -f "$ENV_FILE" ]; then
+    BACKUP_ENCRYPTION_KEY=$(grep -E '^BACKUP_ENCRYPTION_KEY=' "$ENV_FILE" | tail -n1 | cut -d= -f2- | tr -d '"'"'"'' || true)
+fi
+: "${BACKUP_ENCRYPTION_KEY:?BACKUP_ENCRYPTION_KEY belum di-set di env atau $ENV_FILE}"
+
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
 OUT="$BACKUP_DIR/quakealert_${STAMP}.sql.gz"
 TMP="${OUT}.tmp"
+ENC_OUT="${OUT}.gpg"
+
+CFG_OUT="$BACKUP_DIR/quakealert_config_${STAMP}.tar.gz"
+CFG_TMP="${CFG_OUT}.tmp"
+ENC_CFG_OUT="${CFG_OUT}.gpg"
+
+cleanup() {
+    rm -f "$TMP" "$CFG_TMP" "$OUT" "$CFG_OUT"
+}
+trap cleanup EXIT
 
 docker exec -e PGPASSWORD="$PGPASS" "$CONTAINER" \
     pg_dump -U quakealert -d quakealert --no-owner --no-privileges \
     | gzip -9 > "$TMP"
 
 if [ ! -s "$TMP" ]; then
-    rm -f "$TMP"
     echo "[backup-db] GAGAL: hasil dump kosong" >&2
     exit 1
 fi
@@ -37,8 +51,6 @@ mv "$TMP" "$OUT"
 chmod 600 "$OUT"
 
 # Arsipkan rahasia & konfigurasi produksi (tidak ada di git) untuk off-site backup.
-CFG_OUT="$BACKUP_DIR/quakealert_config_${STAMP}.tar.gz"
-CFG_TMP="${CFG_OUT}.tmp"
 tar -czf "$CFG_TMP" \
     "$ENV_FILE" \
     secrets \
@@ -47,13 +59,19 @@ tar -czf "$CFG_TMP" \
 mv "$CFG_TMP" "$CFG_OUT"
 chmod 600 "$CFG_OUT"
 
-find "$BACKUP_DIR" -maxdepth 1 -name 'quakealert_*.sql.gz' -type f -mtime +"$RETENTION_DAYS" -delete
-find "$BACKUP_DIR" -maxdepth 1 -name 'quakealert_config_*.tar.gz' -type f -mtime +"$RETENTION_DAYS" -delete
-echo "[backup-db] selesai lokal: $OUT ($(du -h "$OUT" | cut -f1)), $CFG_OUT ($(du -h "$CFG_OUT" | cut -f1))"
+# Enkripsi kedua arsip dengan AES-256 sebelum disimpan/diunggah ke R2.
+gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase-fd 3 -o "$ENC_OUT" "$OUT" 3<<<"$BACKUP_ENCRYPTION_KEY"
+gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase-fd 3 -o "$ENC_CFG_OUT" "$CFG_OUT" 3<<<"$BACKUP_ENCRYPTION_KEY"
+chmod 600 "$ENC_OUT" "$ENC_CFG_OUT"
+rm -f "$OUT" "$CFG_OUT"
+
+find "$BACKUP_DIR" -maxdepth 1 -name 'quakealert_*.sql.gz*' -type f -mtime +"$RETENTION_DAYS" -delete
+find "$BACKUP_DIR" -maxdepth 1 -name 'quakealert_config_*.tar.gz*' -type f -mtime +"$RETENTION_DAYS" -delete
+echo "[backup-db] selesai lokal: $ENC_OUT ($(du -h "$ENC_OUT" | cut -f1)), $ENC_CFG_OUT ($(du -h "$ENC_CFG_OUT" | cut -f1))"
 
 if command -v rclone >/dev/null 2>&1 && rclone listremotes 2>/dev/null | grep -qx "${R2_REMOTE}:"; then
-    rclone copy "$OUT" "${R2_REMOTE}:${R2_BUCKET}/db/" --no-check-dest --s3-no-check-bucket
-    rclone copy "$CFG_OUT" "${R2_REMOTE}:${R2_BUCKET}/config/" --no-check-dest --s3-no-check-bucket
+    rclone copy "$ENC_OUT" "${R2_REMOTE}:${R2_BUCKET}/db/" --no-check-dest --s3-no-check-bucket
+    rclone copy "$ENC_CFG_OUT" "${R2_REMOTE}:${R2_BUCKET}/config/" --no-check-dest --s3-no-check-bucket
     rclone delete "${R2_REMOTE}:${R2_BUCKET}/db/" --min-age "$R2_RETENTION" --s3-no-check-bucket >/dev/null 2>&1 || true
     rclone delete "${R2_REMOTE}:${R2_BUCKET}/config/" --min-age "$R2_RETENTION" --s3-no-check-bucket >/dev/null 2>&1 || true
     echo "[backup-db] upload ke ${R2_REMOTE}:${R2_BUCKET} selesai"
