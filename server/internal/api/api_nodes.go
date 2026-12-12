@@ -111,6 +111,8 @@ type provisionResponse struct {
 	MQTTBroker         string `json:"mqtt_broker"`
 	MQTTPort           int    `json:"mqtt_port"`
 	MQTTTLS            bool   `json:"mqtt_tls"`
+	MQTTUsername       string `json:"mqtt_username,omitempty"`
+	MQTTPassword       string `json:"mqtt_password,omitempty"`
 }
 
 // HandleProvision membuat node baru + provisioning secret sekali-tampil.
@@ -224,13 +226,26 @@ func (s *Server) HandleProvision(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusCreated, provisionResponse{
+	resp := provisionResponse{
 		StationID:          stationID,
 		ProvisioningSecret: secret,
 		MQTTBroker:         s.mqtt.Broker,
 		MQTTPort:           s.mqtt.Port,
 		MQTTTLS:            s.mqtt.TLS,
-	})
+	}
+	if s.mqttProv != nil {
+		mqttPass, perr := randomMQTTPassword()
+		if perr != nil {
+			s.log.Error("gagal generate password mqtt per-node", "station_id", stationID, "err", perr)
+		} else if perr := s.mqttProv.ProvisionNode(r.Context(), stationID, mqttPass); perr != nil {
+			s.log.Error("gagal provision kredensial mqtt per-node", "station_id", stationID, "err", perr)
+		} else {
+			resp.MQTTUsername = stationID
+			resp.MQTTPassword = mqttPass
+		}
+	}
+
+	writeJSON(w, http.StatusCreated, resp)
 }
 
 // --- Revoke handler ---
@@ -359,6 +374,11 @@ func (s *Server) HandleRevokeNode(w http.ResponseWriter, r *http.Request) {
 
 	if err := s.limiter.Reset(r.Context(), "provision:user:"+userID); err != nil {
 		s.log.Warn("gagal reset cooldown provision user", "err", err)
+	}
+	if s.mqttProv != nil {
+		if derr := s.mqttProv.DeleteNode(r.Context(), stationID); derr != nil {
+			s.log.Warn("gagal hapus kredensial mqtt node", "station_id", stationID, "err", derr)
+		}
 	}
 
 	s.log.Info("node pending dibatalkan", "station_id", stationID)

@@ -110,9 +110,10 @@ type Config struct {
 
 	// MQTT public config yang dikembalikan saat provisioning node (bukan koneksi
 	// server → broker, melainkan yang dipakai firmware untuk konek).
-	MQTTPublicBroker string
-	MQTTPublicPort   int
-	MQTTPublicTLS    bool
+	MQTTPublicBroker  string
+	MQTTPublicPort    int
+	MQTTPublicTLS     bool
+	MQTTDynSecEnabled bool
 
 	// ObservationLedgerEnabled menyalakan pencatatan sensor_observations dan
 	// alert_emissions. Default AKTIF: tanpa ledger, satu-satunya jejak masukan
@@ -228,10 +229,11 @@ func Load() (*Config, error) {
 		FCMProjectID:       getEnv("FCM_PROJECT_ID", ""),
 		FCMCredentialsFile: getEnv("FCM_CREDENTIALS_FILE", ""),
 
-		RedisURL:         getEnv("REDIS_URL", "redis://localhost:6379/0"),
-		MQTTPublicBroker: getEnv("MQTT_PUBLIC_BROKER", "broker.quakealert.web.id"),
-		MQTTPublicPort:   getEnvInt("MQTT_PUBLIC_PORT", 8883),
-		MQTTPublicTLS:    getEnvBool("MQTT_PUBLIC_TLS", true),
+		RedisURL:          getEnv("REDIS_URL", "redis://localhost:6379/0"),
+		MQTTPublicBroker:  getEnv("MQTT_PUBLIC_BROKER", "broker.quakealert.web.id"),
+		MQTTPublicPort:    getEnvInt("MQTT_PUBLIC_PORT", 8883),
+		MQTTPublicTLS:     getEnvBool("MQTT_PUBLIC_TLS", true),
+		MQTTDynSecEnabled: getEnvBool("MQTT_DYNSEC_ENABLED", false),
 
 		AdminAPIKey: getEnv("ADMIN_API_KEY", ""),
 

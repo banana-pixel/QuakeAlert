@@ -116,6 +116,17 @@ func (s *Server) HandleVerifyNode(w http.ResponseWriter, r *http.Request) {
 	if !verified && s.evidence != nil {
 		s.evidence.InvalidateContributor(r.Context(), stationID, "")
 	}
+	if s.mqttProv != nil {
+		var merr error
+		if verified {
+			merr = s.mqttProv.EnableNode(r.Context(), stationID)
+		} else {
+			merr = s.mqttProv.DisableNode(r.Context(), stationID)
+		}
+		if merr != nil {
+			s.log.Warn("gagal sinkronisasi status kredensial mqtt node", "station_id", stationID, "verified", verified, "err", merr)
+		}
+	}
 
 	s.log.Info("verifikasi node diubah", "station_id", stationID, "verified", verified)
 	writeJSON(w, http.StatusOK, verifyNodeResponse{StationID: stationID, Verified: verified})

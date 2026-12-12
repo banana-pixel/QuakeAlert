@@ -89,6 +89,15 @@ type MQTTPublic struct {
 	TLS    bool
 }
 
+// MQTTCredentialProvisioner mengelola kredensial & ACL broker per-node
+// (Mosquitto Dynamic Security) saat provisioning, revoke, dan verify.
+type MQTTCredentialProvisioner interface {
+	ProvisionNode(ctx context.Context, stationID, password string) error
+	DisableNode(ctx context.Context, stationID string) error
+	EnableNode(ctx context.Context, stationID string) error
+	DeleteNode(ctx context.Context, stationID string) error
+}
+
 // AuthConfig memusatkan parameter token anonim: secret HS256 yang dipakai BAIK
 // untuk menerbitkan (HandleAnonymousAuth) MAUPUN memverifikasi (middleware),
 // plus masa hidup token. Disimpan di Server agar tidak ada dua sumber kebenaran
@@ -128,6 +137,8 @@ type Server struct {
 	// nil berarti belum dipasang: field mqtt dilaporkan "unknown" dan tidak
 	// ikut menentukan status (lihat SetMQTTHealthCheck).
 	mqttHealth func() bool
+	// mqttProv mengelola kredensial & ACL broker per-node (opsional).
+	mqttProv MQTTCredentialProvisioner
 	// evidence mencabut bukti sebuah node dari event yang masih terbuka saat
 	// operator menarik verifikasinya; nil berarti tidak ada pelacak event yang
 	// berjalan (lihat SetEvidenceInvalidator).
@@ -203,6 +214,11 @@ func (s *Server) SetEvidenceInvalidator(inv EvidenceInvalidator) {
 // cmd/quakealert. Tanpa setter terpasang, field mqtt dilaporkan "unknown".
 func (s *Server) SetMQTTHealthCheck(fn func() bool) {
 	s.mqttHealth = fn
+}
+
+// SetMQTTProvisioner memasang pengelola kredensial broker per-node (DynSec).
+func (s *Server) SetMQTTProvisioner(p MQTTCredentialProvisioner) {
+	s.mqttProv = p
 }
 
 // --- Helpers ---
@@ -300,6 +316,20 @@ func randomSecret() (string, error) {
 		out[i*2+1] = hexAlphabet[v&0x0f]
 	}
 	return "sec_" + string(out), nil
+}
+
+// randomMQTTPassword menghasilkan password broker unik 48-hex (24 byte entropy).
+func randomMQTTPassword() (string, error) {
+	b := make([]byte, 24)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	out := make([]byte, len(b)*2)
+	for i, v := range b {
+		out[i*2] = hexAlphabet[v>>4]
+		out[i*2+1] = hexAlphabet[v&0x0f]
+	}
+	return string(out), nil
 }
 
 // randomPseudonym menghasilkan pseudonim 8-hex (4 byte = 32 bit entropy).

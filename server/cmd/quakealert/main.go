@@ -379,6 +379,19 @@ func run(log *slog.Logger) error {
 		})
 	}
 	apiSrv.SetMQTTHealthCheck(func() bool { return client.IsConnected() })
+	if cfg.MQTTDynSecEnabled {
+		if dt, ok := client.(ingest.DynSecTransport); ok {
+			dynsec := ingest.NewDynSecClient(dt, log)
+			if err := dynsec.Start(); err != nil {
+				log.Error("gagal start dynsec client; kredensial mqtt per-node nonaktif", "err", err)
+			} else {
+				apiSrv.SetMQTTProvisioner(dynsec)
+				log.Info("mqtt dynamic security provisioner aktif")
+			}
+		} else {
+			log.Warn("klien mqtt tidak mendukung Publish; dynsec nonaktif")
+		}
+	}
 	apiSrv.SetAppVersion(api.AppVersionConfig{
 		LatestVersionCode:       cfg.AppLatestVersionCode,
 		LatestVersionName:       cfg.AppLatestVersionName,

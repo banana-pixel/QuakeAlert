@@ -40,6 +40,12 @@ type Client interface {
 	Disconnect(quiesceMs uint)
 }
 
+// Publisher adalah operasi publikasi MQTT yang dibutuhkan jalur kontrol
+// broker (Mosquitto Dynamic Security) dan pengiriman perintah ke node.
+type Publisher interface {
+	Publish(topic string, qos byte, payload []byte) error
+}
+
 // DialConfig membawa opsi koneksi yang sebelumnya dipegang ClientOptions
 // paho di main: nilai-nilainya dipertahankan satu per satu.
 type DialConfig struct {
@@ -227,6 +233,29 @@ func (c *gomqttClient) Subscribe(topic string, qos byte, cb MessageHandler) erro
 	}
 	c.log.Info("subscribed", "topic", topic, "qos", int(qos))
 	return nil
+}
+
+// Publish menerbitkan payload ke satu topik MQTT dengan batas waktu
+// ConnectTimeout. Dipakai oleh Mosquitto Dynamic Security ($CONTROL/...) dan
+// perintah operasional sensor/<id>/command.
+func (c *gomqttClient) Publish(topic string, qos byte, payload []byte) error {
+	if c.closed.Load() {
+		return fmt.Errorf("ingest: mqtt client sudah ditutup")
+	}
+	if !c.connected.Load() {
+		return fmt.Errorf("ingest: mqtt belum terhubung")
+	}
+	c.mu.Lock()
+	cli := c.cli
+	c.mu.Unlock()
+	if cli == nil {
+		return fmt.Errorf("ingest: mqtt belum terhubung")
+	}
+	fut, err := cli.Publish(topic, payload, packet.QOS(qos), false)
+	if err != nil {
+		return err
+	}
+	return fut.Wait(c.dial.ConnectTimeout)
 }
 
 // IsConnected melaporkan koneksi HIDUP saat ini. Beda satu baris dari paho:
