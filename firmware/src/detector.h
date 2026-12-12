@@ -31,6 +31,7 @@ struct DetectorConfig {
     uint32_t maxEventDurationMs;
     uint32_t cooldownPeriodMs;
     uint32_t warmupTimeMs;
+    bool bandpassEnabled = false;
 };
 
 struct DetectorStepResult {
@@ -69,6 +70,13 @@ private:
     float baseX_ = 0.0f;
     float baseY_ = 0.0f;
     float baseZ_ = 0.0f;
+
+    struct BiquadState {
+        double z1 = 0.0;
+        double z2 = 0.0;
+    };
+    BiquadState hpfX_, hpfY_, hpfZ_;
+    BiquadState lpfX_, lpfY_, lpfZ_;
 
     float sta_ = 0.0f;
     float lta_ = 0.5f;

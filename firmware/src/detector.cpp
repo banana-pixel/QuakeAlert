@@ -4,6 +4,33 @@
 #include "detector.h"
 #include <cmath>
 
+namespace {
+
+struct BiquadCoeffs {
+    double b0, b1, b2, a1, a2;
+};
+
+// 2nd-order Butterworth 0.5 Hz HPF @ 100 Hz (bilinear transform)
+constexpr BiquadCoeffs kHpf05Hz{
+    0.9780304792065596, -1.9560609584131192, 0.9780304792065596,
+    -1.9555782403150355, 0.9565436765112030
+};
+
+// 2nd-order Butterworth 10.0 Hz LPF @ 100 Hz (bilinear transform)
+constexpr BiquadCoeffs kLpf10Hz{
+    0.0674552738890719, 0.1349105477781438, 0.0674552738890719,
+    -1.1429805025399011, 0.4128015980961888
+};
+
+double stepBiquadDF2T(double x, const BiquadCoeffs& c, double& z1, double& z2) {
+    const double y = (c.b0 * x) + z1;
+    z1 = (c.b1 * x) - (c.a1 * y) + z2;
+    z2 = (c.b2 * x) - (c.a2 * y);
+    return y;
+}
+
+}  // namespace
+
 SeismicDetector::SeismicDetector(const DetectorConfig& cfg)
     : cfg_(cfg), lta_(cfg.minLtaClamp) {}
 
@@ -12,6 +39,8 @@ void SeismicDetector::init(unsigned long nowMs) {
     baseX_ = 0.0f;
     baseY_ = 0.0f;
     baseZ_ = 0.0f;
+    hpfX_ = hpfY_ = hpfZ_ = BiquadState{};
+    lpfX_ = lpfY_ = lpfZ_ = BiquadState{};
     sta_ = 0.0f;
     lta_ = cfg_.minLtaClamp;
     warmupDone_ = false;
@@ -31,6 +60,8 @@ void SeismicDetector::resetAfterSensorFault(unsigned long nowMs) {
     baseX_ = 0.0f;
     baseY_ = 0.0f;
     baseZ_ = 0.0f;
+    hpfX_ = hpfY_ = hpfZ_ = BiquadState{};
+    lpfX_ = lpfY_ = lpfZ_ = BiquadState{};
     sta_ = 0.0f;
     lta_ = cfg_.minLtaClamp;
     warmupDone_ = false;
@@ -65,10 +96,22 @@ DetectorStepResult SeismicDetector::step(int16_t ax, int16_t ay, int16_t az, uns
     const float dx = fx - baseX_;
     const float dy = fy - baseY_;
     const float dz = fz - baseZ_;
-    const float sqSum = (dx * dx) + (dy * dy) + (dz * dz);
-    const float correctedMagnitude = std::sqrt(sqSum) * cfg_.dataRatio;
+
+    double filtX = static_cast<double>(dx);
+    double filtY = static_cast<double>(dy);
+    double filtZ = static_cast<double>(dz);
+    if (cfg_.bandpassEnabled) {
+        filtX = stepBiquadDF2T(stepBiquadDF2T(filtX, kHpf05Hz, hpfX_.z1, hpfX_.z2), kLpf10Hz, lpfX_.z1, lpfX_.z2);
+        filtY = stepBiquadDF2T(stepBiquadDF2T(filtY, kHpf05Hz, hpfY_.z1, hpfY_.z2), kLpf10Hz, lpfY_.z1, lpfY_.z2);
+        filtZ = stepBiquadDF2T(stepBiquadDF2T(filtZ, kHpf05Hz, hpfZ_.z1, hpfZ_.z2), kLpf10Hz, lpfZ_.z1, lpfZ_.z2);
+    }
+
+    const double sqSum = (filtX * filtX) + (filtY * filtY) + (filtZ * filtZ);
+    const float correctedMagnitude = static_cast<float>(std::sqrt(sqSum)) * cfg_.dataRatio;
 
     if (!std::isfinite(correctedMagnitude)) {
+        hpfX_ = hpfY_ = hpfZ_ = BiquadState{};
+        lpfX_ = lpfY_ = lpfZ_ = BiquadState{};
         res.sta = sta_;
         res.lta = (lta_ > cfg_.minLtaClamp) ? lta_ : cfg_.minLtaClamp;
         res.ratio = sta_ / res.lta;

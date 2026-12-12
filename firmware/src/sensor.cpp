@@ -31,6 +31,7 @@ static DetectorConfig makeDetectorConfig() {
     cfg.maxEventDurationMs = MAX_EVENT_DURATION_MS;
     cfg.cooldownPeriodMs = EVENT_COOLDOWN_PERIOD_MS;
     cfg.warmupTimeMs = LTA_WARMUP_TIME_MS;
+    cfg.bandpassEnabled = BANDPASS_FILTER_ENABLED;
     return cfg;
 }
 

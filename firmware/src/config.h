@@ -15,7 +15,7 @@
 // 1. SYSTEM CONFIGURATION
 // ========================================
 #define WDT_TIMEOUT 30
-#define FIRMWARE_VERSION "7.1.2"
+#define FIRMWARE_VERSION "7.2.0"
 
 #define BOOT_SETTLING_TIME_MS 15000
 #define MAX_FRAGMENTATION_PERCENT 50.0f
@@ -125,6 +125,7 @@
 #define MAX_EVENT_DURATION_MS    60000             // Maximum event duration cap (ms)
 #define EVENT_COOLDOWN_PERIOD_MS 60000             // Minimum gap between reported events (ms)
 #define LTA_WARMUP_TIME_MS       45000             // Boot time before detection activates (ms)
+#define BANDPASS_FILTER_ENABLED  true              // 0.5-10 Hz 2nd-order Butterworth bandpass @ 100 Hz
 // C-3 note: ElectronicCats MPU6050::dmpGetLinearAccel() subtracts gravity*8192
 // assuming ±2g DMP FIFO scaling, while initMPU() sets FS_4 (±4g). Verify actual
 // DMP FIFO 1g rest magnitude in serial boot logs and adjust if needed.

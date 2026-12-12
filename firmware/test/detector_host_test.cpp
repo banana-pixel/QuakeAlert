@@ -128,6 +128,123 @@ static void testMillisRolloverSafe() {
     assert(!res.warmupActive);
 }
 
+static DetectorConfig bandpassConfig() {
+    DetectorConfig cfg = defaultConfig();
+    cfg.bandpassEnabled = true;
+    return cfg;
+}
+
+static void testBandpassPassesSeismic2_5HzWithUnityGain() {
+    SeismicDetector det(bandpassConfig());
+    det.init(0UL);
+    for (unsigned long t = 10; t <= 45000; t += 10) {
+        det.step(0, 0, 0, t);
+    }
+    // 2.5 Hz sine wave at 40 gal amplitude (40 / dataRatio ≈ 334 LSB)
+    const double ampLsb = 40.0 / (980.665 / 8192.0);
+    float maxMag = 0.0f;
+    bool confirmed = false;
+    float confirmedPga = 0.0f;
+    for (int i = 0; i < 400; ++i) {
+        const unsigned long t = 45010UL + static_cast<unsigned long>(i) * 10UL;
+        const double angle = 2.0 * 3.141592653589793 * 2.5 * (static_cast<double>(i) * 0.01);
+        const int16_t ax = static_cast<int16_t>(std::lround(ampLsb * std::sin(angle)));
+        const DetectorStepResult res = det.step(ax, 0, 0, t);
+        if (i > 50 && res.correctedMagnitude > maxMag) {
+            maxMag = res.correctedMagnitude;
+        }
+        if (res.eventConfirmed) {
+            confirmed = true;
+        }
+        if (res.peakPga > confirmedPga) {
+            confirmedPga = res.peakPga;
+        }
+    }
+    assert(maxMag >= 37.0f && maxMag <= 43.0f);
+    assert(confirmed);
+    assert(confirmedPga >= 37.0f && confirmedPga <= 48.0f);
+}
+
+static void testBandpassRejectsSlowTiltDrift() {
+    SeismicDetector det(bandpassConfig());
+    det.init(0UL);
+    for (unsigned long t = 10; t <= 45000; t += 10) {
+        det.step(0, 0, 0, t);
+    }
+    // 0.05 Hz slow drift at 50 gal amplitude
+    const double ampLsb = 50.0 / (980.665 / 8192.0);
+    float maxSteady = 0.0f;
+    bool triggered = false;
+    for (int i = 0; i < 2000; ++i) {
+        const unsigned long t = 45010UL + static_cast<unsigned long>(i) * 10UL;
+        const double angle = 2.0 * 3.141592653589793 * 0.05 * (static_cast<double>(i) * 0.01);
+        const int16_t ax = static_cast<int16_t>(std::lround(ampLsb * std::sin(angle)));
+        const DetectorStepResult res = det.step(ax, 0, 0, t);
+        if (i > 400 && res.correctedMagnitude > maxSteady) {
+            maxSteady = res.correctedMagnitude;
+        }
+        if (res.eventConfirmed) {
+            triggered = true;
+        }
+    }
+    assert(maxSteady < 2.0f);
+    assert(!triggered);
+}
+
+static void testBandpassRejectsHighFreqMechanicalNoise() {
+    SeismicDetector det(bandpassConfig());
+    det.init(0UL);
+    for (unsigned long t = 10; t <= 45000; t += 10) {
+        det.step(0, 0, 0, t);
+    }
+    // 30 Hz machinery/footstep noise at 40 gal amplitude
+    const double ampLsb = 40.0 / (980.665 / 8192.0);
+    float maxSteady = 0.0f;
+    for (int i = 0; i < 400; ++i) {
+        const unsigned long t = 45010UL + static_cast<unsigned long>(i) * 10UL;
+        const double angle = 2.0 * 3.141592653589793 * 30.0 * (static_cast<double>(i) * 0.01);
+        const int16_t ax = static_cast<int16_t>(std::lround(ampLsb * std::sin(angle)));
+        const DetectorStepResult res = det.step(ax, 0, 0, t);
+        if (i > 50 && res.correctedMagnitude > maxSteady) {
+            maxSteady = res.correctedMagnitude;
+        }
+    }
+    assert(maxSteady < 4.0f);
+}
+
+static void testBandpassHorizontalWaveWithStaticVerticalBias() {
+    SeismicDetector det(bandpassConfig());
+    det.init(0UL);
+    for (unsigned long t = 10; t <= 45000; t += 10) {
+        det.step(0, 0, -4096, t);
+    }
+    const double ampLsb = 50.0 / (980.665 / 8192.0);
+    float maxMag = 0.0f;
+    for (int i = 0; i < 300; ++i) {
+        const unsigned long t = 45010UL + static_cast<unsigned long>(i) * 10UL;
+        const double angle = 2.0 * 3.141592653589793 * 2.5 * (static_cast<double>(i) * 0.01);
+        const int16_t ax = static_cast<int16_t>(std::lround(ampLsb * std::sin(angle)));
+        const DetectorStepResult res = det.step(ax, 0, -4096, t);
+        if (i > 50 && res.correctedMagnitude > maxMag) {
+            maxMag = res.correctedMagnitude;
+        }
+    }
+    assert(maxMag >= 46.0f && maxMag <= 54.0f);
+}
+
+static void testBandpassResetClearsFilterState() {
+    SeismicDetector det(bandpassConfig());
+    det.init(0UL);
+    for (unsigned long t = 10; t <= 45000; t += 10) {
+        det.step(0, 0, 0, t);
+    }
+    det.step(2000, -1500, 1000, 45010UL);
+    det.resetAfterSensorFault(45020UL);
+    const DetectorStepResult res = det.step(0, 0, 0, 45030UL);
+    assert(res.warmupActive);
+    assert(res.correctedMagnitude < 0.01f);
+}
+
 int main() {
     testExtremeInt16DoesNotOverflowToNaN();
     testHorizontalShakingWithVerticalBiasNotAttenuated();
@@ -135,6 +252,11 @@ int main() {
     testPeakPgaTrackedDuringConfirmationWindow();
     testResetAfterFaultReentersWarmup();
     testMillisRolloverSafe();
+    testBandpassPassesSeismic2_5HzWithUnityGain();
+    testBandpassRejectsSlowTiltDrift();
+    testBandpassRejectsHighFreqMechanicalNoise();
+    testBandpassHorizontalWaveWithStaticVerticalBias();
+    testBandpassResetClearsFilterState();
     std::puts("semua pemeriksaan detector host lulus");
     return 0;
 }
