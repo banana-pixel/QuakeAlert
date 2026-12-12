@@ -15,7 +15,7 @@
 // 1. SYSTEM CONFIGURATION
 // ========================================
 #define WDT_TIMEOUT 30
-#define FIRMWARE_VERSION "7.1.0"
+#define FIRMWARE_VERSION "7.1.2"
 
 #define BOOT_SETTLING_TIME_MS 15000
 #define MAX_FRAGMENTATION_PERCENT 50.0f

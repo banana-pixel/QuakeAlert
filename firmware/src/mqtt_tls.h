@@ -20,6 +20,7 @@
  * WiFiClientSecure mana pun (MQTT maupun HTTPS OTA).
  */
 void applyPinnedTlsCa(WiFiClientSecure& client);
+void applyPinnedOtaTlsCa(WiFiClientSecure& client);
 
 /**
  * Memasang trust anchor pada espClient. Dipanggil sekali dari setup(), SEBELUM

@@ -46,3 +46,9 @@ curl -sS -X POST -H "X-Admin-Key: ${ADMIN_API_KEY}" \
   - Operator-initiated: `DELETE` / deactivate in DB (`is_active = FALSE` for verified nodes so historical `sensor_observations` foreign keys remain intact).
 - **Factory reset on device:** If a user loses their NVS or moves a node to a new Wi-Fi/identity, erase NVS (`esptool.py erase_flash`), re-flash, and re-run the Add a Sensor wizard to mint a new `NODE-XXXXXXXX` and HMAC secret.
 - **Stale abandoned rows:** `PurgeAbandonedPendingNodes` automatically reaps unverified nodes that never heartbeated within 90 s of `created_at` after the retention window.
+
+---
+
+## 5. Firmware OTA Updates
+
+Nodes running `7.1.0+` check `https://api.quakealert.web.id/firmware/manifest.json` every 24 hours and can be triggered immediately by publishing `"ota"` to `sensor/<station_id>/command`. See [`docs/FIRMWARE_OTA_RUNBOOK.md`](FIRMWARE_OTA_RUNBOOK.md) for the full signing, upload, and verification procedure.

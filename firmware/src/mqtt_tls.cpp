@@ -6,6 +6,7 @@
 #include "secrets.h"
 #include "state.h"
 #include "mqtt_ca.h"
+#include "ota_ca.h"
 
 #include <Arduino.h>
 #include <time.h>
@@ -47,6 +48,22 @@ void applyPinnedTlsCa(WiFiClientSecure& client) {
 
 void configureMqttTls() {
     applyPinnedTlsCa(espClient);
+}
+
+void applyPinnedOtaTlsCa(WiFiClientSecure& client) {
+#if defined(SECRET_MQTT_ALLOW_INSECURE_TLS) && SECRET_MQTT_ALLOW_INSECURE_TLS
+    client.setInsecure();
+    Serial.println("TLS: PERINGATAN - validasi sertifikat OTA DIMATIKAN "
+                   "(SECRET_MQTT_ALLOW_INSECURE_TLS). Jangan pakai di lapangan.");
+#else
+#if defined(SECRET_MQTT_CA_CERT)
+    client.setCACert(SECRET_MQTT_CA_CERT);
+    Serial.println("TLS: memakai CA OTA dari secrets.h");
+#else
+    client.setCACert(OTA_ROOT_CA_BUNDLE);
+    Serial.println("TLS: memakai akar OTA (ISRG/GTS/SSL.com), verifikasi aktif");
+#endif
+#endif
 }
 
 bool mqttTlsClockReady() {

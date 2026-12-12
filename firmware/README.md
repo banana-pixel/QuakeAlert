@@ -32,3 +32,7 @@ Matches the default I2C pins in [`src/config.h`](src/config.h#L157-L158) (`SDA_P
    ```bash
    pio device monitor
    ```
+
+## Over-the-Air (OTA) Firmware Updates
+
+Once a node is flashed with **`7.1.2` or newer** via USB, future firmware updates are delivered over **Signed HTTPS OTA** without needing a USB cable. See [docs/FIRMWARE_OTA_RUNBOOK.md](../docs/FIRMWARE_OTA_RUNBOOK.md) for the signing, upload, MQTT `"ota"` trigger, and 120-second auto-rollback workflow.

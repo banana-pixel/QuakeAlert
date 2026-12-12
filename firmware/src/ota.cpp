@@ -89,7 +89,7 @@ void performSignedOtaUpdate() {
     }
 
     WiFiClientSecure tlsClient;
-    applyPinnedTlsCa(tlsClient);
+    applyPinnedOtaTlsCa(tlsClient);
     tlsClient.setTimeout(OTA_HTTP_TIMEOUT_MS / 1000);
 
     HTTPClient http;
@@ -268,6 +268,13 @@ void performSignedOtaUpdate() {
 }
 
 }  // namespace
+
+extern "C" bool verifyRollbackLater() {
+    // Defer OTA confirmation to otaCheckRollbackHealth() after Wi-Fi, MQTT,
+    // and MPU6050 DMP are verified healthy instead of letting initArduino()
+    // confirm the image before setup() runs.
+    return true;
+}
 
 void otaCheckRollbackHealth() {
     if (otaConfirmedThisBoot) {
