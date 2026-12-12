@@ -265,6 +265,7 @@ jobs:
           MQTT_DOMAIN: broker.ci.example.test
           ACME_EMAIL: ci@example.test
           POSTGRES_PASSWORD: check
+          REDIS_PASSWORD: check
           MASTER_KEY_HEX: "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
           JWT_SECRET: "0123456789abcdef0123456789abcdef"
           MQTT_SERVER_PASSWORD: check
