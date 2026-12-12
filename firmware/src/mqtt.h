@@ -46,6 +46,7 @@ bool publishTrigger(const TriggerPublish& obs);
 void sendHeartbeat();
 
 void sendMqttStartupMessage();
+void publishOtaStatus(const char* status, const char* detail);
 void mqttCallback(char* topic, byte* payload, unsigned int length);
 void checkMqttConnection();
 

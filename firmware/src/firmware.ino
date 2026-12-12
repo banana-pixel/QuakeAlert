@@ -25,6 +25,7 @@
 #include "sensor.h"
 #include "mqtt.h"
 #include "mqtt_tls.h"
+#include "ota.h"
 
 // Ensure Arduino LED define exists
 #ifndef LED_BUILTIN
@@ -41,8 +42,8 @@
 char mqtt_server[MQTT_BROKER_BUFFER_SIZE] = SECRET_MQTT_SERVER;
 int  mqtt_port     = SECRET_MQTT_PORT;
 bool mqtt_use_tls  = true;
-const char* mqtt_user     = SECRET_MQTT_USER;
-const char* mqtt_password = SECRET_MQTT_PASS;
+char mqtt_user[MQTT_USER_BUFFER_SIZE]     = SECRET_MQTT_USER;
+char mqtt_password[MQTT_PASS_BUFFER_SIZE] = SECRET_MQTT_PASS;
 
 // ========================================
 // NTP
@@ -71,6 +72,7 @@ volatile EventReport pendingPrelim = {false, 0.0f, 0.0f, 0UL, false, 0, 0UL, 0, 
 volatile EventReport pendingReport = {false, 0.0f, 0.0f, 0UL, false, 0, 0UL, 0, 0UL, 0UL};
 volatile bool eventTriggered = false;
 volatile bool rebootRequestReceived = false;
+volatile bool otaCheckRequested = false;
 
 volatile bool DMPReady = false;
 uint8_t devStatus = 0;
@@ -167,6 +169,8 @@ static void loadBrokerConfig() {
     String broker = prefs.getString(NVS_KEY_MQTT_BROKER, "");
     const int port = prefs.getInt(NVS_KEY_MQTT_PORT, 0);
     mqtt_use_tls = prefs.getBool(NVS_KEY_MQTT_TLS, true);
+    String user = prefs.getString(NVS_KEY_MQTT_USER, "");
+    String pass = prefs.getString(NVS_KEY_MQTT_PASS, "");
     prefs.end();
 
     if (broker.length() > 0 && broker.length() < sizeof(mqtt_server)) {
@@ -174,6 +178,12 @@ static void loadBrokerConfig() {
     }
     if (port > 0 && port <= 65535) {
         mqtt_port = port;
+    }
+    if (user.length() > 0 && user.length() < sizeof(mqtt_user)) {
+        user.toCharArray(mqtt_user, sizeof(mqtt_user));
+    }
+    if (pass.length() > 0 && pass.length() < sizeof(mqtt_password)) {
+        pass.toCharArray(mqtt_password, sizeof(mqtt_password));
     }
     Serial.printf("MQTT target: %s:%d (%s)\n", mqtt_server, mqtt_port,
                   mqtt_use_tls ? "TLS" : "PLAINTEXT");
@@ -514,6 +524,7 @@ void loop() {
 
     monitorHeap();
     checkMqttConnection();
+    otaCheckRollbackHealth();
 
     if (mqttClient.connected()) {
         mqttClient.loop();

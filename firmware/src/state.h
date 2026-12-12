@@ -25,8 +25,8 @@
 extern char mqtt_server[MQTT_BROKER_BUFFER_SIZE];
 extern int  mqtt_port;
 extern bool mqtt_use_tls;   // false = plaintext dev (tcp://), true = WiFiClientSecure
-extern const char* mqtt_user;
-extern const char* mqtt_password;
+extern char mqtt_user[MQTT_USER_BUFFER_SIZE];
+extern char mqtt_password[MQTT_PASS_BUFFER_SIZE];
 
 // ========================================
 // NTP
@@ -90,6 +90,7 @@ extern volatile EventReport pendingPrelim;
 extern volatile EventReport pendingReport;
 extern volatile bool eventTriggered;
 extern volatile bool rebootRequestReceived;
+extern volatile bool otaCheckRequested;
 
 // ========================================
 // SENSOR STATE

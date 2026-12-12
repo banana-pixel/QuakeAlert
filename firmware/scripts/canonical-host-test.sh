@@ -58,3 +58,9 @@ g++ -std=c++17 -Wall -Wextra -Werror -O1 \
     test/detector_host_test.cpp src/detector.cpp
 
 "$out/detector_host_test"
+
+g++ -std=c++17 -Wall -Wextra -Werror -O1 \
+    -o "$out/ota_verify_host_test" \
+    test/ota_verify_host_test.cpp src/ota_verify.cpp
+
+"$out/ota_verify_host_test"

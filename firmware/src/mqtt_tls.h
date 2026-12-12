@@ -13,6 +13,14 @@
 #ifndef QUAKEALERT_MQTT_TLS_H
 #define QUAKEALERT_MQTT_TLS_H
 
+#include <WiFiClientSecure.h>
+
+/**
+ * Memasang trust anchor (ISRG Root X1/X2 atau SECRET_MQTT_CA_CERT) pada
+ * WiFiClientSecure mana pun (MQTT maupun HTTPS OTA).
+ */
+void applyPinnedTlsCa(WiFiClientSecure& client);
+
 /**
  * Memasang trust anchor pada espClient. Dipanggil sekali dari setup(), SEBELUM
  * percobaan koneksi pertama — setCACert pada klien yang sudah terhubung tidak

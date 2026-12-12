@@ -21,6 +21,7 @@
 #include "state.h"
 #include "utils.h"
 #include "mqtt.h"
+#include "ota.h"
 #include "portal_validation.h"
 
 #include <WiFi.h>
@@ -307,6 +308,20 @@ void initWifi() {
                     p.putBool(NVS_KEY_MQTT_TLS, requestedTls);
 #endif
                 }
+                if (doc["mqtt_user"].is<const char*>()) {
+                    const char* mUser = doc["mqtt_user"] | "";
+                    const size_t uLen = strlen(mUser);
+                    if (uLen > 0 && uLen < MQTT_USER_BUFFER_SIZE) {
+                        p.putString(NVS_KEY_MQTT_USER, mUser);
+                    }
+                }
+                if (doc["mqtt_pass"].is<const char*>()) {
+                    const char* mPass = doc["mqtt_pass"] | "";
+                    const size_t pLen = strlen(mPass);
+                    if (pLen > 0 && pLen < MQTT_PASS_BUFFER_SIZE) {
+                        p.putString(NVS_KEY_MQTT_PASS, mPass);
+                    }
+                }
 
                 // Identitas efektif dikirim balik: wizard tidak perlu menebak
                 // apakah node memakai ID dari server atau ID hasil generate
@@ -499,6 +514,7 @@ void networkMaintenanceTask(void* pvParameters) {
 
         if (wifiConnected) {
             checkNtpSync();
+            otaMaintenanceTick();
         }
 
         vTaskDelay(pdMS_TO_TICKS(NETWORK_MAINTENANCE_INTERVAL_MS));

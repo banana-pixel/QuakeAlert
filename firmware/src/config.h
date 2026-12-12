@@ -15,7 +15,7 @@
 // 1. SYSTEM CONFIGURATION
 // ========================================
 #define WDT_TIMEOUT 30
-#define FIRMWARE_VERSION "7.0.0"
+#define FIRMWARE_VERSION "7.1.0"
 
 #define BOOT_SETTLING_TIME_MS 15000
 #define MAX_FRAGMENTATION_PERCENT 50.0f
@@ -78,8 +78,22 @@
 #define NVS_KEY_MQTT_BROKER "mqtt_broker"
 #define NVS_KEY_MQTT_PORT   "mqtt_port"
 #define NVS_KEY_MQTT_TLS    "mqtt_tls"
+#define NVS_KEY_MQTT_USER   "mqtt_user"
+#define NVS_KEY_MQTT_PASS   "mqtt_pass"
 // Ruang untuk hostname broker terpanjang yang masuk akal (mis. broker.quakealert.web.id).
 #define MQTT_BROKER_BUFFER_SIZE 128
+#define MQTT_USER_BUFFER_SIZE   40
+#define MQTT_PASS_BUFFER_SIZE   72
+
+// ========================================
+// 3b. SIGNED HTTPS OTA & ROLLBACK
+// ========================================
+#define OTA_MANIFEST_URL       "https://api.quakealert.web.id/firmware/manifest.json"
+#define OTA_ALLOWED_URL_PREFIX "https://api.quakealert.web.id/firmware/"
+#define OTA_CHECK_INTERVAL_MS  86400000UL
+#define OTA_VERIFY_TIMEOUT_MS  120000UL
+#define OTA_MAX_IMAGE_SIZE     1310720UL
+#define OTA_HTTP_TIMEOUT_MS    15000
 
 
 // ========================================

@@ -302,6 +302,35 @@ void sendMqttStartupMessage() {
     mqttPublishJson(topic, jsonBuffer, jsonLength);
 }
 
+void publishOtaStatus(const char* status, const char* detail) {
+    if (!mqttClient.connected() || status == nullptr) {
+        return;
+    }
+
+    char nodeId[STATION_ID_BUFFER_SIZE];
+    getStationIdCopy(nodeId, sizeof(nodeId));
+
+    StaticJsonDocument<MQTT_ALERT_JSON_CAPACITY> doc;
+    doc["event"]     = status;
+    doc["stationId"] = nodeId;
+    doc["version"]   = FIRMWARE_VERSION;
+    if (detail != nullptr && detail[0] != '\0') {
+        doc["detail"] = detail;
+    }
+
+    char jsonBuffer[MQTT_ALERT_BUFFER_SIZE];
+    size_t jsonLength = 0;
+    if (!serializeDocToBuffer(doc, jsonBuffer, sizeof(jsonBuffer), jsonLength)) {
+        return;
+    }
+
+    char topic[MQTT_TOPIC_BUFFER_SIZE];
+    if (buildTopic(topic, sizeof(topic), MQTT_TOPIC_SUFFIX_STATUS) == 0) {
+        return;
+    }
+    mqttPublishJson(topic, jsonBuffer, jsonLength);
+}
+
 void mqttCallback(char* topic, byte* payload, unsigned int length) {
     // Kanal command operasional: sensor/<id>/command.
     char commandTopic[MQTT_TOPIC_BUFFER_SIZE];
@@ -375,6 +404,9 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
 
     } else if (strcmp(message, "reboot") == 0) {
         rebootRequestReceived = true;
+
+    } else if (strcmp(message, "ota") == 0) {
+        otaCheckRequested = true;
 
     } else if (strcmp(message, "stats") == 0) {
         char nodeId[STATION_ID_BUFFER_SIZE];

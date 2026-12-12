@@ -25,24 +25,28 @@ constexpr unsigned long CLOCK_NOTICE_INTERVAL_MS = 10000;
 
 }  // namespace
 
-void configureMqttTls() {
+void applyPinnedTlsCa(WiFiClientSecure& client) {
 #if defined(SECRET_MQTT_ALLOW_INSECURE_TLS) && SECRET_MQTT_ALLOW_INSECURE_TLS
-    // Jalur dev melawan broker lokal yang sertifikatnya tidak dikenal siapa pun.
+    // Jalur dev melawan broker/server lokal yang sertifikatnya tidak dikenal siapa pun.
     // Sengaja berisik: build yang lolos ke lapangan dengan baris ini akan
     // mengatakannya di setiap boot.
-    espClient.setInsecure();
-    Serial.println("MQTT TLS: PERINGATAN - validasi sertifikat DIMATIKAN "
+    client.setInsecure();
+    Serial.println("TLS: PERINGATAN - validasi sertifikat DIMATIKAN "
                    "(SECRET_MQTT_ALLOW_INSECURE_TLS). Jangan pakai di lapangan.");
 #else
 #if defined(SECRET_MQTT_CA_CERT)
     // Broker dengan CA sendiri: PEM dari secrets.h menggantikan akar publik.
-    espClient.setCACert(SECRET_MQTT_CA_CERT);
-    Serial.println("MQTT TLS: memakai CA dari secrets.h");
+    client.setCACert(SECRET_MQTT_CA_CERT);
+    Serial.println("TLS: memakai CA dari secrets.h");
 #else
-    espClient.setCACert(MQTT_ROOT_CA_BUNDLE);
-    Serial.println("MQTT TLS: memakai akar ISRG (Let's Encrypt), verifikasi aktif");
+    client.setCACert(MQTT_ROOT_CA_BUNDLE);
+    Serial.println("TLS: memakai akar ISRG (Let's Encrypt), verifikasi aktif");
 #endif
 #endif
+}
+
+void configureMqttTls() {
+    applyPinnedTlsCa(espClient);
 }
 
 bool mqttTlsClockReady() {
