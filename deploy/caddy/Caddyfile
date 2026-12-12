@@ -36,6 +36,14 @@
 		-Server
 	}
 
+	# Signed HTTPS OTA firmware binaries & manifest (ESP32 fleet updates).
+	handle_path /firmware/* {
+		root * /srv/firmware
+		@manifest path /manifest.json
+		header @manifest Cache-Control "no-store"
+		file_server
+	}
+
 	# /ws adalah WebSocket alert (koneksi panjang, foreground app). Diberi blok
 	# sendiri karena timeout default proxy akan memutus koneksi idle — dan
 	# koneksi WS yang mati diam-diam berarti perangkat tidak menerima peringatan

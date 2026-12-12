@@ -76,6 +76,8 @@ deploy/mosquitto/staging-certs/
 # mount read-only di compose tidak dibuatkan Docker sebagai direktori milik root.
 deploy/secrets/*
 !deploy/secrets/.gitkeep
+deploy/firmware_ota/*
+!deploy/firmware_ota/.gitkeep
 
 # Staging deploy overrides — konfigurasi lokal, bukan production
 deploy/caddy/Caddyfile.staging
