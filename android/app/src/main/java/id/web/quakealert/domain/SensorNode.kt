@@ -39,7 +39,7 @@ data class SensorNode(
     val isAdminNode: Boolean = false,
     val lastPing: String?,
     val rssiDbm: Int?,
-    val latencyMs: Int?
+    val latencyMs: Int?,
 )
 
 /**
@@ -60,7 +60,7 @@ data class SensorNetworkSnapshot(
     /** Every station in range, pending ones included. */
     val nodes: List<SensorNode>,
     /** Whether the caller holds a stored position at all. */
-    val hasStoredLocation: Boolean
+    val hasStoredLocation: Boolean,
 )
 
 /**
@@ -84,5 +84,7 @@ data class ProvisionedNode(
     val provisioningSecret: String,
     val mqttBroker: String,
     val mqttPort: Int,
-    val mqttTls: Boolean
+    val mqttTls: Boolean,
+    val mqttUsername: String? = null,
+    val mqttPassword: String? = null,
 )

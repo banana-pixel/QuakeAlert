@@ -352,6 +352,8 @@ class AddSensorViewModel(application: Application) : AndroidViewModel(applicatio
                 mqttBroker = provisioned.mqttBroker,
                 mqttPort = provisioned.mqttPort,
                 mqttTls = provisioned.mqttTls,
+                mqttUser = provisioned.mqttUsername,
+                mqttPass = provisioned.mqttPassword,
             )
             nodeLink.sendConfig(payload).fold(
                 onSuccess = { echo ->

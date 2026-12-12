@@ -4,12 +4,12 @@
 
 package id.web.quakealert.data.network.mapper
 
+import id.web.quakealert.data.UnitSystem
 import id.web.quakealert.data.network.model.EventDto
 import id.web.quakealert.data.network.model.EventsResponseDto
 import id.web.quakealert.data.network.model.ProvisionResponseDto
 import id.web.quakealert.data.network.model.SensorDto
 import id.web.quakealert.data.network.model.WsAlertMessageDto
-import id.web.quakealert.data.UnitSystem
 import id.web.quakealert.domain.AlertType
 import id.web.quakealert.domain.EventState
 import id.web.quakealert.domain.EventStatus
@@ -32,7 +32,10 @@ import java.time.ZoneId
  */
 class MappersTest {
 
-    private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        explicitNulls = false
+    }
 
     private val jakarta: ZoneId = ZoneId.of("Asia/Jakarta")
 
@@ -44,7 +47,7 @@ class MappersTest {
         pga: Double = 61.5,
         mmi: String = "V",
         intensityLabel: String = "moderate",
-        createdAt: String = "2026-06-20T00:19:18Z"
+        createdAt: String = "2026-06-20T00:19:18Z",
     ) = EventDto(
         eventId = "evt-1",
         status = status,
@@ -55,8 +58,9 @@ class MappersTest {
         longitude = 107.61910,
         locationName = "Bandung, West Java, ID",
         triggeredNodesCount = 3,
-        createdAt = createdAt
+        createdAt = createdAt,
     )
+
     @Test
     fun `event dto maps to domain in canonical units`() {
         val event = eventDto().toDomain()
@@ -88,11 +92,11 @@ class MappersTest {
         // Blank label → the server's own 137.2 gal boundary decides.
         assertEquals(
             MmiSeverity.SEVERE,
-            eventDto(intensityLabel = "", pga = 137.2).toDomain().severity()
+            eventDto(intensityLabel = "", pga = 137.2).toDomain().severity(),
         )
         assertEquals(
             MmiSeverity.MODERATE,
-            eventDto(intensityLabel = "", pga = 137.1).toDomain().severity()
+            eventDto(intensityLabel = "", pga = 137.1).toDomain().severity(),
         )
     }
 
@@ -101,7 +105,7 @@ class MappersTest {
         val item = eventDto().toDomain().toHistoryItem(
             userLocation = user,
             zone = jakarta,
-            now = Instant.parse("2026-06-20T00:29:18Z")
+            now = Instant.parse("2026-06-20T00:29:18Z"),
         )
 
         assertEquals("20 Jun 2026", item.date)
@@ -121,7 +125,7 @@ class MappersTest {
         val item = eventDto().toDomain().toHistoryItem(
             userLocation = null,
             zone = jakarta,
-            now = Instant.parse("2026-06-20T00:29:18Z")
+            now = Instant.parse("2026-06-20T00:29:18Z"),
         )
 
         // Not 0: "0 km Away" reads as *at the epicentre*, which is the most
@@ -136,7 +140,7 @@ class MappersTest {
         val item = eventDto().toDomain().toHistoryItem(
             userLocation = UserLocation(latitude = -6.20880, longitude = 106.84560),
             zone = jakarta,
-            now = Instant.parse("2026-06-20T00:19:18Z")
+            now = Instant.parse("2026-06-20T00:19:18Z"),
         )
 
         assertTrue(item.distanceLabel(UnitSystem.METRIC).endsWith(" km Away"))
@@ -149,7 +153,7 @@ class MappersTest {
         val item = eventDto().toDomain().toHistoryItem(
             userLocation = UserLocation(latitude = -6.20880, longitude = 106.84560),
             zone = jakarta,
-            now = Instant.parse("2026-06-20T00:19:18Z")
+            now = Instant.parse("2026-06-20T00:19:18Z"),
         )
         assertTrue("expected ~118 km, was ${item.distanceKm}", item.distanceKm in 113..123)
     }
@@ -216,7 +220,7 @@ class MappersTest {
         // Case-insensitive so a server-side casing change is not an outage.
         assertEquals(
             AlertType.EVENT_RESOLVED,
-            wsDto(type = "event_resolved").toDomainOrNull()?.type
+            wsDto(type = "event_resolved").toDomainOrNull()?.type,
         )
     }
 
@@ -266,7 +270,7 @@ class MappersTest {
         assertEquals(
             EventState.UNCONFIRMED,
             wsDto(type = "EARTHQUAKE_ADVISORY").copy(eventState = "unconfirmed")
-                .toDomainOrNull()?.eventState
+                .toDomainOrNull()?.eventState,
         )
     }
 
@@ -301,7 +305,7 @@ class MappersTest {
             lastPing = null,
             rssiDbm = null,
             latencyMs = null,
-            verified = true
+            verified = true,
         ).toDomain().toStationItem()
 
         assertEquals(SensorStatus.OFFLINE, station.status)
@@ -322,7 +326,7 @@ class MappersTest {
             lastPing = "33s ago",
             rssiDbm = -61,
             latencyMs = 2,
-            verified = true
+            verified = true,
         ).toDomain()
 
         assertTrue(!degraded.online)
@@ -351,10 +355,32 @@ class MappersTest {
         assertEquals("broker.quakealert.id", node.mqttBroker)
         assertEquals(8883, node.mqttPort)
         assertTrue(node.mqttTls)
+        assertNull(node.mqttUsername)
+        assertNull(node.mqttPassword)
     }
 
     @Test
-    fun `an unverified station is pending before it is online or offline`() {        // Migration 000005: trust is asked before health. A provisioned node that
+    fun `provision response maps optional per-node mqtt credentials`() {
+        val body = """
+            {
+              "station_id": "NODE-163A149F",
+              "provisioning_secret": "sec_9f2c1d7a8b4e5f60a1b2c3d4e5f6a7b8",
+              "mqtt_broker": "broker.quakealert.web.id",
+              "mqtt_port": 8883,
+              "mqtt_tls": true,
+              "mqtt_username": "NODE-163A149F",
+              "mqtt_password": "per-node-mqtt-password"
+            }
+        """.trimIndent()
+
+        val node = json.decodeFromString<ProvisionResponseDto>(body).toDomain()
+
+        assertEquals("NODE-163A149F", node.mqttUsername)
+        assertEquals("per-node-mqtt-password", node.mqttPassword)
+    }
+
+    @Test
+    fun `an unverified station is pending before it is online or offline`() { // Migration 000005: trust is asked before health. A provisioned node that
         // heartbeats is still Pending — never Online — until an operator confirms it.
         val awaiting = SensorDto(
             stationId = "NODE-D",
@@ -366,7 +392,7 @@ class MappersTest {
             lastPing = "3s ago",
             rssiDbm = -55,
             latencyMs = 1,
-            verified = false
+            verified = false,
         ).toDomain().toStationItem()
         assertEquals(SensorStatus.PENDING, awaiting.status)
 
@@ -377,7 +403,7 @@ class MappersTest {
             locationName = "Cimahi, West Java, ID",
             status = "Online",
             lastPing = "3s ago",
-            verified = false
+            verified = false,
         ).toDomain().toStationItem()
         assertEquals(SensorStatus.PENDING, mislabeled.status)
     }
@@ -394,7 +420,7 @@ class MappersTest {
             lastPing = "33s ago",
             rssiDbm = -61,
             latencyMs = 2,
-            verified = true
+            verified = true,
         ).toDomain().toStationItem()
 
         assertEquals(-6.9175, located.latitude!!, 1e-6)
@@ -411,7 +437,7 @@ class MappersTest {
             lastPing = null,
             rssiDbm = null,
             latencyMs = null,
-            verified = true
+            verified = true,
         ).toDomain().toStationItem()
 
         assertEquals(null, unlocated.latitude)
@@ -500,14 +526,14 @@ class MappersTest {
     @Test
     fun `event_state case-insensitive mapping`() {
         // Server sends uppercase; guard against case variation in future.
-        assertEquals(EventState.RESOLVED,  phase3EventDto().copy(eventState = "RESOLVED").toDomain().eventState)
+        assertEquals(EventState.RESOLVED, phase3EventDto().copy(eventState = "RESOLVED").toDomain().eventState)
         assertEquals(EventState.CANCELLED, phase3EventDto().copy(eventState = "CANCELLED").toDomain().eventState)
         assertEquals(EventState.CONFIRMED, phase3EventDto().copy(eventState = "confirmed").toDomain().eventState)
     }
 
     private fun wsDto(
         type: String = "EARTHQUAKE_ALERT",
-        eventId: String = "evt-1"
+        eventId: String = "evt-1",
     ) = WsAlertMessageDto(
         type = type,
         eventId = eventId,
@@ -518,6 +544,6 @@ class MappersTest {
         centroidLon = 107.61910,
         locationName = "Bandung, West Java, ID",
         timestamp = 1781913558000L,
-        nodeCount = 3
+        nodeCount = 3,
     )
 }

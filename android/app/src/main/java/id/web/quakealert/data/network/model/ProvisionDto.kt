@@ -21,7 +21,7 @@ data class ProvisionRequestDto(
     @SerialName("sensor_model") val sensorModel: String,
     @SerialName("location_name") val locationName: String,
     @SerialName("latitude") val latitude: Double,
-    @SerialName("longitude") val longitude: Double
+    @SerialName("longitude") val longitude: Double,
 )
 
 /**
@@ -39,7 +39,9 @@ data class ProvisionResponseDto(
     @SerialName("provisioning_secret") val provisioningSecret: String,
     @SerialName("mqtt_broker") val mqttBroker: String,
     @SerialName("mqtt_port") val mqttPort: Int,
-    @SerialName("mqtt_tls") val mqttTls: Boolean = true
+    @SerialName("mqtt_tls") val mqttTls: Boolean = true,
+    @SerialName("mqtt_username") val mqttUsername: String? = null,
+    @SerialName("mqtt_password") val mqttPassword: String? = null,
 )
 
 /**
@@ -54,5 +56,5 @@ data class ProvisionResponseDto(
 @Serializable
 data class RevokeNodeRequestDto(
     @SerialName("station_id") val stationId: String,
-    @SerialName("provisioning_secret") val provisioningSecret: String
+    @SerialName("provisioning_secret") val provisioningSecret: String,
 )

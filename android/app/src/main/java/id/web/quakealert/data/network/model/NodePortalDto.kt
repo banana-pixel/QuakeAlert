@@ -24,7 +24,9 @@ data class NodePortalConfigDto(
     @SerialName("station_id") val stationId: String? = null,
     @SerialName("mqtt_broker") val mqttBroker: String? = null,
     @SerialName("mqtt_port") val mqttPort: Int? = null,
-    @SerialName("mqtt_tls") val mqttTls: Boolean? = null
+    @SerialName("mqtt_tls") val mqttTls: Boolean? = null,
+    @SerialName("mqtt_user") val mqttUser: String? = null,
+    @SerialName("mqtt_pass") val mqttPass: String? = null,
 )
 
 /**
@@ -36,5 +38,5 @@ data class NodePortalConfigDto(
 data class NodePortalConfigResponseDto(
     @SerialName("status") val status: String,
     @SerialName("message") val message: String? = null,
-    @SerialName("station_id") val stationId: String? = null
+    @SerialName("station_id") val stationId: String? = null,
 )

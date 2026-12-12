@@ -1730,6 +1730,14 @@ components:
         mqtt_tls:
           type: boolean
           example: true
+        mqtt_username:
+          type: string
+          description: Username MQTT per-node (opsional; hadir bila Dynamic Security aktif).
+          example: NODE-163A149F
+        mqtt_password:
+          type: string
+          description: Password MQTT per-node sekali-tampil (opsional; hadir bila Dynamic Security aktif).
+          example: 0123456789abcdef0123456789abcdef0123456789abcdef
 
     RevokeRequest:
       type: object

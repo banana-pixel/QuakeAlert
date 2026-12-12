@@ -4,9 +4,9 @@
 
 package id.web.quakealert.data.network.mapper
 
+import id.web.quakealert.data.network.model.ProvisionResponseDto
 import id.web.quakealert.data.network.model.SensorDto
 import id.web.quakealert.domain.ProvisionedNode
-import id.web.quakealert.data.network.model.ProvisionResponseDto
 import id.web.quakealert.domain.SensorNode
 import id.web.quakealert.ui.sensors.SensorStationItem
 import id.web.quakealert.ui.sensors.SensorStatus
@@ -41,7 +41,7 @@ fun SensorDto.toDomain(): SensorNode = SensorNode(
     isAdminNode = isAdminNode,
     lastPing = lastPing?.takeIf { it.isNotBlank() },
     rssiDbm = rssiDbm,
-    latencyMs = latencyMs
+    latencyMs = latencyMs,
 )
 
 fun List<SensorDto>.toDomain(): List<SensorNode> = map { it.toDomain() }
@@ -57,7 +57,9 @@ fun ProvisionResponseDto.toDomain(): ProvisionedNode = ProvisionedNode(
     provisioningSecret = provisioningSecret,
     mqttBroker = mqttBroker,
     mqttPort = mqttPort,
-    mqttTls = mqttTls
+    mqttTls = mqttTls,
+    mqttUsername = mqttUsername,
+    mqttPassword = mqttPassword,
 )
 
 /**
@@ -91,8 +93,8 @@ fun SensorNode.toStationItem(): SensorStationItem = SensorStationItem(
     telemetry = SensorTelemetry(
         lastPing = "Last Ping : ${lastPing.orDash()}",
         rssi = "RSSI : ${rssiDbm?.toString().orDash()} dBm",
-        latency = "Latency : ${latencyMs?.toString().orDash()} ms"
-    )
+        latency = "Latency : ${latencyMs?.toString().orDash()} ms",
+    ),
 )
 
 fun List<SensorNode>.toStationItems(): List<SensorStationItem> = map { it.toStationItem() }
@@ -100,5 +102,4 @@ fun List<SensorNode>.toStationItems(): List<SensorStationItem> = map { it.toStat
 /** See the coordinate comment in [toStationItem]. */
 private fun SensorNode.hasNoFix(): Boolean = latitude == 0.0 && longitude == 0.0
 
-private fun String?.orDash(): String =
-    this?.takeIf { it.isNotBlank() } ?: QuakeFormat.UNAVAILABLE
+private fun String?.orDash(): String = this?.takeIf { it.isNotBlank() } ?: QuakeFormat.UNAVAILABLE
