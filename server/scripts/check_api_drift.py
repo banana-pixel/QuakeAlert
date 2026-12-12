@@ -74,9 +74,9 @@ ROUTER = "server/internal/api/router.go"
 # (schema name, Go struct name, Go source file): the DTOs whose wire shape
 # the gate pins. Extend this table -- not the check logic -- for new DTOs.
 DTO_TABLE = [
-    ("RerollResponse", "rerollResponse", "server/internal/api/api.go"),
-    ("UpdateLocationResponse", "updateLocationResponse", "server/internal/api/api.go"),
-    ("Station", "stationDTO", "server/internal/api/api.go"),
+    ("RerollResponse", "rerollResponse", "server/internal/api/api_users.go"),
+    ("UpdateLocationResponse", "updateLocationResponse", "server/internal/api/api_users.go"),
+    ("Station", "stationDTO", "server/internal/api/api_nodes.go"),
     ("TestAlertResponse", "testAlertResponse", "server/internal/api/testalert.go"),
     ("CreateTestAlertRequest", "createTestAlertRequest", "server/internal/api/testalert.go"),
     ("CreatePrelimTestRequest", "prelimBenchRequest", "server/internal/api/prelim_bench.go"),
@@ -194,10 +194,10 @@ def check_station_enum(root):
     schemas = (doc.get("components") or {}).get("schemas") or {}
     status = ((schemas.get("Station") or {}).get("properties") or {}).get("status") or {}
     enum = status.get("enum") or []
-    src = (root / "server/internal/api/api.go").read_text()
+    src = (root / "server/internal/api/api_nodes.go").read_text()
     body = func_body(src, r"\(s \*Server\) HandleListSensors")
     if body is None:
-        fail("HandleListSensors tidak ditemukan di api.go")
+        fail("HandleListSensors tidak ditemukan di api_nodes.go")
         return
     emitted = set(re.findall(r'\bstatus\s*(?::=|=)\s*"([A-Za-z]+)"', body))
     if not emitted:
