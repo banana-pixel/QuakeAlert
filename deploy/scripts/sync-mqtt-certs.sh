@@ -22,7 +22,8 @@
 # =============================================================================
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
+SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
+cd "$SCRIPT_DIR/.."
 
 ENV_FILE=${ENV_FILE:-.env.prod}
 COMPOSE=${COMPOSE:-docker compose -f docker-compose.prod.yml --env-file "$ENV_FILE"}
@@ -36,7 +37,25 @@ fi
 
 CERT_DIR=mosquitto/certs
 STAGE=$(mktemp -d)
-trap 'rm -rf "$STAGE"' EXIT
+if [ -z "${HEALTHCHECKS_CERTSYNC_URL:-}" ] && [ -f "$ENV_FILE" ]; then
+    HEALTHCHECKS_CERTSYNC_URL=$(grep -E '^HEALTHCHECKS_CERTSYNC_URL=' "$ENV_FILE" | tail -n1 | cut -d= -f2- | tr -d '"'"'"'' || true)
+fi
+HEALTHCHECKS_CERTSYNC_URL=${HEALTHCHECKS_CERTSYNC_URL:-}
+if [ -n "$HEALTHCHECKS_CERTSYNC_URL" ]; then
+    curl -fsS -m 10 --retry 2 "${HEALTHCHECKS_CERTSYNC_URL%/}/start" >/dev/null 2>&1 || true
+fi
+
+cleanup() {
+    local rc=$?
+    rm -rf "$STAGE"
+    if [ "$rc" -ne 0 ]; then
+        if [ -n "${HEALTHCHECKS_CERTSYNC_URL:-}" ]; then
+            curl -fsS -m 10 --retry 2 "${HEALTHCHECKS_CERTSYNC_URL%/}/fail" >/dev/null 2>&1 || true
+        fi
+        "$SCRIPT_DIR/notify-alert.sh" CRITICAL "MQTT Cert Sync Failed" "sync-mqtt-certs.sh exited with code $rc" || true
+    fi
+}
+trap cleanup EXIT
 
 # Path penyimpanan sertifikat Caddy untuk direktori ACME produksi Let's Encrypt.
 REMOTE="/data/caddy/certificates/acme-v02.api.letsencrypt.org-directory/${MQTT_DOMAIN}"
@@ -62,6 +81,9 @@ mkdir -p "$CERT_DIR"
 if cmp -s "$STAGE/server.crt" "$CERT_DIR/server.crt" &&
    cmp -s "$STAGE/server.key" "$CERT_DIR/server.key"; then
     echo "[certsync] tidak ada perubahan; broker tidak di-reload"
+    if [ -n "$HEALTHCHECKS_CERTSYNC_URL" ]; then
+        curl -fsS -m 10 --retry 2 "${HEALTHCHECKS_CERTSYNC_URL%/}" >/dev/null 2>&1 || true
+    fi
     exit 0
 fi
 
@@ -75,3 +97,6 @@ echo "[certsync] sertifikat diperbarui; memuat ulang mosquitto"
 # SIGHUP memuat ulang konfigurasi DAN sertifikat tanpa memutus koneksi yang ada.
 $COMPOSE kill -s HUP mosquitto
 echo "[certsync] selesai"
+if [ -n "$HEALTHCHECKS_CERTSYNC_URL" ]; then
+    curl -fsS -m 10 --retry 2 "${HEALTHCHECKS_CERTSYNC_URL%/}" >/dev/null 2>&1 || true
+fi

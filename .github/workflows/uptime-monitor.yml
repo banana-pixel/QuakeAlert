@@ -1,0 +1,79 @@
+name: Uptime Monitor
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: uptime-monitor
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: External API & TLS Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check /healthz, /api/v1/app/version, and TLS expiry
+        env:
+          DISCORD_URL: ${{ secrets.ALERT_DISCORD_WEBHOOK_URL }}
+          TG_TOKEN: ${{ secrets.ALERT_TELEGRAM_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.ALERT_TELEGRAM_CHAT_ID }}
+        run: |
+          set -euo pipefail
+          FAILS=()
+
+          hz=$(curl -fsS --max-time 10 "https://api.quakealert.web.id/healthz" || true)
+          if [ -z "$hz" ]; then
+            FAILS+=("GET /healthz unreachable")
+          else
+            ok=$(python3 -c 'import json,sys; d=json.loads(sys.argv[1]); print("ok" if d.get("status")=="ok" and d.get("database")=="ok" and d.get("mqtt")=="ok" else "bad")' "$hz" 2>/dev/null || echo "bad")
+            if [ "$ok" != "ok" ]; then
+              FAILS+=("GET /healthz degraded: $hz")
+            fi
+          fi
+
+          if ! curl -fsS --max-time 10 "https://api.quakealert.web.id/api/v1/app/version" >/dev/null; then
+            FAILS+=("GET /api/v1/app/version failed")
+          fi
+
+          check_tls() {
+            local host=$1
+            local port=$2
+            local enddate
+            enddate=$(openssl s_client -servername "$host" -connect "${host}:${port}" </dev/null 2>/dev/null \
+              | openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2- || true)
+            if [ -z "$enddate" ]; then
+              FAILS+=("TLS ${host}:${port} unreachable")
+              return
+            fi
+            local days_left=$(( ( $(date -d "$enddate" +%s) - $(date +%s) ) / 86400 ))
+            if [ "$days_left" -lt 14 ]; then
+              FAILS+=("TLS ${host}:${port} expires in ${days_left}d")
+            fi
+          }
+          check_tls "api.quakealert.web.id" 443
+          check_tls "broker.quakealert.web.id" 8883
+
+          if [ "${#FAILS[@]}" -eq 0 ]; then
+            echo "All external uptime & TLS checks passed."
+            exit 0
+          fi
+
+          MSG="[QuakeAlert][CRITICAL] External Uptime Monitor Failed
+          $(printf '%s\n' "${FAILS[@]}")
+          UTC: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          echo "$MSG" >&2
+
+          if [ -n "${DISCORD_URL:-}" ]; then
+            PAYLOAD=$(python3 -c 'import json,sys; print(json.dumps({"content": sys.argv[1]}))' "$MSG" 2>/dev/null || true)
+            [ -n "$PAYLOAD" ] && curl -fsS --max-time 10 -H "Content-Type: application/json" -d "$PAYLOAD" "$DISCORD_URL" >/dev/null || true
+          fi
+          if [ -n "${TG_TOKEN:-}" ] && [ -n "${TG_CHAT_ID:-}" ]; then
+            curl -fsS --max-time 10 -d "chat_id=${TG_CHAT_ID}" --data-urlencode "text=${MSG}" \
+              "https://api.telegram.org/bot${TG_TOKEN}/sendMessage" >/dev/null || true
+          fi
+          exit 1

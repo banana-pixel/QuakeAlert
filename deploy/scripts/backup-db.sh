@@ -4,7 +4,8 @@
 
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
+SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
+cd "$SCRIPT_DIR/.."
 
 BACKUP_DIR=${BACKUP_DIR:-/var/backups/quakealert}
 RETENTION_DAYS=${RETENTION_DAYS:-14}
@@ -24,6 +25,14 @@ if [ -z "${BACKUP_ENCRYPTION_KEY:-}" ] && [ -f "$ENV_FILE" ]; then
 fi
 : "${BACKUP_ENCRYPTION_KEY:?BACKUP_ENCRYPTION_KEY belum di-set di env atau $ENV_FILE}"
 
+if [ -z "${HEALTHCHECKS_BACKUP_URL:-}" ] && [ -f "$ENV_FILE" ]; then
+    HEALTHCHECKS_BACKUP_URL=$(grep -E '^HEALTHCHECKS_BACKUP_URL=' "$ENV_FILE" | tail -n1 | cut -d= -f2- | tr -d '"'"'"'' || true)
+fi
+HEALTHCHECKS_BACKUP_URL=${HEALTHCHECKS_BACKUP_URL:-}
+if [ -n "$HEALTHCHECKS_BACKUP_URL" ]; then
+    curl -fsS -m 10 --retry 2 "${HEALTHCHECKS_BACKUP_URL%/}/start" >/dev/null 2>&1 || true
+fi
+
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
 OUT="$BACKUP_DIR/quakealert_${STAMP}.sql.gz"
 TMP="${OUT}.tmp"
@@ -34,7 +43,14 @@ CFG_TMP="${CFG_OUT}.tmp"
 ENC_CFG_OUT="${CFG_OUT}.gpg"
 
 cleanup() {
+    local rc=$?
     rm -f "$TMP" "$CFG_TMP" "$OUT" "$CFG_OUT"
+    if [ "$rc" -ne 0 ]; then
+        if [ -n "${HEALTHCHECKS_BACKUP_URL:-}" ]; then
+            curl -fsS -m 10 --retry 2 "${HEALTHCHECKS_BACKUP_URL%/}/fail" >/dev/null 2>&1 || true
+        fi
+        "$SCRIPT_DIR/notify-alert.sh" CRITICAL "Backup DB Failed" "backup-db.sh exited with code $rc" || true
+    fi
 }
 trap cleanup EXIT
 
@@ -75,4 +91,8 @@ if command -v rclone >/dev/null 2>&1 && rclone listremotes 2>/dev/null | grep -q
     rclone delete "${R2_REMOTE}:${R2_BUCKET}/db/" --min-age "$R2_RETENTION" --s3-no-check-bucket >/dev/null 2>&1 || true
     rclone delete "${R2_REMOTE}:${R2_BUCKET}/config/" --min-age "$R2_RETENTION" --s3-no-check-bucket >/dev/null 2>&1 || true
     echo "[backup-db] upload ke ${R2_REMOTE}:${R2_BUCKET} selesai"
+fi
+
+if [ -n "$HEALTHCHECKS_BACKUP_URL" ]; then
+    curl -fsS -m 10 --retry 2 "${HEALTHCHECKS_BACKUP_URL%/}" >/dev/null 2>&1 || true
 fi
