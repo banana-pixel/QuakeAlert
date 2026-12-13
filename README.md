@@ -22,9 +22,9 @@ The project exists to explore low-cost, community-deployable early warning. A fe
 
 When the ground shakes near a sensor, the system moves through four stages:
 
-1. **Sense.** An ESP32 board with an MPU6050 accelerometer continuously monitors ground motion with an STA/LTA onset detector. On a confirmed onset it publishes signed trigger messages. See [`firmware/README.md`](firmware/README.md) for wiring and flashing instructions.
+1. **Sense.** An ESP32 board with an MPU6050 accelerometer samples ground motion at 100 Hz, applies a 0.5–10 Hz Butterworth bandpass filter, and runs an STA/LTA onset detector. On a confirmed onset it publishes signed trigger messages. See [`firmware/README.md`](firmware/README.md) for wiring and flashing instructions.
 2. **Verify.** The Go server checks each trigger's HMAC signature, rejects replays and stale data, and correlates independent observations.
-3. **Track.** Verified triggers advance an event lifecycle (detected → unconfirmed → confirmed → resolved / cancelled) with durable state in PostGIS.
+3. **Track.** Verified triggers advance an event lifecycle (detected → unconfirmed → confirmed → resolved / cancelled) with durable state in PostGIS. An event is confirmed only when at least two verified nodes in independent 5 km cells agree within a 20 s correlation window.
 4. **Warn.** Confirmed events are dispatched over WebSocket and Firebase Cloud Messaging; the Android app raises a full-screen alert, including a trusted-local path for the designated Admin Node's area.
 
 ## Screenshots
@@ -54,10 +54,11 @@ flowchart LR
     Server -->|WebSocket| Android[Android app]
     Server -->|FCM| Android
     Android -->|provisioning API| Server
+    Server -.->|/firmware manifest + .bin via Caddy| ESP32
 ```
 
 - **Transport.** Nodes publish to `sensor/+/trigger` and `sensor/+/heartbeat` (QoS 0 from the device; the server subscribes with a persistent QoS 1 session). Payloads follow [`contracts/mqtt/`](contracts/mqtt/).
-- **Trust.** Each node holds a per-device HMAC secret, provisioned encrypted and verified server-side; an operator-verified Admin Node serves as the trusted reference station.
+- **Trust.** Each node holds a per-device HMAC secret, provisioned encrypted and verified server-side; an operator-verified Admin Node serves as the trusted reference station. Each node also gets its own MQTT account and topic ACL via Mosquitto Dynamic Security, created at provisioning and removed on revocation.
 - **API.** The server exposes REST (`/healthz`, anonymous auth, node provisioning, event history, sensor status, broadcasts, community chat, operator admin routes) and a WebSocket stream, described in [`contracts/openapi/`](contracts/openapi/).
 - **Canonical units.** PGA in gal, timestamps in milliseconds epoch UTC, distances in km.
 
@@ -82,7 +83,7 @@ flowchart LR
 
 Implemented and covered by the current tree and its tests:
 
-- STA/LTA onset detection on-device with peak-hold `PRELIM` / `FINAL` trigger publishes sharing one observation sequence.
+- On-device STA/LTA onset detection behind a 0.5–10 Hz Butterworth bandpass filter, with peak-hold `PRELIM` / `FINAL` trigger publishes sharing one observation sequence.
 - TLS MQTT ingest with per-node HMAC verification, anti-replay, and clock-skew rejection.
 - Multi-stage event lifecycle with durable PostGIS state, replay, and timeline reads.
 - Operator workflow: node provisioning, pending/verified states, Admin Node designation and revocation.
@@ -90,6 +91,10 @@ Implemented and covered by the current tree and its tests:
 - Android client with live sensor map, warning UI, drill/test mode, community chat, background delivery, and offline-tolerant WebSocket reconnect.
 - Community chat channels and messages with operator moderation (delete/mute).
 - Device provisioning flow: SoftAP setup portal, server-issued node identity, NVS-backed configuration.
+- Per-node MQTT credentials and ACLs (Mosquitto Dynamic Security), handed to the device during provisioning.
+- Signed HTTPS OTA firmware updates: ECDSA P-256 signed manifest, SHA-256 verification, downgrade protection, deferral during seismic events, and automatic rollback if the new image fails a 120 s health check. See [`docs/FIRMWARE_OTA_RUNBOOK.md`](docs/FIRMWARE_OTA_RUNBOOK.md).
+- Android session token encrypted at rest with Android Keystore.
+- Operations: GPG AES-256 encrypted daily database/secret backups to Cloudflare R2, a 5-minute VPS watchdog, a 15-minute external uptime check on GitHub Actions, Healthchecks.io dead-man's switches, and Telegram/Discord alerts. See [`docs/MONITORING_RUNBOOK.md`](docs/MONITORING_RUNBOOK.md).
 - Anonymous JWT auth, admin-key operator routes, rate limiting, and structured observability on the server.
 
 ## Getting started
@@ -123,6 +128,8 @@ pio run                                   # build
 # pio run -t upload                       # flash (requires connected hardware)
 ```
 
+Only the first flash needs USB. Nodes running firmware `7.1.2` or newer update themselves over Wi-Fi from signed releases; see [`docs/FIRMWARE_OTA_RUNBOOK.md`](docs/FIRMWARE_OTA_RUNBOOK.md).
+
 Device setup (SoftAP portal, node identity, first boot) is described in [`firmware/AUDIT.md`](firmware/AUDIT.md) and [`docs/ESP32_SYSTEM_DESIGN.md`](docs/ESP32_SYSTEM_DESIGN.md).
 
 ### Android
@@ -141,7 +148,7 @@ All secrets (database password, master key, JWT secret, admin key, MQTT password
 ## Testing
 
 - Server: `cd server && go test -race -count=1 ./...` (plus `go vet ./...`).
-- Firmware: host-side canonical/onset tests via `firmware/scripts/canonical-host-test.sh`; on-device behavior is validated on the bench.
+- Firmware: host-side canonical, onset, detector (including bandpass filter), portal-validation, and OTA-verification tests via `firmware/scripts/canonical-host-test.sh`; on-device behavior is validated on the bench.
 - Android: `./gradlew testDebugUnitTest` from `android/`.
 - Contract conformance: `bash server/scripts/check_contracts.sh`.
 
@@ -152,6 +159,9 @@ Automated tests verify engineering behavior (parsing, verification, lifecycle, A
 - [System specification](docs/SYSTEM_SPEC.md) and [client specification](docs/CLIENT_SPEC.md)
 - [ESP32 system design](docs/ESP32_SYSTEM_DESIGN.md) and [firmware audit/provisioning notes](firmware/AUDIT.md)
 - [Firebase setup](docs/FIREBASE_SETUP.md)
+- [Hardware onboarding](docs/HARDWARE_ONBOARDING.md) and [operator node SOP](docs/OPERATOR_NODE_SOP.md)
+- [Firmware OTA runbook](docs/FIRMWARE_OTA_RUNBOOK.md) and [monitoring runbook](docs/MONITORING_RUNBOOK.md)
+- [Multi-instance scaling design (ADR-0005)](docs/adr/0005-multi-instance-scaling-design.md)
 - [Server deployment](deploy/README.md)
 - [Security policy](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 - [Licensing map](LICENSING.md) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Trademark policy](TRADEMARK.md)
@@ -175,7 +185,7 @@ Contributions are welcome under the project's contribution guidelines - see [CON
 
 ## Project status and limitations
 
-**Verified.** Multi-component builds (server, firmware, Android) pass with automated unit, contract, and host-side tests; MQTT/TLS ingest with HMAC verification, node provisioning and verification, Admin Node workflow, database migrations, and the licensed release structure have been exercised against live staging/production infrastructure.
+**Verified.** Multi-component builds (server, firmware, Android) pass with automated unit, contract, and host-side tests; MQTT/TLS ingest with HMAC verification, node provisioning and verification, Admin Node workflow, database migrations, and the licensed release structure have been exercised against live staging/production infrastructure. Signed Wi-Fi OTA updates with automatic rollback, per-node MQTT credential provisioning and revocation, and encrypted off-site backups have also been verified on live hardware and production.
 
 **Not yet established.** Real seismic-event performance (detection reliability, warning lead time, false-alarm rate), background notification behavior across device states and networks at scale, and long-term sensor stability remain field-validation work. Treat any warning from this system as supplementary until such evidence exists.
 
