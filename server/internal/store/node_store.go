@@ -241,6 +241,11 @@ type PendingNode struct {
 
 // ListUnverifiedNodes mengembalikan seluruh node yang menunggu konfirmasi
 // operator, terbaru dulu. Dipakai endpoint admin GET /api/v1/admin/nodes/pending.
+const (
+	maxPendingNodesLimit = 500
+	maxSensorsListLimit  = 500
+)
+
 func (s *Store) ListUnverifiedNodes(ctx context.Context) ([]PendingNode, error) {
 	const q = `
 		SELECT station_id, sensor_model, location_name,
@@ -249,8 +254,9 @@ func (s *Store) ListUnverifiedNodes(ctx context.Context) ([]PendingNode, error) 
 		       created_at
 		FROM iot_nodes
 		WHERE NOT verified
-		ORDER BY created_at DESC`
-	rows, err := s.pool.Query(ctx, q)
+		ORDER BY created_at DESC
+		LIMIT $1`
+	rows, err := s.pool.Query(ctx, q, maxPendingNodesLimit)
 	if err != nil {
 		return nil, fmt.Errorf("query unverified nodes: %w", err)
 	}
@@ -303,16 +309,38 @@ func (s *Store) DeleteUnverifiedNode(ctx context.Context, stationID string) (boo
 // pada basis data yang sudah bersih menghapus 0 baris. Mengembalikan jumlah
 // baris terhapus untuk observability; tidak ada field secret yang disentuh.
 func (s *Store) PurgeAbandonedPendingNodes(ctx context.Context, olderThan time.Duration) (int64, error) {
+	ids, err := s.PurgeAbandonedPendingNodeIDs(ctx, olderThan)
+	return int64(len(ids)), err
+}
+
+// PurgeAbandonedPendingNodeIDs menghapus node pending terlantar dan
+// mengembalikan daftar station_id yang terhapus supaya pemanggil dapat ikut
+// membersihkan kredensial MQTT di Mosquitto DynSec.
+func (s *Store) PurgeAbandonedPendingNodeIDs(ctx context.Context, olderThan time.Duration) ([]string, error) {
 	const q = `
 		DELETE FROM iot_nodes
 		WHERE verified = FALSE
 		  AND created_at < NOW() - $1::interval
-		  AND (last_heartbeat IS NULL OR last_heartbeat < created_at + interval '90 seconds')`
-	tag, err := s.pool.Exec(ctx, q, olderThan.String())
+		  AND (last_heartbeat IS NULL OR last_heartbeat < created_at + interval '90 seconds')
+		RETURNING station_id`
+	rows, err := s.pool.Query(ctx, q, olderThan.String())
 	if err != nil {
-		return 0, fmt.Errorf("purge abandoned pending nodes: %w", err)
+		return nil, fmt.Errorf("purge abandoned pending nodes: %w", err)
 	}
-	return tag.RowsAffected(), nil
+	defer rows.Close()
+
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("scan purged station_id: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate purged station_ids: %w", err)
+	}
+	return ids, nil
 }
 
 // SetNodeVerified mengubah status verifikasi node. Mengembalikan false bila
@@ -373,8 +401,9 @@ func (s *Store) ListSensorsWithin(ctx context.Context, lat, lon float64, rangeKm
 		FROM iot_nodes
 		WHERE (verified = TRUE OR last_heartbeat IS NOT NULL)
 		  AND ST_DWithin(location, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography, $3)
-		ORDER BY location <-> ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography`
-	rows, err := s.pool.Query(ctx, q, lat, lon, float64(rangeKm)*1000.0)
+		ORDER BY location <-> ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography
+		LIMIT $4`
+	rows, err := s.pool.Query(ctx, q, lat, lon, float64(rangeKm)*1000.0, maxSensorsListLimit)
 	if err != nil {
 		return nil, fmt.Errorf("query sensors: %w", err)
 	}

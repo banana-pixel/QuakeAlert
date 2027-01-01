@@ -34,6 +34,10 @@ type MemoryRateLimiter struct {
 // maxMemoryLimiterKeys membatasi ukuran map sebelum pemangkasan entri basi.
 const maxMemoryLimiterKeys = 10_000
 
+// maxMemoryLimiterEvictBatch adalah batas atas penghapusan paksa ketika seluruh
+// entri masih aktif (mis. banjir IP terdistribusi dalam satu window TTL).
+const maxMemoryLimiterEvictBatch = 1_000
+
 // NewMemoryRateLimiter membuat limiter in-memory kosong.
 func NewMemoryRateLimiter() *MemoryRateLimiter {
 	return &MemoryRateLimiter{expires: make(map[string]time.Time)}
@@ -50,6 +54,16 @@ func (m *MemoryRateLimiter) Allow(_ context.Context, key string, window time.Dur
 	}
 	if len(m.expires) >= maxMemoryLimiterKeys {
 		m.pruneLocked(now)
+		if len(m.expires) >= maxMemoryLimiterKeys {
+			evicted := 0
+			for k := range m.expires {
+				delete(m.expires, k)
+				evicted++
+				if evicted >= maxMemoryLimiterEvictBatch {
+					break
+				}
+			}
+		}
 	}
 	m.expires[key] = now.Add(window)
 	return true, nil

@@ -6,6 +6,8 @@ package event
 import (
 	"context"
 	"time"
+
+	"github.com/banana-pixel/quakealert/server/internal/consensus"
 )
 
 // Run adalah SATU sweeper yang menggantikan satu timer per event di dispatcher.
@@ -109,6 +111,24 @@ func (t *Tracker) InvalidateContributor(ctx context.Context, nodeID, reason stri
 		if _, ok := e.Contributors[nodeID]; !ok {
 			continue
 		}
+		wasPublic := isPublic(e.State)
+		if len(e.Contributors) == 1 && e.anchor == nil {
+			// Simpan lokasi & metrik sebelum kontributor terakhir dihapus agar
+			// CANCELLED all-clear & tombstone tidak jatuh ke (0, 0) Null Island.
+			c := e.centroid()
+			loc := ""
+			if rs := e.readings(); len(rs) > 0 {
+				loc = consensus.NearestToCentroid(rs, c).LocationName
+			}
+			e.anchor = &reloadAnchor{
+				Lat:          c.Lat,
+				Lon:          c.Lon,
+				LocationName: loc,
+				PeakPGA:      e.peakPGA(),
+				NodeCount:    e.nodeCount(),
+				Cells:        e.independentCells(),
+			}
+		}
 		delete(e.Contributors, nodeID)
 		if len(e.Contributors) > 0 {
 			t.reindexLocked(e)
@@ -125,7 +145,7 @@ func (t *Tracker) InvalidateContributor(ctx context.Context, nodeID, reason stri
 		if next == StateDetected {
 			next = StateCancelled
 		}
-		if s := t.forceTransitionLocked(e, next, now, reason); s != nil {
+		if s := t.forceTransitionLocked(e, next, now, reason); s != nil && wasPublic {
 			out = append(out, *s)
 		}
 	}

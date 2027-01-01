@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/banana-pixel/quakealert/server/internal/store"
 )
@@ -243,7 +244,7 @@ func (s *Server) HandleCreateChatMessage(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	body := strings.TrimSpace(req.Message)
+	body := sanitizeChatBody(req.Message)
 	if body == "" {
 		writeError(w, http.StatusBadRequest, "INVALID_ARGUMENT", "message wajib diisi")
 		return
@@ -309,26 +310,28 @@ func (s *Server) HandleCreateChatMessage(w http.ResponseWriter, r *http.Request)
 	}
 
 	// Rem duplikat: pesan yang sama persis dalam chatDuplicateWindow ditolak.
-	// Satu SELECT, setelah rate limit (spam hammering sudah tertahan di sana)
-	// dan sebelum INSERT (tidak ada baris sampah yang perlu dibersihkan).
+	// Retry idempoten dengan client_message_id yang sama dikecualikan agar
+	// ON CONFLICT di InsertChatMessage dapat mengembalikan pesan tersimpan.
+	clientMsgID := strings.TrimSpace(req.ClientMessageID)
 	last, err := s.repo.LastChatMessageBySender(r.Context(), userID)
 	if err != nil {
 		s.log.Error("gagal membaca pesan terakhir chat", "err", err)
 		writeError(w, http.StatusInternalServerError, "INTERNAL", "gagal memeriksa pesan")
 		return
 	}
-	if last != nil && isDuplicateSpam(body, last.Body, last.CreatedAt, time.Now()) {
+	isIdempotentRetry := clientMsgID != "" && last != nil && last.ClientMessageID == clientMsgID
+	if !isIdempotentRetry && last != nil && isDuplicateSpam(body, last.Body, last.CreatedAt, time.Now()) {
 		writeError(w, http.StatusTooManyRequests, "RATE_LIMITED", "pesan yang sama baru saja dikirim")
 		return
 	}
-	if isFlaggedByOpenAIModeration(r.Context(), s.log, body) {
+	if !isIdempotentRetry && isFlaggedByOpenAIModeration(r.Context(), s.log, body) {
 		writeError(w, http.StatusBadRequest, "INVALID_ARGUMENT", "message ditolak oleh sistem moderasi")
 		return
 	}
 
 	saved, err := s.repo.InsertChatMessage(
 		r.Context(), channelID, userID,
-		identity.Pseudonym, identity.LocationName, body, strings.TrimSpace(req.ClientMessageID),
+		identity.Pseudonym, identity.LocationName, body, clientMsgID,
 	)
 	if err != nil {
 		s.log.Error("gagal menyimpan pesan chat", "err", err, "channel_id", channelID)
@@ -395,4 +398,32 @@ func (s *Server) writeChatMembershipError(w http.ResponseWriter, err error) {
 		s.log.Error("gagal memeriksa keanggotaan kanal", "err", err)
 		writeError(w, http.StatusInternalServerError, "INTERNAL", "gagal memeriksa kanal")
 	}
+}
+
+// sanitizeChatBody membersihkan karakter format tak terlihat/Bidi override
+// (unicode.Cf seperti U+202E/U+200B), karakter kontrol (selain newline/tab),
+// dan membatasi tumpukan combining mark (unicode.Mn, maks 2 per rune dasar)
+// untuk mencegah spam Zalgo maupun spoofing tampilan teks.
+func sanitizeChatBody(raw string) string {
+	var b strings.Builder
+	b.Grow(len(raw))
+	mnRun := 0
+	for _, r := range raw {
+		if unicode.Is(unicode.Cf, r) {
+			continue
+		}
+		if unicode.IsControl(r) && r != '\n' && r != '\t' {
+			continue
+		}
+		if unicode.Is(unicode.Mn, r) {
+			mnRun++
+			if mnRun > 2 {
+				continue
+			}
+		} else {
+			mnRun = 0
+		}
+		b.WriteRune(r)
+	}
+	return strings.TrimSpace(b.String())
 }

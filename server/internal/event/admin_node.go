@@ -247,11 +247,12 @@ func (b *Bridge) emitTrustedLocal(ctx context.Context, s Snapshot) {
 		if !ok {
 			return
 		}
-		// Keep acknowledgment + dispatch atomic relative to terminal/confirmed
-		// reconciliation for this event. The gate is per-event, not global.
+		// Keep acknowledgment + localAlarmed + fast WS broadcast atomic relative
+		// to terminal/confirmed reconciliation for this event. Release the lock
+		// BEFORE the 20km DB + HTTP FCM fanout so CONFIRMED cannot stall 15s.
 		release := b.lockLocalDispatch(s.EventID)
-		defer release()
 		if b.adminEdgeAck != nil && !b.adminEdgeAck.MarkAdminEdgeFired(s.EventID, s.Revision) {
+			release()
 			return // duplicate/stale edge; event moved on or already acknowledged
 		}
 		// D-040: catat SEBELUM dispatch. Begitu event dinyatakan layak (di atas)
@@ -262,6 +263,14 @@ func (b *Bridge) emitTrustedLocal(ctx context.Context, s Snapshot) {
 		b.localAlarmed.Store(s.EventID, struct{}{})
 		fctx, fcancel := context.WithTimeout(context.Background(), localFanoutTimeout)
 		defer fcancel()
+		if asyncSink, ok := sink.(asyncTrustedLocalSink); ok {
+			decidedAt := time.Now().UnixMilli()
+			wsCount := asyncSink.BroadcastTrustedLocalWS(msg)
+			release()
+			asyncSink.FanoutTrustedLocalFCM(fctx, msg, wsCount, decidedAt)
+			return
+		}
+		defer release()
 		sink.DispatchTrustedLocalEventFrame(fctx, msg)
 	}()
 }
@@ -445,7 +454,7 @@ func (b *Bridge) reconcileTrustedLocalAllClear(ctx context.Context, s Snapshot) 
 		// token 20 km yang lambat menunda all-clear lokal, tidak pernah emisi
 		// normal maupun pemanggil.
 		go func() {
-			tctx, cancel := context.WithTimeout(context.Background(), adminNodeLoadTimeout)
+			tctx, cancel := context.WithTimeout(context.Background(), localFanoutTimeout)
 			defer cancel()
 			sink.DispatchTrustedLocalEventFrame(tctx, msg)
 		}()

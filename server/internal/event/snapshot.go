@@ -168,7 +168,7 @@ func (e *Event) evidence() EvidenceSummary {
 	for _, k := range keys {
 		out.CellIDs = append(out.CellIDs, CellID{X: k.X, Y: k.Y})
 	}
-	out.IndependentCells = len(keys)
+	out.IndependentCells = e.independentCells()
 	out.MixedProvenance = len(sources) > 1
 
 	return out

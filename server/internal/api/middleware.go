@@ -111,9 +111,7 @@ func RequestTimeoutMiddleware(timeout time.Duration) func(http.Handler) http.Han
 			return next
 		}
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.URL.Path == "/ws" ||
-				r.URL.Path == "/healthz" ||
-				strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
+			if r.URL.Path == "/ws" || r.URL.Path == "/healthz" {
 				next.ServeHTTP(w, r)
 				return
 			}

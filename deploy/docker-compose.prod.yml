@@ -193,6 +193,7 @@ services:
     container_name: quakealert-postgis
     restart: unless-stopped
     mem_limit: 1536m
+    shm_size: 256m
     cap_drop:
       - ALL
     cap_add:
@@ -292,6 +293,10 @@ services:
     security_opt:
       - no-new-privileges:true
     logging: *default_logging
+    environment:
+      MQTT_DOMAIN: ${MQTT_DOMAIN}
+      MQTT_MONITOR_USER: ${MQTT_MONITOR_USER:-quakealert-monitor}
+      MQTT_MONITOR_PASSWORD: ${MQTT_MONITOR_PASSWORD:?MQTT_MONITOR_PASSWORD wajib}
     ports:
       - "8883:8883"
     volumes:
@@ -309,8 +314,8 @@ services:
       test:
         - "CMD-SHELL"
         - >-
-          mosquitto_sub -h ${MQTT_DOMAIN} -p 8883 --capath /etc/ssl/certs
-          -u ${MQTT_MONITOR_USER:-quakealert-monitor} -P ${MQTT_MONITOR_PASSWORD:?MQTT_MONITOR_PASSWORD wajib}
+          mosquitto_sub -h "$$MQTT_DOMAIN" -p 8883 --capath /etc/ssl/certs
+          -u "$$MQTT_MONITOR_USER" -P "$$MQTT_MONITOR_PASSWORD"
           -t '$$SYS/broker/uptime' -C 1 -W 5 -i healthcheck >/dev/null || exit 1
       interval: 30s
       timeout: 10s

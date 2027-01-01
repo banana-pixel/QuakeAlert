@@ -53,6 +53,7 @@ type ChatMessage struct {
 	SenderID        string
 	SenderPseudonym string
 	LocationTag     string
+	ClientMessageID string
 	Body            string
 	IsAdmin         bool
 	CreatedAt       time.Time
@@ -247,14 +248,15 @@ func (s *Store) ListChatMessages(
 func (s *Store) LastChatMessageBySender(ctx context.Context, senderID string) (*ChatMessage, error) {
 	const q = `
 		SELECT message_id, channel_id, COALESCE(sender_id::text, ''), sender_pseudonym,
-		       COALESCE(sender_location_tag, ''), message, COALESCE(is_admin, FALSE), created_at
+		       COALESCE(sender_location_tag, ''), COALESCE(client_message_id::text, ''),
+		       message, COALESCE(is_admin, FALSE), created_at
 		FROM chat_messages
 		WHERE sender_id = $1
 		ORDER BY created_at DESC, message_id DESC LIMIT 1`
 	var m ChatMessage
 	err := s.pool.QueryRow(ctx, q, senderID).Scan(
 		&m.MessageID, &m.ChannelID, &m.SenderID, &m.SenderPseudonym,
-		&m.LocationTag, &m.Body, &m.IsAdmin, &m.CreatedAt,
+		&m.LocationTag, &m.ClientMessageID, &m.Body, &m.IsAdmin, &m.CreatedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -295,10 +297,20 @@ func (s *Store) InsertChatMessage(
 	}
 
 	// sender_location_tag adalah VARCHAR(50) sementara location_name bisa 150:
-	// dipotong di sini agar label yang panjang tidak menggagalkan penyimpanan
-	// pesan — nama tempat adalah hiasan, pesannya yang penting.
-	if len(locationTag) > maxLocationTagLen {
-		locationTag = locationTag[:maxLocationTagLen]
+	// dipotong pada batas rune UTF-8 agar tidak membelah karakter multi-byte
+	// yang menyebabkan Postgres menolak INSERT dengan SQLSTATE 22021.
+	if utf8.RuneCountInString(locationTag) > maxLocationTagLen {
+		var b strings.Builder
+		b.Grow(maxLocationTagLen)
+		count := 0
+		for _, r := range locationTag {
+			if count >= maxLocationTagLen {
+				break
+			}
+			b.WriteRune(r)
+			count++
+		}
+		locationTag = b.String()
 	}
 
 	const insert = `

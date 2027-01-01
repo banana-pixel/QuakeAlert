@@ -57,14 +57,45 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# Path penyimpanan sertifikat Caddy untuk direktori ACME produksi Let's Encrypt.
-REMOTE="/data/caddy/certificates/acme-v02.api.letsencrypt.org-directory/${MQTT_DOMAIN}"
-
+# Cari sertifikat aktif di seluruh direktori issuer ACME Caddy (Let's Encrypt
+# maupun ZeroSSL fallback otomatis) agar tidak macet saat Caddy berpindah CA.
 echo "[certsync] menarik sertifikat untuk ${MQTT_DOMAIN} dari volume caddy"
+REMOTE_CRT=$(
+    # shellcheck disable=SC2086
+    $COMPOSE exec -T caddy sh -c '
+        domain="$1"
+        best=""
+        best_exp=0
+        for crt in /data/caddy/certificates/*/"$domain"/"$domain".crt; do
+            [ -f "$crt" ] || continue
+            end=$(openssl x509 -in "$crt" -noout -enddate 2>/dev/null | cut -d= -f2- || true)
+            if [ -n "$end" ]; then
+                exp=$(date -d "$end" +%s 2>/dev/null || echo 0)
+            else
+                exp=0
+            fi
+            if [ -z "$best" ] || [ "$exp" -gt "$best_exp" ]; then
+                best="$crt"
+                best_exp="$exp"
+            fi
+        done
+        if [ -n "$best" ]; then
+            printf "%s\n" "$best"
+        fi
+    ' _ "$MQTT_DOMAIN" | tr -d '\r'
+)
+if [ -z "$REMOTE_CRT" ]; then
+    echo "[certsync] GAGAL: sertifikat untuk ${MQTT_DOMAIN} tidak ditemukan di volume caddy" >&2
+    exit 1
+fi
+REMOTE_KEY="${REMOTE_CRT%.crt}.key"
+
 # `cat` di dalam container Caddy: file-nya milik root di sana, dan container ini
 # sudah punya akses sah ke penyimpanannya sendiri.
-$COMPOSE exec -T caddy sh -c "cat ${REMOTE}/${MQTT_DOMAIN}.crt" > "$STAGE/server.crt"
-$COMPOSE exec -T caddy sh -c "cat ${REMOTE}/${MQTT_DOMAIN}.key" > "$STAGE/server.key"
+# shellcheck disable=SC2086
+$COMPOSE exec -T caddy sh -c 'cat "$1"' _ "$REMOTE_CRT" > "$STAGE/server.crt"
+# shellcheck disable=SC2086
+$COMPOSE exec -T caddy sh -c 'cat "$1"' _ "$REMOTE_KEY" > "$STAGE/server.key"
 
 # Sertifikat kosong berarti Caddy belum menerbitkannya (DNS belum mengarah, atau
 # port 80 tertutup). Berhenti SEBELUM menimpa sertifikat lama yang masih sah:
@@ -76,6 +107,14 @@ for f in server.crt server.key; do
         exit 1
     fi
 done
+
+# Pastikan pasangan sertifikat & kunci privat benar-benar cocok sebelum install.
+crt_pub=$(openssl x509 -in "$STAGE/server.crt" -pubkey -noout 2>/dev/null | openssl sha256)
+key_pub=$(openssl pkey -in "$STAGE/server.key" -pubout 2>/dev/null | openssl sha256)
+if [ -z "$crt_pub" ] || [ "$crt_pub" != "$key_pub" ]; then
+    echo "[certsync] GAGAL: server.crt dan server.key tidak cocok" >&2
+    exit 1
+fi
 
 mkdir -p "$CERT_DIR"
 if cmp -s "$STAGE/server.crt" "$CERT_DIR/server.crt" &&
@@ -90,8 +129,10 @@ fi
 install -m 0644 "$STAGE/server.crt" "$CERT_DIR/server.crt"
 install -m 0640 "$STAGE/server.key" "$CERT_DIR/server.key"
 # uid/gid 1883 adalah user `mosquitto` di dalam image eclipse-mosquitto.
-chown 1883:1883 "$CERT_DIR/server.crt" "$CERT_DIR/server.key" 2>/dev/null ||
-    echo "[certsync] catatan: chown gagal (butuh root); pastikan uid 1883 dapat membaca $CERT_DIR" >&2
+if ! chown 1883:1883 "$CERT_DIR/server.crt" "$CERT_DIR/server.key"; then
+    echo "[certsync] GAGAL: chown 1883:1883 gagal pada $CERT_DIR (jalankan sebagai root)" >&2
+    exit 1
+fi
 
 echo "[certsync] sertifikat diperbarui; memuat ulang mosquitto"
 # SIGHUP memuat ulang konfigurasi DAN sertifikat tanpa memutus koneksi yang ada.

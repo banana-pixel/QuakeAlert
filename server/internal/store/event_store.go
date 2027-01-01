@@ -227,7 +227,7 @@ const eventPublicVisibility = `(event_state IS NULL
 	       OR (event_state IN ('RESOLVED', 'CANCELLED')
 	           AND EXISTS (SELECT 1 FROM event_state_log l
 	                       WHERE l.event_id = earthquake_events.event_id
-	                         AND l.to_state = 'CONFIRMED')))`
+	                         AND (l.to_state = 'CONFIRMED' OR l.from_state = 'CONFIRMED'))))`
 
 // eventSelect adalah proyeksi bersama kedua varian query ListEvents.
 // max_pga di-cast ke double precision agar NUMERIC(8,4) tiba di pgx sebagai

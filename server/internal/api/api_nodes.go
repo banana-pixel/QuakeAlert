@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/banana-pixel/quakealert/server/internal/store"
 )
@@ -133,8 +134,13 @@ func (s *Server) HandleProvision(w http.ResponseWriter, r *http.Request) {
 	if !s.decodeBody(w, r, &req) {
 		return
 	}
-	if strings.TrimSpace(req.SensorModel) == "" {
+	req.SensorModel = strings.TrimSpace(req.SensorModel)
+	if req.SensorModel == "" {
 		writeError(w, http.StatusBadRequest, "INVALID_ARGUMENT", "sensor_model & location_name wajib")
+		return
+	}
+	if utf8.RuneCountInString(req.SensorModel) > 32 {
+		writeError(w, http.StatusBadRequest, "INVALID_ARGUMENT", "sensor_model maksimal 32 karakter")
 		return
 	}
 	locationName, nameErr := nodeLocationName(req.LocationName)
@@ -292,18 +298,6 @@ func (s *Server) HandleRevokeNode(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "UNAUTHENTICATED", "user tidak terautentikasi")
 		return
 	}
-	allowed, err := s.limiter.Allow(r.Context(), "revoke:user:"+userID, revokeWindow)
-	if err != nil {
-		s.log.Error("rate limiter error (revoke)", "err", err)
-		writeError(w, http.StatusInternalServerError, "INTERNAL", "gagal memeriksa rate limit")
-		return
-	}
-	if !allowed {
-		writeError(w, http.StatusTooManyRequests, "RATE_LIMITED",
-			"pembatalan dibatasi, coba lagi nanti")
-		return
-	}
-
 	var req revokeRequest
 	if !s.decodeBody(w, r, &req) {
 		return
@@ -314,6 +308,17 @@ func (s *Server) HandleRevokeNode(w http.ResponseWriter, r *http.Request) {
 		// 404 seperti pada verify admin, tanpa menyentuh basis data.
 		writeError(w, http.StatusNotFound, "NODE_NOT_FOUND",
 			"station_id harus berpola NODE-XXXXXXXX (hex kapital)")
+		return
+	}
+	allowed, err := s.limiter.Allow(r.Context(), "revoke:user:"+userID, revokeWindow)
+	if err != nil {
+		s.log.Error("rate limiter error (revoke)", "err", err)
+		writeError(w, http.StatusInternalServerError, "INTERNAL", "gagal memeriksa rate limit")
+		return
+	}
+	if !allowed {
+		writeError(w, http.StatusTooManyRequests, "RATE_LIMITED",
+			"pembatalan dibatasi, coba lagi nanti")
 		return
 	}
 
@@ -374,6 +379,9 @@ func (s *Server) HandleRevokeNode(w http.ResponseWriter, r *http.Request) {
 
 	if err := s.limiter.Reset(r.Context(), "provision:user:"+userID); err != nil {
 		s.log.Warn("gagal reset cooldown provision user", "err", err)
+	}
+	if err := s.limiter.Reset(r.Context(), "provision:ip:"+clientIP(r)); err != nil {
+		s.log.Warn("gagal reset cooldown provision ip", "err", err)
 	}
 	if s.mqttProv != nil {
 		if derr := s.mqttProv.DeleteNode(r.Context(), stationID); derr != nil {

@@ -89,8 +89,15 @@ func isASCIILetters(s string) bool {
 // Mengembalikan string kosong bila tidak ada yang layak dipakai; pemanggil lalu
 // memakai kunci kanal sebagai judul, sama seperti perilaku sebelumnya.
 func RegionDisplayName(admin1 string) string {
-	name := strings.Join(strings.Fields(admin1), " ")
-	if name == "" {
+	var clean strings.Builder
+	for _, r := range admin1 {
+		if unicode.Is(unicode.Cf, r) || unicode.IsControl(r) {
+			continue
+		}
+		clean.WriteRune(r)
+	}
+	name := strings.Join(strings.Fields(clean.String()), " ")
+	if name == "" || containsBlockedWord(name) || containsDisallowedLink(name) {
 		return ""
 	}
 	if len(name) > maxDisplayNameLen {

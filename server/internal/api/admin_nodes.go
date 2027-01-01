@@ -82,7 +82,7 @@ func (s *Server) HandleVerifyNode(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req verifyNodeRequest
-	if r.ContentLength > 0 && !s.decodeBody(w, r, &req) {
+	if r.ContentLength != 0 && !s.decodeOptionalBody(w, r, &req) {
 		return
 	}
 	verified := true

@@ -154,8 +154,8 @@ func TestFullQueueDropsRatherThanBlocks(t *testing.T) {
 	if got, want := w.Drops(), int64(n-1); got != want {
 		t.Errorf("ledger_drops_total = %d, want %d (kapasitas 1, %d enqueue)", got, want, n)
 	}
-	if len(w.queue) != 1 {
-		t.Errorf("kedalaman antrean = %d, want 1", len(w.queue))
+	if len(w.obsQueue) != 1 {
+		t.Errorf("kedalaman antrean observasi = %d, want 1", len(w.obsQueue))
 	}
 }
 
@@ -180,7 +180,7 @@ func TestDropCounterNeverUnderReports(t *testing.T) {
 	wg.Wait()
 
 	total := int64(goroutines * each)
-	queued := int64(len(w.queue))
+	queued := int64(len(w.obsQueue))
 	if got := w.Drops(); got != total-queued {
 		t.Errorf("drops = %d, want %d (total %d - tersisa di antrean %d)", got, total-queued, total, queued)
 	}

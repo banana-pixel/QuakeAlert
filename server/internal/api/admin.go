@@ -37,12 +37,25 @@ const (
 //
 // Penolakan dicatat bersama IP: satu-satunya tanda bahwa seseorang sedang
 // mencoba menebak kunci ini adalah deretan 401 di log.
+const (
+	adminKeyFailBurstMax    = 10
+	adminKeyFailBurstWindow = time.Minute
+)
+
 func AdminKeyMiddleware(key []byte, log *slog.Logger) func(http.Handler) http.Handler {
+	failLimiter := newChatBurstLimiter(adminKeyFailBurstMax, adminKeyFailBurstWindow)
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			sent := []byte(strings.TrimSpace(r.Header.Get(AdminKeyHeader)))
 			if len(sent) != len(key) || subtle.ConstantTimeCompare(sent, key) != 1 {
-				log.Warn("kunci admin ditolak", "ip", clientIP(r), "path", r.URL.Path)
+				ip := clientIP(r)
+				if !failLimiter.Allow(ip, time.Now()) {
+					log.Warn("percobaan kunci admin melebihi batas", "ip", ip, "path", r.URL.Path)
+					writeError(w, http.StatusTooManyRequests, "RATE_LIMITED",
+						"terlalu banyak percobaan kunci admin gagal, coba lagi nanti")
+					return
+				}
+				log.Warn("kunci admin ditolak", "ip", ip, "path", r.URL.Path)
 				writeError(w, http.StatusUnauthorized, "UNAUTHENTICATED",
 					"header "+AdminKeyHeader+" tidak valid")
 				return

@@ -115,6 +115,11 @@ type Config struct {
 	MQTTPublicTLS     bool
 	MQTTDynSecEnabled bool
 
+	// HeartbeatRequireSignature mewajibkan tanda tangan HMAC pada setiap
+	// heartbeat sensor. Default false agar node legacy di lapangan tetap online
+	// sampai seluruh armada selesai upgrade ke DynSec + firmware 7.2.x.
+	HeartbeatRequireSignature bool
+
 	// ObservationLedgerEnabled menyalakan pencatatan sensor_observations dan
 	// alert_emissions. Default AKTIF: tanpa ledger, satu-satunya jejak masukan
 	// sensor adalah log yang akan dirotasi. Mematikannya menghilangkan
@@ -240,6 +245,7 @@ func Load() (*Config, error) {
 		ObservationLedgerEnabled:   getEnvBool("OBSERVATION_LEDGER_ENABLED", true),
 		ObservationLedgerQueueSize: getEnvInt("OBSERVATION_LEDGER_QUEUE_SIZE", 1024),
 		SingleNodeGeoTopicGuard:    getEnvBool("SINGLE_NODE_GEO_TOPIC_GUARD", true),
+		HeartbeatRequireSignature:  getEnvBool("HEARTBEAT_REQUIRE_SIGNATURE", false),
 
 		JWTTokenTTL: time.Duration(getEnvInt("JWT_TTL_HOURS", 720)) * time.Hour,
 

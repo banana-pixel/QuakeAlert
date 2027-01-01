@@ -5,6 +5,7 @@ package api
 
 import (
 	"errors"
+	"math"
 	"net/http"
 	"strconv"
 	"time"
@@ -163,7 +164,7 @@ func (s *Server) eventFilterFrom(r *http.Request) (*store.EventFilter, error) {
 
 	if v := q.Get("min_pga"); v != "" {
 		pga, perr := strconv.ParseFloat(v, 64)
-		if perr != nil || pga < 0 || pga > maxEventsMinPGAGal {
+		if perr != nil || math.IsNaN(pga) || math.IsInf(pga, 0) || pga < 0 || pga > maxEventsMinPGAGal {
 			return nil, errors.New("min_pga harus 0..2000 (gal)")
 		}
 		filter.MinPGA = &pga
@@ -237,11 +238,11 @@ func (s *Server) spatialFilterFrom(r *http.Request) (*store.EventFilter, error) 
 	}
 	if latStr != "" {
 		lat, lerr := strconv.ParseFloat(latStr, 64)
-		if lerr != nil || lat < -90 || lat > 90 {
+		if lerr != nil || math.IsNaN(lat) || math.IsInf(lat, 0) || lat < -90 || lat > 90 {
 			return nil, errors.New("latitude di luar rentang -90..90")
 		}
 		lon, lerr := strconv.ParseFloat(lonStr, 64)
-		if lerr != nil || lon < -180 || lon > 180 {
+		if lerr != nil || math.IsNaN(lon) || math.IsInf(lon, 0) || lon < -180 || lon > 180 {
 			return nil, errors.New("longitude di luar rentang -180..180")
 		}
 		return &store.EventFilter{Lat: lat, Lon: lon, RangeKm: rangeKm}, nil

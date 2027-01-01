@@ -217,7 +217,9 @@ func (s *Store) FcmTokenByPseudonym(ctx context.Context, pseudonym string) (stri
 		FROM user_profiles
 		WHERE pseudonym = $1
 		  AND fcm_token IS NOT NULL
-		  AND fcm_token <> ''`
+		  AND fcm_token <> ''
+		ORDER BY last_active DESC NULLS LAST
+		LIMIT 1`
 	var token string
 	err := s.pool.QueryRow(ctx, q, pseudonym).Scan(&token)
 	if errors.Is(err, pgx.ErrNoRows) {

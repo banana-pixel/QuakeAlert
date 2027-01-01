@@ -154,8 +154,9 @@ type Server struct {
 	// 503 dan tidak pernah mengirim apa pun (lihat SetPrelimTestBench).
 	prelimBench PrelimTestBenchFunc
 
-	chatIPBurst *chatBurstLimiter
-	authIPBurst *chatBurstLimiter
+	chatIPBurst       *chatBurstLimiter
+	authIPBurst       *chatBurstLimiter
+	locationUserBurst *chatBurstLimiter
 
 	ioTimeout time.Duration
 
@@ -174,8 +175,9 @@ func NewServer(repo Repo, cipher SecretEncryptor, limiter RateLimiter, mqtt MQTT
 		mqtt:        mqtt,
 		auth:        auth,
 		log:         log,
-		chatIPBurst: newChatBurstLimiter(chatIPBurstMax, chatIPBurstWindow),
-		authIPBurst: newChatBurstLimiter(authIPBurstMax, authIPBurstWindow),
+		chatIPBurst:       newChatBurstLimiter(chatIPBurstMax, chatIPBurstWindow),
+		authIPBurst:       newChatBurstLimiter(authIPBurstMax, authIPBurstWindow),
+		locationUserBurst: newChatBurstLimiter(10, time.Minute),
 		ioTimeout:   defaultRequestIOTimeout,
 	}
 }
@@ -274,6 +276,32 @@ func (s *Server) decodeBody(w http.ResponseWriter, r *http.Request, v any) bool 
 	// Tolak trailing data setelah SATU nilai JSON (mis. "{}JUNK", dua objek
 	// bertumpuk, atau koma-menyimpang). dec.Token() hanya mengembalikan io.EOF
 	// bila memang tidak ada lagi token valid.
+	if _, err := dec.Token(); err != io.EOF {
+		writeError(w, http.StatusBadRequest, "INVALID_ARGUMENT", "body JSON tidak valid")
+		return false
+	}
+	return true
+}
+
+// decodeOptionalBody seperti decodeBody tetapi mengizinkan body kosong (io.EOF
+// pada Decode pertama) sehingga request HTTP/2 atau chunked dengan ContentLength
+// == -1 tetap terurai bila berisi JSON.
+func (s *Server) decodeOptionalBody(w http.ResponseWriter, r *http.Request, v any) bool {
+	maxBody(w, r)
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		if errors.Is(err, io.EOF) {
+			return true
+		}
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			writeError(w, http.StatusRequestEntityTooLarge, "INVALID_ARGUMENT", "body melebihi batas 1MB")
+			return false
+		}
+		writeError(w, http.StatusBadRequest, "INVALID_ARGUMENT", "body JSON tidak valid")
+		return false
+	}
 	if _, err := dec.Token(); err != io.EOF {
 		writeError(w, http.StatusBadRequest, "INVALID_ARGUMENT", "body JSON tidak valid")
 		return false

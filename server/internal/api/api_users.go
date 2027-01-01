@@ -195,6 +195,10 @@ func (s *Server) HandleUpdateLocation(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "UNAUTHENTICATED", "user tidak terautentikasi")
 		return
 	}
+	if !s.locationUserBurst.Allow(userID, time.Now()) {
+		writeError(w, http.StatusTooManyRequests, "RATE_LIMITED", "terlalu sering memperbarui lokasi, coba lagi nanti")
+		return
+	}
 
 	var req updateLocationRequest
 	if !s.decodeBody(w, r, &req) {

@@ -103,8 +103,29 @@ func (d *Dispatcher) DispatchTrustedLocalEventFrame(ctx context.Context, msg *Al
 
 	// WebSocket lebih dulu, seperti setiap frame: klien foreground menerima
 	// peringatan lokal lewat kanal yang sama dengan peringatan lain.
-	wsCount := d.hub.Broadcast(msg)
+	wsCount := d.BroadcastTrustedLocalWS(msg)
+	d.FanoutTrustedLocalFCM(ctx, msg, wsCount, decidedAt)
+}
 
+// BroadcastTrustedLocalWS menyiarkan frame trusted-local ke WebSocket secara
+// non-blocking tanpa melakukan I/O DB atau HTTP FCM. Dipisahkan agar Bridge
+// dapat melepas lock per-event sebelum fanout FCM 20 km berjalan.
+func (d *Dispatcher) BroadcastTrustedLocalWS(msg *AlertMessage) int {
+	if msg == nil {
+		return 0
+	}
+	if msg.ValidityMs == 0 {
+		msg.ValidityMs = d.resolveAfter.Milliseconds()
+	}
+	return d.hub.Broadcast(msg)
+}
+
+// FanoutTrustedLocalFCM mencari token dalam TrustedLocalRadiusKm dan mengirim
+// FCM secara sinkron (dijalankan pemanggil di luar lock per-event).
+func (d *Dispatcher) FanoutTrustedLocalFCM(ctx context.Context, msg *AlertMessage, wsCount int, decidedAt int64) {
+	if msg == nil {
+		return
+	}
 	if d.fcm == nil {
 		d.recordEmission(msg, ledger.AudienceNone, decidedAt, delivery{wsClients: wsCount})
 		return

@@ -9,6 +9,7 @@ package dispatch
 import (
 	"encoding/json"
 	"log/slog"
+	"net"
 	"net/http"
 	"sync"
 	"time"
@@ -137,6 +138,9 @@ type BroadcastMessage struct {
 // menjembatani keduanya. Mengembalikan nil berarti koneksi hanya menerima alert.
 type ChannelResolver func(r *http.Request) []string
 
+// UserResolver mengembalikan userID terautentikasi untuk koneksi WS, bila ada.
+type UserResolver func(r *http.Request) string
+
 // client membungkus satu koneksi WebSocket dengan channel kirim ber-buffer.
 type client struct {
 	conn *websocket.Conn
@@ -145,7 +149,10 @@ type client struct {
 	// Snapshot, bukan langganan hidup: koneksi ini berumur pendek dan klien yang
 	// wilayahnya berubah akan menyambung ulang, jadi keanggotaan yang menyegarkan
 	// dirinya sendiri hanya menambah state yang bisa basi tanpa manfaat.
-	channels map[string]struct{}
+	channels    map[string]struct{}
+	userID      string
+	remoteIP    string
+	connectedAt time.Time
 }
 
 // Hub mengelola set klien aktif dan broadcast non-blocking.
@@ -156,6 +163,7 @@ type Hub struct {
 	upgrader websocket.Upgrader
 	// resolveChannels boleh nil: hub tetap menyiarkan alert, hanya tanpa chat.
 	resolveChannels ChannelResolver
+	resolveUser     UserResolver
 }
 
 // NewHub membuat hub kosong. checkOrigin membatasi origin yang diizinkan
@@ -185,22 +193,74 @@ func (h *Hub) SetChannelResolver(resolver ChannelResolver) {
 	h.mu.Unlock()
 }
 
+// SetUserResolver memasang ekstraktor userID untuk pembatasan koneksi per-user.
+func (h *Hub) SetUserResolver(resolver UserResolver) {
+	h.mu.Lock()
+	h.resolveUser = resolver
+	h.mu.Unlock()
+}
+
+func clientIPFromReq(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}
+
 // ServeWS meng-upgrade koneksi HTTP menjadi WebSocket dan mendaftarkannya.
 // Autentikasi (JWT) diasumsikan sudah divalidasi di middleware sebelum handler
 // ini (life-safety: endpoint jangan dibiarkan tanpa auth di produksi).
 func (h *Hub) ServeWS(w http.ResponseWriter, r *http.Request) {
-	const maxWSClients = 10000
+	const (
+		maxWSClients = 10000
+		maxWSPerUser = 3
+		maxWSPerIP   = 20
+	)
+
+	remoteIP := clientIPFromReq(r)
 
 	// Keanggotaan dibaca SEBELUM upgrade: sesudahnya request sudah dibajak dan
 	// context-nya (tempat userID berada) tidak lagi dapat diandalkan.
 	h.mu.RLock()
-	tooMany := len(h.clients) >= maxWSClients
+	total := len(h.clients)
 	resolver := h.resolveChannels
+	userResolver := h.resolveUser
+	var userID string
+	if userResolver != nil {
+		userID = userResolver(r)
+	}
+	ipCount := 0
+	userCount := 0
+	if remoteIP != "" || userID != "" {
+		for existing := range h.clients {
+			if userID != "" && existing.userID == userID {
+				userCount++
+			}
+			if remoteIP != "" && existing.remoteIP == remoteIP {
+				ipCount++
+			}
+		}
+	}
 	h.mu.RUnlock()
-	if tooMany {
+
+	if total >= maxWSClients {
 		http.Error(w, "too many connections", http.StatusServiceUnavailable)
 		return
 	}
+	// Bila user sudah mencapai batasnya, koneksi tertua akan digusur saat register
+	// (mulus saat perangkat pindah jaringan); hanya tolak IP bila tetap di batas
+	// setelah kemungkinan penggusuran satu koneksi user yang sama.
+	willEvictSameUser := userID != "" && userCount >= maxWSPerUser
+	effectiveIPCount := ipCount
+	if willEvictSameUser && effectiveIPCount > 0 {
+		effectiveIPCount--
+	}
+	if remoteIP != "" && effectiveIPCount >= maxWSPerIP {
+		http.Error(w, "too many connections from this ip", http.StatusTooManyRequests)
+		return
+	}
+
 	var channels map[string]struct{}
 	if resolver != nil {
 		if ids := resolver(r); len(ids) > 0 {
@@ -216,12 +276,69 @@ func (h *Hub) ServeWS(w http.ResponseWriter, r *http.Request) {
 		h.log.Warn("gagal upgrade websocket", "err", err)
 		return
 	}
-	c := &client{conn: conn, send: make(chan []byte, clientSendBuffer), channels: channels}
+	c := &client{
+		conn:        conn,
+		send:        make(chan []byte, clientSendBuffer),
+		channels:    channels,
+		userID:      userID,
+		remoteIP:    remoteIP,
+		connectedAt: time.Now(),
+	}
 
+	var evict []*client
 	h.mu.Lock()
+	if userID != "" {
+		for {
+			userCount = 0
+			var oldest *client
+			for existing := range h.clients {
+				if existing.userID == userID {
+					userCount++
+					if oldest == nil || existing.connectedAt.Before(oldest.connectedAt) {
+						oldest = existing
+					}
+				}
+			}
+			if userCount < maxWSPerUser || oldest == nil {
+				break
+			}
+			delete(h.clients, oldest)
+			close(oldest.send)
+			evict = append(evict, oldest)
+		}
+	}
+	if len(h.clients) >= maxWSClients {
+		h.mu.Unlock()
+		for _, old := range evict {
+			_ = old.conn.Close()
+		}
+		_ = conn.Close()
+		return
+	}
+	if remoteIP != "" {
+		ipCount = 0
+		for existing := range h.clients {
+			if existing.remoteIP == remoteIP {
+				ipCount++
+			}
+		}
+		if ipCount >= maxWSPerIP {
+			h.mu.Unlock()
+			for _, old := range evict {
+				_ = old.conn.Close()
+			}
+			_ = conn.Close()
+			return
+		}
+	}
 	h.clients[c] = struct{}{}
+	totalNow := len(h.clients)
 	h.mu.Unlock()
-	h.log.Info("klien ws terhubung", "total", h.Count())
+
+	for _, old := range evict {
+		_ = old.conn.Close()
+	}
+	h.log.Info("klien ws terhubung", "total", totalNow)
 
 	go h.writePump(c)
 	go h.readPump(c) // membaca untuk mendeteksi close/ping; pesan masuk diabaikan.

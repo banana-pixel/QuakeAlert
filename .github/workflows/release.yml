@@ -170,7 +170,10 @@ jobs:
             prerelease_flag=(--prerelease)
           fi
 
-          prev_tag="$(git tag --sort=-v:refname | grep -Fx -v "$RELEASE_TAG" | head -n 1 || true)"
+          prev_tag="$(git -c versionsort.suffix=- tag --merged "${RELEASE_TAG}^" --sort=-v:refname | grep -Fx -v "$RELEASE_TAG" | head -n 1 || true)"
+          if [ -z "$prev_tag" ]; then
+            prev_tag="$(git describe --tags --abbrev=0 "${RELEASE_TAG}^" 2>/dev/null || true)"
+          fi
           generated_notes=""
           if [ -n "$prev_tag" ]; then
             generated_notes="$(gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \

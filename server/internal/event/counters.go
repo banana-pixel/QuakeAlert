@@ -160,6 +160,10 @@ func (t *Tracker) Stats() TrackerStats {
 	onsetSensor := t.latency.onsetToDecidedSensor.snapshot()
 	onsetPublish := t.latency.onsetToDecidedPublish.snapshot()
 	decidedEmit := t.latency.decidedToEmit.snapshot()
+	toUnconfirmed := c.transitions[StateUnconfirmed]
+	toConfirmed := c.transitions[StateConfirmed]
+	toResolved := c.transitions[StateResolved]
+	toCancelled := c.transitions[StateCancelled]
 	t.mu.Unlock()
 
 	return TrackerStats{
@@ -178,10 +182,10 @@ func (t *Tracker) Stats() TrackerStats {
 		NearConfirmedDropped:        c.nearConfirmedDropped,
 		NearConfirmedUpsertFailures: c.nearConfirmedUpsertFailures,
 
-		TransitionToUnconfirmed: c.transitions[StateUnconfirmed],
-		TransitionToConfirmed:   c.transitions[StateConfirmed],
-		TransitionToResolved:    c.transitions[StateResolved],
-		TransitionToCancelled:   c.transitions[StateCancelled],
+		TransitionToUnconfirmed: toUnconfirmed,
+		TransitionToConfirmed:   toConfirmed,
+		TransitionToResolved:    toResolved,
+		TransitionToCancelled:   toCancelled,
 		OpenGauge:               open,
 		TombstoneGauge:          tombs,
 		OnsetToDecidedSensor:    onsetSensor,

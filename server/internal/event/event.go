@@ -17,6 +17,8 @@
 package event
 
 import (
+	"sort"
+
 	"github.com/banana-pixel/quakealert/server/internal/consensus"
 )
 
@@ -293,13 +295,16 @@ func (e *Event) independentCells() int {
 	}
 	pts := make([]geoPoint, 0, len(e.Contributors))
 	for _, c := range e.Contributors {
-		pts = append(pts, geoPoint{id: c.NodeID, lat: c.Lat, lon: c.Lon})
+		if c.PeakPGA >= MinContributorPGAGal {
+			pts = append(pts, geoPoint{id: c.NodeID, lat: c.Lat, lon: c.Lon})
+		}
 	}
 	return independentCount(pts, e.minSepKm)
 }
 
 // readings membangun []consensus.Reading agar helper geometri paket consensus
-// dapat dipakai apa adanya.
+// dapat dipakai apa adanya. Diurutkan menurut NodeID agar titik acuan bujur
+// dan pemecah seri LocationName deterministik.
 func (e *Event) readings() []consensus.Reading {
 	out := make([]consensus.Reading, 0, len(e.Contributors))
 	for _, c := range e.Contributors {
@@ -308,6 +313,7 @@ func (e *Event) readings() []consensus.Reading {
 			PGA: c.PeakPGA, TS: c.OnsetTS, LocationName: c.LocationName,
 		})
 	}
+	sort.Slice(out, func(i, j int) bool { return out[i].NodeID < out[j].NodeID })
 	return out
 }
 

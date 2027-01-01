@@ -292,6 +292,9 @@ func (c *gomqttClient) handleCallback(cli *gclient.Client, msg *packet.Message, 
 		isCurrent := (c.cli == cli)
 		if isCurrent {
 			c.connected.Store(false)
+			if err != nil {
+				c.cli = nil
+			}
 		}
 		c.mu.Unlock()
 		if !isCurrent {

@@ -17,7 +17,10 @@ import (
 )
 
 const (
-	openAIModerationTimeout  = 2 * time.Second
+	// Dijaga jauh di bawah defaultRequestIOTimeout (2s) agar bila OpenAI lambat
+	// sistem dapat fail-open dan r.Context() masih memiliki cukup sisa waktu
+	// untuk InsertChatMessage.
+	openAIModerationTimeout  = 800 * time.Millisecond
 	openAIModerationMaxBytes = 64 << 10
 )
 
@@ -79,7 +82,13 @@ func isFlaggedByOpenAIModeration(ctx context.Context, log *slog.Logger, body str
 		return false
 	}
 
-	reqCtx, cancel := context.WithTimeout(ctx, openAIModerationTimeout)
+	timeout := openAIModerationTimeout
+	if dl, ok := ctx.Deadline(); ok {
+		if half := time.Until(dl) / 2; half > 0 && half < timeout {
+			timeout = half
+		}
+	}
+	reqCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
 	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, openAIModerationEndpoint, bytes.NewReader(payload))

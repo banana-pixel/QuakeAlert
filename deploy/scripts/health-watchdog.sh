@@ -88,7 +88,7 @@ check_cert_days() {
     local host=$1
     local port=$2
     local enddate
-    enddate=$(openssl s_client -servername "$host" -connect "${host}:${port}" </dev/null 2>/dev/null \
+    enddate=$(timeout 10 openssl s_client -servername "$host" -connect "${host}:${port}" </dev/null 2>/dev/null \
         | openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2- || true)
     if [ -z "$enddate" ]; then
         FAILURES+=("tls:${host}:${port}_unreachable")
@@ -129,6 +129,7 @@ summary=$(IFS=','; echo "${FAILURES[*]}")
 echo "[watchdog] FAIL ($summary)" >&2
 now_epoch=$(date +%s)
 should_alert=0
+ts_to_write=$now_epoch
 if [ "$prev_status" != "FAIL" ]; then
     should_alert=1
 else
@@ -137,14 +138,16 @@ else
     prev_summary=${rest#*|}
     if [ "$summary" != "$prev_summary" ] || [ $((now_epoch - ${prev_ts:-0})) -ge "$REALERT_SEC" ]; then
         should_alert=1
+    else
+        ts_to_write=${prev_ts:-$now_epoch}
     fi
 fi
 
-if [ "$should_alert" -eq 1 ]; then
-    "$SCRIPT_DIR/notify-alert.sh" CRITICAL "VPS Health Check Failed" "Failures: ${summary}" || true
-fi
-printf 'FAIL|%s|%s\n' "$now_epoch" "$summary" > "$STATE_FILE"
 if [ -n "$HEALTHCHECKS_WATCHDOG_URL" ]; then
     curl -fsS -m 10 --retry 2 "${HEALTHCHECKS_WATCHDOG_URL%/}/fail" >/dev/null 2>&1 || true
 fi
+if [ "$should_alert" -eq 1 ]; then
+    "$SCRIPT_DIR/notify-alert.sh" CRITICAL "VPS Health Check Failed" "Failures: ${summary}" || true
+fi
+printf 'FAIL|%s|%s\n' "$ts_to_write" "$summary" > "$STATE_FILE" || true
 exit 1

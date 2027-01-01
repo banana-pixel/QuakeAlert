@@ -122,20 +122,26 @@ func (t *Tracker) selectTargetLocked(in Input) (target *Event, split bool) {
 			}
 			return ordered[i].ID < ordered[j].ID
 		})
+		split := false
 		for _, e := range ordered {
 			if e.isTerminal() {
 				return e, false
 			}
 			if t.isSecondEpisodeLocked(e, in) {
 				// Episode kedua di node yang sudah menyumbang: diskriminator terkuat
-				// yang dapat dihasilkan fleet ini (§6.6). Jangan menempel.
-				return nil, true
+				// yang dapat dihasilkan fleet ini (§6.6). Jangan menempel ke event ini,
+				// tetapi tetap periksa kandidat terbuka lain sebelum membelah.
+				split = true
+				continue
 			}
 			if t.wouldExceedDiameterLocked(e, in) {
 				t.counters.diameterRejections++
 				continue
 			}
 			return e, false
+		}
+		if split {
+			return nil, true
 		}
 	}
 	return nil, false

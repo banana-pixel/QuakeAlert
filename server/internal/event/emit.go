@@ -99,6 +99,13 @@ type trustedLocalSink interface {
 	DispatchTrustedLocalEventFrame(ctx context.Context, msg *dispatch.AlertMessage)
 }
 
+// asyncTrustedLocalSink memecah broadcast WS (sub-ms) dari fanout HTTP FCM 20 km
+// supaya Bridge tidak menahan lockLocalDispatch selama 15 detik.
+type asyncTrustedLocalSink interface {
+	BroadcastTrustedLocalWS(msg *dispatch.AlertMessage) int
+	FanoutTrustedLocalFCM(ctx context.Context, msg *dispatch.AlertMessage, wsCount int, decidedAt int64)
+}
+
 // adminEdgeEmitter adalah kapabilitas opsional emitter untuk snapshot
 // non-transisi tepi-FINAL (D-037). Dideteksi lewat type assertion — pola yang
 // sama dengan nearPersister di SetLedger — sehingga recorder replay, harness

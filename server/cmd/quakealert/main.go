@@ -79,14 +79,15 @@ func run(log *slog.Logger) error {
 	// pada penerima nil, jadi penonaktifan tidak memerlukan cabang if di
 	// pemanggil mana pun.
 	var ledgerWriter *ledger.Writer
+	var ledgerCtx context.Context
 	if cfg.ObservationLedgerEnabled {
 		ledgerWriter = ledger.NewWriter(st, cfg.ObservationLedgerQueueSize, log)
 
 		// Context terpisah dari bootCtx (yang punya timeout) dan dibatalkan lewat
 		// defer, mengikuti pola purgeChatLoop / purgeAbandonedPendingLoop.
-		ledgerCtx, stopLedger := context.WithCancel(context.Background())
+		var stopLedger context.CancelFunc
+		ledgerCtx, stopLedger = context.WithCancel(context.Background())
 		defer stopLedger()
-		go ledgerWriter.Run(ledgerCtx)
 
 		// Stop() menunggu sisa antrean ditulis. Dijalankan lewat defer agar
 		// baris yang sudah diantre pada milidetik terakhir tetap sampai ke DB —
@@ -212,12 +213,15 @@ func run(log *slog.Logger) error {
 		tracker.SetEmitter(bridge)
 
 		if ledgerWriter != nil {
-			// Persistensi event menempuh antrean yang SAMA dengan observasi:
-			// asinkron, berbatas, boleh membuang. Observer-nya adalah tracker
-			// sendiri, supaya kegagalan tulis menjadi counter alih-alih nilai
-			// kembalian yang tidak ada pemanggilnya (§9.5).
+			// Persistensi event menempuh antrean prioritas tinggi: asinkron,
+			// berbatas, terpisah dari banjir observasi. SetEventObserver
+			// dipanggil SEBELUM go ledgerWriter.Run agar bebas race (§9.5).
 			tracker.SetLedger(ledgerWriter)
 			ledgerWriter.SetEventObserver(tracker)
+		}
+
+		if ledgerWriter != nil {
+			go ledgerWriter.Run(ledgerCtx)
 		}
 
 		trackerCtx, stopTracker := context.WithCancel(context.Background())
@@ -274,11 +278,16 @@ func run(log *slog.Logger) error {
 		}
 
 		log.Info("event tracker NONAKTIF — memakai consensus engine Fase 2 (EVENT_TRACKER_ENABLED=false)")
+		if ledgerWriter != nil {
+			go ledgerWriter.Run(ledgerCtx)
+		}
 	}
 
 	// Handler heartbeat -> perbarui telemetri liveness node (RSSI, latency,
 	// last_heartbeat) yang dibaca endpoint /sensors.
-	hbValidator := ingest.NewHeartbeatValidator(log).WithSecretAuth(st, cipher)
+	hbValidator := ingest.NewHeartbeatValidator(log).
+		WithSecretAuth(st, cipher).
+		WithRequireSignature(cfg.HeartbeatRequireSignature)
 	hbHandler := func(ctx context.Context, h *ingest.Heartbeat, latencyMs *int) {
 		known, uerr := st.UpdateHeartbeat(ctx, h.ID, h.RSSI, latencyMs)
 		if uerr != nil {
@@ -332,6 +341,7 @@ func run(log *slog.Logger) error {
 		JWTSecret: cfg.JWTSecret,
 		TokenTTL:  cfg.JWTTokenTTL,
 	}, log)
+	apiSrv.SetIOTimeout(cfg.IOTimeout)
 
 	// --- Chat: jembatan antara api dan dispatch ---
 	// api dan dispatch tidak saling impor, dan itu disengaja. main yang
@@ -378,6 +388,7 @@ func run(log *slog.Logger) error {
 			return outcome, reason
 		})
 	}
+	var mqttProv api.MQTTCredentialProvisioner
 	apiSrv.SetMQTTHealthCheck(func() bool { return client.IsConnected() })
 	if cfg.MQTTDynSecEnabled {
 		if dt, ok := client.(ingest.DynSecTransport); ok {
@@ -385,6 +396,7 @@ func run(log *slog.Logger) error {
 			if err := dynsec.Start(); err != nil {
 				log.Error("gagal start dynsec client; kredensial mqtt per-node nonaktif", "err", err)
 			} else {
+				mqttProv = dynsec
 				apiSrv.SetMQTTProvisioner(dynsec)
 				log.Info("mqtt dynamic security provisioner aktif")
 			}
@@ -409,6 +421,10 @@ func run(log *slog.Logger) error {
 	const wsChanCacheTTL = 15 * time.Second
 	const wsChanCacheMax = 10_000
 
+	hub.SetUserResolver(func(r *http.Request) string {
+		uid, _ := api.UserIDFromContext(r.Context())
+		return uid
+	})
 	hub.SetChannelResolver(func(r *http.Request) []string {
 		userID, ok := api.UserIDFromContext(r.Context())
 		if !ok {
@@ -463,7 +479,7 @@ func run(log *slog.Logger) error {
 	// goroutine yang sama polanya: sweep awal + ticker + cancel saat shutdown.
 	pendingCtx, stopPendingSweep := context.WithCancel(context.Background())
 	defer stopPendingSweep()
-	go purgeAbandonedPendingLoop(pendingCtx, st, log)
+	go purgeAbandonedPendingLoop(pendingCtx, st, mqttProv, log)
 
 	// --- HTTP server (WebSocket WSS via reverse proxy TLS di produksi) ---
 	// Router chi: /api/v1/auth/anonymous publik, /api/v1/events auth opsional,
@@ -886,12 +902,23 @@ func (a trackerStatsAdapter) NearConfirmedReport() api.NearConfirmedReportJSON {
 // DAN ketiadaan heartbeat (lihat PurgeAbandonedPendingNodes), sehingga instalasi
 // nyata yang sedang menunggu konfirmasi operator tidak akan tersentuh berapa
 // pun lamanya menunggu.
-func purgeAbandonedPendingLoop(ctx context.Context, st *store.Store, log *slog.Logger) {
+func purgeAbandonedPendingLoop(ctx context.Context, st *store.Store, mqttProv api.MQTTCredentialProvisioner, log *slog.Logger) {
 	runPeriodicPurge(ctx, log, pendingNodeSweepInterval,
 		"gagal membersihkan node pending terlantar",
 		"node pending terlantar dibersihkan",
 		func(opCtx context.Context) (int64, error) {
-			return st.PurgeAbandonedPendingNodes(opCtx, pendingNodeRetention)
+			ids, err := st.PurgeAbandonedPendingNodeIDs(opCtx, pendingNodeRetention)
+			if err != nil {
+				return 0, err
+			}
+			if mqttProv != nil {
+				for _, id := range ids {
+					if derr := mqttProv.DeleteNode(opCtx, id); derr != nil {
+						log.Warn("gagal hapus kredensial mqtt node pending terlantar", "station_id", id, "err", derr)
+					}
+				}
+			}
+			return int64(len(ids)), nil
 		},
 	)
 }

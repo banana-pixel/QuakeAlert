@@ -49,6 +49,16 @@ func (b *chatBurstLimiter) Allow(key string, now time.Time) bool {
 	if !ok || !now.Before(cur.windowStart.Add(b.window)) {
 		if !ok && len(b.entries) >= maxMemoryLimiterKeys {
 			b.pruneLocked(now)
+			if len(b.entries) >= maxMemoryLimiterKeys {
+				evicted := 0
+				for k := range b.entries {
+					delete(b.entries, k)
+					evicted++
+					if evicted >= maxMemoryLimiterEvictBatch {
+						break
+					}
+				}
+			}
 		}
 		b.entries[key] = burstWindow{windowStart: now, count: 1}
 		return true

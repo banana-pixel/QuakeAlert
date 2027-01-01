@@ -173,10 +173,11 @@ type item struct {
 // dipanggil dan tidak melakukan apa pun. Itu yang membuat penonaktifan lewat
 // OBSERVATION_LEDGER_ENABLED tidak memerlukan satu pun cabang if di pemanggil.
 type Writer struct {
-	store ledgerStore
-	log   *slog.Logger
-	queue chan item
-	now   func() time.Time
+	store     ledgerStore
+	log       *slog.Logger
+	highQueue chan item
+	obsQueue  chan item
+	now       func() time.Time
 
 	stopped  atomic.Bool
 	stopOnce sync.Once
@@ -206,7 +207,8 @@ func NewWriter(st ledgerStore, queueSize int, log *slog.Logger) *Writer {
 	return &Writer{
 		store:         st,
 		log:           log,
-		queue:         make(chan item, queueSize),
+		highQueue:     make(chan item, queueSize),
+		obsQueue:      make(chan item, queueSize),
 		now:           time.Now,
 		stop:          make(chan struct{}),
 		drained:       make(chan struct{}),
@@ -342,18 +344,25 @@ func (w *Writer) returnSuppressed(nodeID string, count int) {
 	w.mu.Unlock()
 }
 
-// enqueue menaruh it di antrean tanpa memblokir. Saat penuh: buang yang TERTUA,
-// naikkan counter, lalu coba lagi sekali.
+// enqueue menaruh it di antrean berprioritas sesuai tipenya tanpa memblokir.
+// EventUnit/Emission/NearConfirmed masuk highQueue terpisah sehingga banjir
+// observasi/penolakan di obsQueue tidak pernah dapat menggusur baris gempa.
+// Saat antrean terkait penuh: buang yang TERTUA dari antrean itu, naikkan
+// counter, lalu coba lagi sekali.
 func (w *Writer) enqueue(it item) {
+	q := w.highQueue
+	if it.obs != nil {
+		q = w.obsQueue
+	}
 	select {
-	case w.queue <- it:
+	case q <- it:
 		return
 	default:
 	}
 
 	// Antrean penuh. Buang satu item tertua agar yang terbaru tetap masuk.
 	select {
-	case dropped := <-w.queue:
+	case dropped := <-q:
 		w.drops.Add(1)
 		if dropped.obs != nil {
 			w.returnSuppressed(dropped.obs.NodeID, dropped.obs.SuppressedRejections)
@@ -364,7 +373,7 @@ func (w *Writer) enqueue(it item) {
 	}
 
 	select {
-	case w.queue <- it:
+	case q <- it:
 	default:
 		// Produsen lain mengisi slot itu lebih dulu. Buang milik kita sendiri,
 		// jangan berputar: memblokir di sini akan mengalahkan seluruh maksud paket.
@@ -401,13 +410,28 @@ func (w *Writer) notifyDropped(it item) {
 // Dimaksudkan dijalankan sebagai `go w.Run(ctx)`.
 func (w *Writer) Run(ctx context.Context) {
 	defer close(w.drained)
+	defer func() {
+		if r := recover(); r != nil {
+			w.log.Error("ledger: drain goroutine panic", "panic", r)
+		}
+	}()
 
 	ticker := time.NewTicker(counterLogInterval)
 	defer ticker.Stop()
 
 	for {
+		// Selalu dahulukan highQueue (EventUnit/Emission/NearConfirmed)
+		// sebelum menguras observasi biasa.
 		select {
-		case it := <-w.queue:
+		case it := <-w.highQueue:
+			w.write(ctx, it)
+			continue
+		default:
+		}
+		select {
+		case it := <-w.highQueue:
+			w.write(ctx, it)
+		case it := <-w.obsQueue:
 			w.write(ctx, it)
 		case <-ticker.C:
 			w.logCounters("periodik")
@@ -432,7 +456,17 @@ func (w *Writer) finalDrain() {
 
 	for {
 		select {
-		case it := <-w.queue:
+		case it := <-w.highQueue:
+			w.write(ctx, it)
+			if ctx.Err() != nil {
+				w.logCounters("shutdown (drain terpotong)")
+				return
+			}
+			continue
+		default:
+		}
+		select {
+		case it := <-w.obsQueue:
 			w.write(ctx, it)
 			if ctx.Err() != nil {
 				w.logCounters("shutdown (drain terpotong)")
@@ -608,6 +642,7 @@ func (w *Writer) Stop() {
 	if w == nil {
 		return
 	}
+	w.stopped.Store(true)
 	w.stopOnce.Do(func() { close(w.stop) })
 	<-w.drained
 }
@@ -619,7 +654,8 @@ func (w *Writer) logCounters(reason string) {
 		"ledger_drops_total", w.drops.Load(),
 		"ledger_unknown_node_rejections_total", w.unknownRejections.Load(),
 		"ledger_write_failures_total", w.writeFailures.Load(),
-		"queue_depth", len(w.queue),
+		"high_queue_depth", len(w.highQueue),
+		"obs_queue_depth", len(w.obsQueue),
 	)
 }
 
